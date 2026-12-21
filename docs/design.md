@@ -1,0 +1,603 @@
+# Standards Sage: design
+
+This design describes the architecture of Standards Sage. It follows Mycelium Hypha (`mycelium-hypha`) closely and uses the same technology stack. The work is ordered in [implementation-plan.md](implementation-plan.md).
+
+## 1. Goals and boundaries
+
+Sage helps engineers use engineering standards and apply them to their own content, with cited answers from a knowledge base built on the user's own machine, to any AI client over MCP on standard input and output. It starts with the space domain and ECSS, and leaves room for NASA, CCSDS and standards of other domains, preferably ones that are free to obtain.
+
+In scope:
+
+1. **Support a conformance review** of content, a document or an MBSE model of any kind, against the requirements of a standard: Sage supplies the complete checklist and checks the finished review; the AI client reads the content and judges (section 7).
+2. **Look up** a requirement by standard, issue, revision and number, with its exact text.
+3. **Search** by topic, filtered by standard, branch, discipline, kind or status.
+4. **Apply tailoring**: answer from a project's own tailored baseline whether a requirement applies.
+5. **Compare** two revisions of a standard, or the same revision in two editions.
+
+Out of scope, by design:
+
+- **Rules and reading the model or document.** Sage has no rule engine and never opens the thing under review. The AI client reads it and judges it against the requirements Sage supplies, as it does with Hypha for validation. Section 7 gives the reasons.
+- **Distributing standards text.** No ECSS text and no ready-made index is committed, packaged or uploaded by the project.
+- **Explaining in plain language** is the AI client's job. Sage keeps quoted text and everything else in separate fields, so the client can keep them apart in its answer.
+
+## 2. Technology stack: the same as Hypha
+
+| Concern | Choice | Same as Hypha |
+|---|---|---|
+| Language and runtime | C#, `net10.0`, nullable enabled | Yes |
+| Solution | `standards-sage.slnx`, central package versions in `Directory.Packages.props` | Yes |
+| Tests | NUnit, Moq, coverlet | Yes |
+| Command line | System.CommandLine, Spectre.Console for progress | Yes |
+| Logging | `ILogger`, Serilog console sink on standard error | Yes |
+| Composition | Microsoft.Extensions.DependencyInjection, options on one options class | Yes |
+| MCP server | `ModelContextProtocol` SDK, stdio transport | Yes |
+| JSON | System.Text.Json with a source-generated `JsonSerializerContext` per artifact | Yes |
+| HTTP | Microsoft.Extensions.Http.Resilience | Yes |
+| Launcher | NativeAOT, no project references, committed per platform in `bin/` | Yes |
+| VS Code extension | TypeScript, registers the bundled CLI as an MCP server for Copilot | Yes |
+| PDF text (only if a body that publishes PDFs is added; not planned) | Python `spec-extract` run through a provisioned `uv` | Yes |
+| Excel and Word input | `DocumentFormat.OpenXml` (MIT, Microsoft) | **New** |
+
+That is the only new dependency. `DocumentFormat.OpenXml` reads both the EARM workbook and the Word versions of the standards, so one library covers both ECSS sources.
+
+Hypha's conventions carry over unchanged: block-scoped namespaces with `using` inside, one public type per file, SPDX headers and REUSE, deterministic output, no dashes as punctuation in prose, and the `GH<issue>` branch workflow into `development`.
+
+## 3. Architecture
+
+```
+            tools: standards-sage (CLI, MCP server, knowledge generation)
+           /                                                  \
+ plugin: downloads it on first start            extension: bundles it in its VSIX
+ (launcher, skills, manifests)                  (registers it for Copilot)
+           \                                                  /
+     one shared STANDARDS_SAGE_HOME: an edition installed once answers in every client
+```
+
+### 3.1 Repository layout
+
+```
+standards-sage/
+├── manifest.source.json   the one source of every client manifest below
+├── plugin.json, mcp.json, gemini-extension.json     rendered from it, for Agent Plugins and Gemini CLI
+├── .claude-plugin/        plugin.json and marketplace.json, rendered from it, for Claude Code
+├── packaging/mcpb/        manifest.json, rendered from it, for the Claude Desktop bundle
+├── bin/                   the launcher, committed:
+│   ├── standards-sage-launch.exe      Windows
+│   ├── standards-sage-launch          dispatch script that starts the binary of the platform
+│   ├── <rid>/standards-sage-launch    linux-x64, linux-arm64, osx-x64, osx-arm64
+│   └── standards-sage-launch.json     version and SHA-256 pins of the tools it downloads
+├── skills/<name>/SKILL.md requirement-lookup, conformance-review, tailoring, edition-management
+├── commands/overview.md   a slash command that explains the plugin
+├── knowledge/             README and JSON schemas; everything per edition is git-ignored
+├── sources/               README; everything per edition is git-ignored
+├── extensions/vscode/     the Copilot extension
+├── docs/                  this design, the plan (with the EARM structure as its appendix), the trial write-ups,
+│                          other-clients.md, security-profile/
+├── .github/
+│   ├── workflows/         build-test-sonar, release, launcher-binaries, desktop-bundle, first-start, publish-vscode
+│   └── scripts/           CI checks in Python with their tests, among them the no-standards-text check
+├── standards-sage.slnx, Directory.Packages.props, NuGet.config, .editorconfig, .gitattributes, .gitignore
+├── LICENSE, LICENSES/, NOTICE, REUSE.toml
+├── README.md, CLAUDE.md, CHANGELOG.md, RELEASING.md, CITATION.cff, CODE_OF_CONDUCT.md
+└── tools/
+    ├── README.md
+    ├── sage-cli/          StandardsSage.Tools: the `standards-sage` command (+ StandardsSage.Tools.Tests, README)
+    ├── sage-mcp/          StandardsSage.Mcp: the MCP server `standards-sage serve` hosts (+ tests)
+    ├── knowledge-gen/     StandardsSage.Knowledge: layout, sources, generators, query (+ tests)
+    ├── sage-launcher/     StandardsSage.Launcher: NativeAOT launcher (+ tests, README)
+    └── spec-extract/      Python PDF extraction, added only when a PDF source needs it
+```
+
+The layout is Hypha's, folder for folder, without `tools/metamodel-gen` (section 3.2). Git-ignored in the repository root, because the root can serve as the home folder during development: `/sources/*/`, `/knowledge/*/`, `/knowledge/editions.json`, `/baselines/`, `/toolchain/` and the operation lock files. `*.xlsx`, `*.docx` and `*.pdf` are ignored everywhere, as a second guard against committing a standard or a project baseline.
+
+### 3.2 Projects and dependency direction
+
+| Project | Role | References |
+|---|---|---|
+| `StandardsSage.Knowledge` | Layout and manifests, source catalog and fetching, readers, generators, query API, baselines | none in the repository |
+| `StandardsSage.Mcp` | Tools, instructions, resources and prompts over `StandardsSage.Knowledge.Query` | `StandardsSage.Knowledge` |
+| `StandardsSage.Tools` | The `standards-sage` command; composes the services in one place; hosts `standards-sage serve` | both |
+| `StandardsSage.Launcher` | Provisions the pinned `standards-sage` into `STANDARDS_SAGE_HOME` and hands the client over to it | none (NativeAOT) |
+
+There is no counterpart of `Hypha.Knowledge.Metamodel`: Sage has no uml4net or Handlebars, so one knowledge library is enough. If a heavy dependency arrives later, it gets its own project that references `StandardsSage.Knowledge`, never the reverse.
+
+### 3.3 What is reused from Hypha
+
+Copy first; extract a shared library only once Sage works.
+
+| Reuse | Hypha source | Change |
+|---|---|---|
+| Mostly as is | `Hypha.Launcher` (bootstrap server, provisioning, fallback server) | rename, `STANDARDS_SAGE_HOME`, `STANDARDS_SAGE_BIN`, `standardssage_status` |
+| Mostly as is | `ReaderSafeFile`, `HyphaHome`, `ReleaseOperationLock`, `KnowledgeProgress`, `DocumentCache` | rename |
+| Mostly as is | CLI skeleton: `Program`, `GlobalOptions`, `JsonOutput`, `ProgressDisplay`, `ServeCommand` | rename, new verbs |
+| Mostly as is | MCP plumbing: `Answer`, `ToolRefusals`, `ProgressForwarder`, `ServiceCollectionExtensions` | rename |
+| Mostly as is | `manifest.source.json` rendering and `PackageManifestTests`, the workflows, REUSE setup, the VS Code extension | rename, new identifiers |
+| As a pattern | `IKnowledgeGenerator` and `KnowledgeBuilder`, `QueryResult<T>` with `Grounding`, version manifest, install / use / remove operations, `hypha://` addresses, the citation skill | new content |
+| Not at all | Metamodel, grammar, keyword, model library and API generators; migration of legacy installs | |
+
+### 3.4 Names
+
+"Sage" alone is a family name, not a product name: UmlSage is a sibling, and `sage` is also the command of a mathematics system. The product is therefore **Standards Sage**, with the short handle **`standardssage`**. Neither says "space", so standards of other bodies and other domains can be added later without renaming anything.
+
+| Thing | Name | Why |
+|---|---|---|
+| Plugin name, MCP server name | `standardssage` | A client builds each tool name from the plugin name, the server name and the tool name, so both stay short |
+| MCP tool prefix | `standardssage_` | Tells the tools apart in a client that shows bare tool names |
+| Address scheme | `standardssage://` | |
+| Repository, solution | `standards-sage` | |
+| NuGet package | `StandardsSage.Tools` | NuGet identifiers follow the namespace, in Pascal case, as `Hypha.Tools` does |
+| Namespaces and assemblies | `StandardsSage.Knowledge`, `.Mcp`, `.Tools`, `.Launcher` | |
+| Command | `standards-sage` | Lower case with hyphens, the convention for a command on every platform; Linux is case-sensitive |
+| Launcher | `standards-sage-launch` | |
+| Home folder and its variable | `standards-sage` in the per-user application data folder; `STANDARDS_SAGE_HOME` | Machine-wide, so it must not collide |
+| Variable naming another executable | `STANDARDS_SAGE_BIN` | |
+| In prose | Sage | Within these documents only |
+
+**Tool names are kept short.** In Claude Code a tool appears as `mcp__plugin_standardssage_standardssage__<tool>`, which is 41 characters before the tool's own name, and several clients limit the full name to 64 characters or fewer. Each tool is therefore `standardssage_` plus one word of at most nine letters (`standardssage_checklist`), in the manner of `hypha_spec` and `hypha_search`. The longest, `standardssage_checklist`, then comes to exactly 64 in Claude Code, whose own limit is 128, and to 41 in Gemini CLI, whose limit is 63. The rule kept is the stricter one: no tool name, with the Claude Code prefix, exceeds 64 characters. The server name holds no underscore, which Gemini CLI asks for. The check and its sources are in step 0.4 of the implementation plan.
+
+Type names inside the namespaces keep the short form (`ISageQuery`, `SageAddress`), since the namespace already qualifies them.
+
+## 4. Sources and editions
+
+### 4.1 The edition is the version axis
+
+Hypha's axis is a release tag (`2026-05`). Sage's is an **edition**: one published snapshot of one standardisation body's corpus. For ECSS that is one EARM export, which holds every ECSS standard, active and superseded, in one workbook.
+
+- Edition identifier: `<body>-<date>`, such as `ecss-2026-02-03` for the EARM export of the DOORS database v1.0 dated 3 February 2026.
+- Several editions can be installed side by side. There is one default **per body**.
+- A standard's own issue, revision and corrigendum (`ECSS-E-ST-10-02C Rev.1`, `ECSS-Q-ST-70-38C Rev.1 Corr.1`) live inside an edition. Comparing revisions therefore usually needs one edition, and comparing how a text changed between exports needs two (section 6.4).
+
+**Which edition answers.** With more than one body installed, a call is resolved like this:
+
+- A call that names a standard takes the body from the standard's identifier (`ECSS-…`, `NASA-STD-…`). Each source declares the identifier patterns it owns, so adding a body adds its pattern and nothing else. It answers from that body's default edition.
+- A call that names no standard (search, finding standards by topic) covers the default edition of every installed body. The result is grouped by body, each group ranked on its own and naming its edition: scores from two indexes are not comparable, so the groups are not merged into one list. An optional `body` argument narrows the call to one.
+- An `edition` argument overrides the default of that edition's body only.
+- An identifier that no installed source claims gives no value and names the installed bodies.
+
+### 4.2 Sources behind an interface
+
+```csharp
+public interface IStandardsSource
+{
+    string Body { get; }                                        // "ecss"
+    bool Owns(string standardIdentifier);                       // "ECSS-E-ST-10-02" is one of mine
+    Task<IReadOnlyList<EditionOffer>> DiscoverAsync(...);       // what is offered upstream
+    Task<FetchResult> FetchAsync(string edition, ...);          // into sources/<body>/<edition>/
+    Task<FetchResult> ImportAsync(string edition, FileInfo file, ...);   // a copy the user supplies
+}
+```
+
+Registered as a collection, like Hypha's generators, so adding NASA or CCSDS adds a source and its readers without touching the CLI or the MCP tools.
+
+**ECSS, first source: the EARM.** Facts checked on ecss.nl on 19 December 2026:
+
+- The EARM is an Excel workbook exported from the ECSS DOORS database, holding all requirements, recommendations and permissions of every standard, active and superseded. It has no figures or tables.
+- The current file is `EARM_ECSS_export(DOORS-v1.0_3Feb2026).xlsx`, a direct public link under `ecss.nl/wp-content/uploads/`. Older exports are listed on the same page.
+- No login is needed. The page states that downloading means accepting the ECSS licence agreement.
+
+The workbook itself was inspected on 21 December 2026; the full findings are in the appendix of the [implementation plan](implementation-plan.md). What shapes the design:
+
+- **Two data sheets with the same twelve columns**, one for current and one for superseded standards, with the header on the second row. The export of 3 February 2026 has 31,912 rows for 140 current standards and 19,348 rows for 77 superseded revisions. No standard is in both, so the sheet gives a standard's status.
+- **Per row:** the standard with its revision and corrigendum, the requirement number, the type (requirement, recommendation or permission), ECSS's own identifier (the IE PUID), a change status, the text, and the notes in a column of their own.
+- **Annexes are included**, also those that define the content of deliverable documents, and the rows are in document order. A checklist and a document review therefore need nothing but the EARM.
+- **Deleted requirements are present as placeholders.**
+- **The last three columns are empty tailoring columns** (applicability, modified or new requirement, justification): the EARM is itself the template a project tailors (section 6.3).
+- **Not in it:** titles of standards and clauses, definitions, tables and figures, and any document that is not a standard or an adoption notice (handbooks and technical memoranda, ECSS-E-TM-10-25 among them).
+- **It is not clean.** A requirement number is not always unique within a standard, some rows have no number or no text, one standard's rows appear twice, and the text holds invisible characters. Section 5.2 says how each is handled, and section 5.3 how the generator accounts for every row.
+- **Older exports are not inspected.** The first release supports this export and newer ones. An older export is installed only when the reader's check of sheets and headers passes; otherwise the import is refused with a message that says why.
+
+Discovery has no API to ask, unlike GitHub. `EcssCatalog` therefore carries the known editions (URL, file name, SHA-256) in code, and `DiscoverAsync` also reads the EARM page for links newer than the catalog. A newer link is offered as unverified, since there is no pinned hash for it. `standards-sage import` always works without the network, for a locked-down machine or a copy the user already has.
+
+**ECSS, second source: the Word versions**, for the titles, tables, figures and definitions the EARM leaves out. They are read with the same OpenXml library into files of their own, and tied to the requirement records by requirement number (section 5.2).
+
+**Other bodies are not planned for now.** The interface keeps room for them. NASA and CCSDS both publish PDFs, so they would reuse Hypha's `spec-extract` chain through `uv`. Their documents are clause-based rather than requirement-based; section 5 allows for that.
+
+### 4.3 Licence acceptance before any download
+
+The ECSS licence text says that no ECSS document may be reproduced without ESA's consent, and that this consent is granted to ECSS members, their contractors and subcontractors. Sage therefore:
+
+- refuses to fetch or import an ECSS edition until the user has confirmed the licence (`--accept-licence` on the CLI, an `acceptLicence` argument the MCP tool requires and the skill tells the client to ask the user for). The licence binds the use of the text, not the download, so a copy the user supplies needs the same confirmation. The acceptance is recorded in the edition manifest with its date;
+- never commits, packages or uploads standards text. A script in CI fails the build when text of a real standard is found in the repository (in a fixture, a test or a document), by looking for requirement-shaped sentences and known phrases, with a short list of allowed exceptions;
+- acknowledges ECSS copyright in every answer that carries text (section 8).
+
+## 5. Knowledge base
+
+### 5.1 Layout
+
+Everything per edition is git-ignored and lives in `STANDARDS_SAGE_HOME` (the per-user application data folder `standards-sage`, unless `STANDARDS_SAGE_HOME` or `--repository-root` says otherwise), resolved as Hypha does.
+
+```
+STANDARDS_SAGE_HOME/
+├── bin/<version>/<rid>/standards-sage            the provisioned CLI
+├── sources/ecss/ecss-2026-02-03/       the EARM workbook and the Word files
+├── knowledge/
+│   ├── editions.json                   installed editions, default per body, licence acceptance
+│   └── ecss/ecss-2026-02-03/
+│       ├── standards.json              every standard: id, issue, revision, corrigendum, title, branch, discipline, status, supersededBy, counts
+│       ├── generation-report.json      rows read, records written, rows merged or flagged, per standard (section 5.3)
+│       ├── standards/<designation>/requirements.json    one folder per revision, such as ECSS-E-ST-10-02C-Rev.1
+│       ├── standards/<designation>/definitions.json     from the Word file
+│       ├── standards/<designation>/tables.json          from the Word file
+│       ├── standards/<designation>/index.md
+│       └── search-index.json           tokenised text index (section 6.2)
+├── baselines/<project>/baseline.json   imported project tailoring (section 6.3)
+└── toolchain/                          uv and Python, only once a PDF source is installed
+```
+
+Committed under `knowledge/`: a README and the JSON schemas (`standards.schema.json`,`requirements.schema.json`, `baseline.schema.json`), as in Hypha.
+
+### 5.2 The requirement record
+
+```csharp
+public sealed record RequirementRecord(
+    string Standard,        // "ECSS-E-ST-10-02"
+    string Issue,           // "C"
+    int Revision,           // 1, or 0 for none
+    int Corrigendum,        // 1, or 0 for none
+    string? Number,         // "5.2.1a", the number printed in the standard; a few rows have none
+    string SourceId,        // "ECSS-E-ST-10-02_0750290", the source's own identifier (the IE PUID)
+    string Kind,            // requirement | recommendation | permission | means-of-compliance | guidance
+                            // | definition | deleted
+    string Text,            // verbatim
+    string TextHash,        // SHA-256 of the comparison form of the text
+    string? Clause,         // the clause or annex the requirement sits in, derived from the number
+    string? ClauseTitle,    // empty until the Word file is read
+    string Status,          // active | superseded, copied from the standard
+    string? Change,         // created | unchanged | normative-change | informative-change | deleted
+    IReadOnlyList<string> Flags,            // no-number | no-text | shared-number
+    IReadOnlyList<string> Notes,
+    IReadOnlyList<Reference> References);   // the standards and clauses the text points to
+```
+
+- **Identity.** A person cites a requirement by standard, issue, revision and number, and Sage answers to that. But the number is not a key: in the inspected export 566 pairs of rows share a standard and a number (mostly a deleted placeholder and its replacement), and 16 rows have no number. The key of a record is therefore its standard revision and its `SourceId`. A lookup by number returns the live record and says so when a deleted placeholder shares the number.
+- **`SourceId`** is ECSS's own identifier, the IE PUID, which newer Word files also print. It stays the same through the revisions of a standard, also when a requirement is renumbered, so it is what a comparison pairs on (section 6.4) and what a baseline refers to (section 6.3). For a source without such an identifier, Sage builds one from the number.
+- **`Change`** is ECSS's own statement of what a revision did to the requirement. It is read from the source, so it has tier `NORMATIVE`. It is not fully reliable (a few deleted placeholders are marked unchanged), so `deleted` is decided from the text as well.
+- **`Flags`** mark the rows the source left incomplete. A record with no text or no number is kept and flagged, never dropped: the checklist lists it and tells the client to read the standard itself.
+- **Text, as stored and as compared.** The source text holds non-breaking spaces, soft hyphens, non-breaking hyphens, curly quotes and stray spaces at the ends. `Text` is the source text with the ends trimmed, non-breaking spaces turned into spaces and soft hyphens turned into hyphens: the words are untouched. The soft hyphens must not be removed: in the EARM they stand where the standard prints a hyphen ("on-board", "review-of-design"), and removing them joins the words. The **comparison form** goes further, only for hashing and for comparing a quotation: every kind of hyphen and dash becomes `-`, curly quotes become straight, and runs of white space become one space. No other character is changed, so a unit or an exponent keeps its meaning. `TextHash` is taken over the comparison form.
+- **Supersession belongs to the standard.** A requirement is superseded because its revision of the standard is. `standards.json` therefore holds each standard's status and `supersededBy`, the designation of the revision that replaced it when the edition holds one. The EARM gives the status by the sheet a standard is on; it has no link to the successor, so `supersededBy` is worked out from the designations. The requirement's `Status` is a copy, so a search can filter on it, and a query fills `supersededBy` in an answer from the standard.
+- **Two written forms of a standard.** The record keeps standard, issue, revision and corrigendum as separate fields. Folders and addresses use one combined **designation**: `ECSS-E-ST-10-02C-Rev.1`, `ECSS-Q-ST-70-38C-Rev.1-Corr.1`, or `ECSS-E-ST-10-02C` when there is neither. The source spells these in several ways (`Rev.1`, `Rev. 2`); the normaliser reads them all and writes one. Each revision of a standard therefore has its own folder and its own `requirements.json`. A query or tool argument named `standard` takes the standard without its issue (`ECSS-E-ST-10-02`), with optional `issue` and `revision` beside it; it also accepts the designation, which Sage splits. When issue and revision are left out, the rule of section 6.6 applies.
+- **`Kind`** holds both vocabularies from day one: the EARM's requirement, recommendation and permission, and Issue D's requirement, means of compliance and guidance. How the two relate is not mapped until Issue D is published.
+- **`TextHash`** lets a baseline say which wording it was tailored against without storing the wording.
+- **`Clause`** is derived from the number, since the EARM has no clause column: `5.2.1a` sits in clause `5.2.1`, and `A.2.1<5.2>a` in annex `A`, clause `A.2.1`. It also holds an annex, so a review can be scoped to the annex that defines a document's content (section 7.2). The EARM has no titles, so `ClauseTitle` and a standard's title stay empty until the Word file is read, and an outline lists clause numbers with their counts.
+- **`deleted`** is a kind of its own. The EARM carries a placeholder where a requirement was removed, with a text such as `<<deleted>>`, sometimes saying where the requirement went. Keeping a placeholder as a record lets a lookup answer "deleted in this revision" instead of "not found", and lets the checklist leave it out of its count.
+- **`definition`** records hold the terms a standard defines, so "what does ECSS mean by X" gets the exact wording. The EARM holds none, so definitions come from the Word files and arrive with them, in a `definitions.json` of their own. Lookup and search read it; the checklist reads only `requirements.json`.
+- **Tables and figures** are not part of the record. They live in `tables.json` per standard: for each, its number, caption, content, and the numbers of the requirements that refer to it. A lookup joins them at query time and reports them as `Unavailable` when the file was never generated.
+- **`References`** are found in the text by pattern: another standard (`ECSS-M-ST-10`), a clause of the same or another standard, an annex. Each carries the text as printed and, when the target is in the installed edition, its `standardssage://` address. A reference to a standard of another body, or to one that is not installed, is kept and marked unresolved. Tier `DERIVED`, since it is matched, not stated by the source.
+- A clause-based body (NASA, CCSDS) uses the same record with `Number` holding the clause number, or a "shall" statement's identifier where the document gives one.
+
+### 5.3 Generators
+
+Each artifact is an `ISageGenerator` (`Artifact`, `Order`, `GenerateAsync(edition)`), run in order by one builder, with the same `Skipped` versus throw rule as Hypha: absent inputs skip, present inputs that would give wrong output throw.
+
+| Order | Artifact | Reads | Writes |
+|---|---|---|---|
+| 10 | `requirements` | the EARM workbook | `standards.json`, `standards/*/requirements.json` |
+| 20 | `tables` | the Word files | `standards/*/tables.json` |
+| 25 | `definitions` | the Word files | `standards/*/definitions.json` |
+| 30 | `pages` | the JSON above | `standards/*/index.md` |
+| 40 | `search-index` | the JSON above | `search-index.json` |
+
+No generator rewrites another's output: each artifact has its own files, so a standard's `requirements.json` is the same with or without its Word file.
+
+The `requirements` generator is split into a reader (`IEarmReader`: workbook to rows, the only part that knows column names) and a normaliser (rows to records), so a change in the workbook's layout between exports touches one class. The reader finds sheets by name and columns by header text, not by position, and throws with the name or header it could not find.
+
+**Every row is accounted for.** The promise of a checklist is completeness, so the generator must not lose a requirement quietly. It writes a `generation-report.json` per edition with, for each standard: rows read, records written, rows merged because they were exact duplicates, and rows flagged for a missing number, a missing text or a shared number. Rows read must equal records written plus rows merged; if not, generation fails. `standardssage_status` shows the totals, and a test on the real workbook, run before each release, compares them with the numbers recorded for that edition in the catalog.
+
+Output is deterministic as in Hypha: ordinal sorting, LF, no timestamps or machine paths, written through `ReaderSafeFile`. A regeneration test compares two runs byte for byte.
+
+## 6. Query layer
+
+`ISageQuery` reads and shapes what the generators wrote; it derives nothing that a generator should have computed. Every method returns `QueryResult<T>`: the value, its `Grounding`, and `Unavailable` when an optional artifact was never generated.
+
+### 6.1 Grounding tiers
+
+| Tier | Meaning | How the client presents it |
+|---|---|---|
+| `NORMATIVE` | Verbatim text from the standard | Quote it, marked, with the full citation |
+| `PROJECT` | Read from the user's tailoring baseline | State the baseline's name and date |
+| `DERIVED` | Computed here: search ranking, differences between revisions or editions, cross-references matched in the text | Present as derived |
+
+A review verdict, or an observation such as "this requirement is ambiguous", has no tier, because no tool returned it: it is the language model's own judgement. The server instructions tell the client to present it as an assessment, apart from what the tools returned.
+
+### 6.2 Search
+
+A tokenised inverted index with BM25 ranking, built at generation time and loaded on first use. It is deterministic, needs no native library and no model, and the corpus is small enough to hold in memory: the inspected export has about 51,000 rows and 9.5 million characters of text. The AI client rephrases a topic into terms; Sage does not embed text or call a model. Superseded standards are left out unless asked for.
+
+Filters, the same list wherever search is described: standard, branch, discipline, kind, status. Branch and discipline are ECSS notions read from the identifier: in `ECSS-E-ST-10-02` the branch is `E` and the discipline is `E-10`. The normaliser stores both as fields on the standard in `standards.json`, so nothing parses identifiers at query time. The discipline filter takes the number (`E-10`); the EARM gives no discipline titles, so none is shown. The branch letters are read from the data, not listed in code. For a body without an equivalent, the fields stay empty.
+
+An excerpt in a search hit is not a quotation: the client reads the requirement before quoting it, the rule Hypha applies to clause search.
+
+- **Neighbours.** Each hit lists the numbers of the requirements just before and after it in the same clause, without text. A requirement often makes sense only with them.
+- **Weak-match warning.** When a designation or acronym of the query appears in none of the hits, the result carries `coverage: "weak"` and names the unmatched terms; when nothing matches at all, `coverage: "none"`. Neither is a reason for the client to fall back on memory. The absence of a warning does not prove the topic is covered.
+- **Find standards by topic.** `FindStandards(topic, branch?, discipline?)` ranks the standards of an edition by how much they write about a topic, each with its best-matching clauses and no requirement text. It answers "which standards deal with X", for deciding what to review against. A listed standard treats the topic; that does not make it applicable to a project.
+
+### 6.3 Tailoring baselines
+
+A project baseline is the project's own tailored copy of the EARM. The EARM is made for this: its last three columns are empty, for the project to fill in.
+
+| EARM column | Holds |
+|---|---|
+| Applicability | `A` applicable as written, `M` modified, `D` deleted for this project, `N` new |
+| Modified or New requirement | The full text, for `M` and `N` |
+| Justification | Why, for `M`, `D` and `N` |
+
+- **`N` is a requirement the project adds.** It has no counterpart in the standard. Sage keeps it in the baseline with the text the project gave it, lists it in a checklist of the clause it was placed in, and counts it in the total. Its text has tier `PROJECT`.
+- **`D` is what a review calls "not applicable".**
+- **An empty applicability** means the project has not decided. Sage reports "not decided in the baseline", and a review treats the requirement as applicable and says so.
+- `standards-sage baseline import --name <project> --file <workbook>` reads it into `baselines/<project>/baseline.json`; the tool `standardssage_baseline` does the same for a client without a terminal. The default column mapping is the EARM's own; it is configurable, since projects add their own columns.
+- **Rows are matched on the standard and the `SourceId`,** and on the number only when a baseline has no identifier column. The identifier survives renumbering, so a baseline made on one revision can still be read against the next.
+- The baseline records the edition and the `TextHash` of each requirement it was tailored against. A lookup against a different edition says so when the wording has changed since.
+- A baseline is project data. It is stored locally only, is never part of an edition, and is never sent anywhere by Sage itself.
+- A requirement missing from the baseline is reported as "not in the baseline", never guessed.
+
+### 6.4 Comparing revisions and editions
+
+`Compare(from, to)` compares two sides, each a standard with its issue and revision and an optional edition. It answers two questions with one result shape:
+
+| The two sides | Question |
+|---|---|
+| Different revisions, same edition | What did the standard change between `C` and `C Rev.1`? |
+| Same revision, different editions | Did the published text of this revision change between two exports? This explains a baseline's drift notice (section 6.3) |
+
+It pairs requirements on their `SourceId`, which ECSS keeps the same through the revisions of a standard, and reports added, removed, renumbered, and changed (by `TextHash`), with both texts for a changed one. In the inspected export more than 10,000 identifiers occur in two to four revisions, and 335 of them changed number on the way, so pairing on the number would have reported those as removed and added.
+
+Each changed requirement also carries ECSS's own `Change` status for the newer revision (normative change, informative change, deleted). Where that disagrees with the texts, both are shown.
+
+Only for a source without a lasting identifier does the comparison fall back on the number, and then unpaired requirements with near-identical text are reported as "possibly moved", tier `DERIVED`, never merged silently.
+
+Both editions must be installed; when one is not, the result has no value and says which. Comparing two editions without naming a standard gives a summary: the standards that differ, with counts and no text.
+
+### 6.5 Addresses
+
+Every address says what kind of thing it names, so nothing is guessed from the shape of a number (`5.2.1` could be a clause or a requirement). The designation is that of section 5.2.
+
+| Address | Names |
+|---|---|
+| `standardssage://{edition}/{designation}` | A standard: its metadata and outline |
+| `standardssage://{edition}/{designation}/req/{number}` | A requirement, by the number people cite. Where a deleted placeholder shares the number, it names the live one |
+| `standardssage://{edition}/{designation}/id/{sourceId}` | Exactly one record, by the source's identifier: the form for a record with no number or a shared one |
+| `standardssage://{edition}/{designation}/clause/{number}` | A clause or annex: its title and the numbers of its requirements, without text |
+| `standardssage://{edition}/{designation}/def/{term}` | A definition |
+| `standardssage://{edition}/{designation}/table/{number}` | A table or figure |
+
+An example: `standardssage://ecss-2026-02-03/ECSS-E-ST-10-02C-Rev.1/req/5.2.1a`. Numbers and terms are percent-encoded, since an annex requirement such as `A.2.1<5.2>a` holds characters an address cannot carry as they are.
+
+- Every search hit, every clause a topic search lists and every resolved cross-reference carries an address.
+- `standardssage_resolve` returns what the address names: the value the matching tool would return, with the same grounding.
+- An address always holds its edition, so a saved address keeps naming the same text after a newer edition is installed. When that edition is not installed, the result has no value and names the installed ones.
+- The six forms are also the MCP resource templates.
+
+### 6.6 Revision guard and lookups that miss
+
+A lookup never answers quietly from another revision than the one asked for.
+
+- When the user names an issue or revision that is not installed, the result has no value and says which issues and revisions of that standard are installed. The client may answer from one of them only when the user accepts it, and names it.
+- When no revision is named, the answer comes from the newest active one in the edition and says which it is.
+- A number that does not exist gives the nearest numbers in the same clause, as suggestions to read, not to cite unread. A number that names a clause holding several requirements gives their numbers.
+- A deleted requirement is found, with kind `deleted` and whatever the placeholder says about where it went.
+- A number shared by a deleted placeholder and a live requirement gives the live one, and mentions the placeholder.
+- A lookup also takes a `SourceId` in place of a number, which is the only way to reach a record that has none.
+- A record flagged `no-text` is found and says that the source gives no text for it.
+
+## 7. Conformance review
+
+Sage's main use is to help an engineer check content against ECSS requirements. The content can be a document or an MBSE model of any kind: Sage is not tied to one modelling language or tool. It does this the way Hypha supports validation: Sage supplies the exact requirements, and the AI client reads the content and judges it against them. Sage reviews against anything the AI client can read, and never reads it itself. **Sage has no rules and no rule engine**.
+
+Why no rules:
+
+- A rule on a model needs a parser or interpreter and a model core for each kind of model (ECSS-E-TM-10-25, SysML v2 and others), each of which is a separate product.
+- A rule on a document is not possible: whether a verification plan meets a requirement is a judgement.
+- Hypha has none either, and the replica should stay as small as the original.
+
+The price is that a review is an assessment, not a verdict, and may differ between runs. The design answers that with completeness and evidence, not with automation.
+
+### 7.1 The checklist
+
+The main risk without rules is not wrong reasoning on one requirement; it is requirements being skipped without anyone noticing. So the central tool supplies the complete list to review, and the review covers the list, not what the model recalls.
+
+A review scope is one revision of one standard, with zero or more clauses or annexes. No clause means the whole standard, and a clause includes its subclauses: `5.2` covers `5.2.1` and `5.2.2`.
+
+`Checklist(standard, issue?, revision?, clauses?, kinds?, baseline?, cursor?, limit?)` returns, in document order:
+
+- the issue and revision it answered from, which is the newest active one when none was named (section 6.6);
+- each requirement: number, `SourceId`, kind, verbatim text, notes, status and flags. A requirement the source gives no text for is listed with its flag, so it is counted and the client is told to read the standard;
+- with a baseline: its applicability, and the project's modified text and justification when tailored. Requirements the baseline marks not applicable are still listed, marked as such, so the review can show they were considered. Requirements the project added (`N`) are listed in the clause the baseline places them in. A requirement whose wording has changed since the baseline was made (by `TextHash`, section 6.3) is marked as drifted;
+- `total`, the position of this page and the cursor for the next, so the client can state its coverage ("reviewed 42 of 42") and cannot stop early without that being visible.
+
+Deleted requirements and definitions are not checklist items and are not counted in `total`; the result says how many deleted placeholders the scope holds.
+
+Paging is stable for an edition: the same arguments give the same pages.
+
+### 7.2 Scoping a review
+
+- **A document.** ECSS standards define the expected content of deliverable documents in normative annexes (the verification plan in ECSS-E-ST-10-02, for example). The EARM carries those annexes, so "check this document against its content definition" is a checklist over one annex. `standardssage_standard` lists a standard's clauses and annexes with the number of requirements in each. Their titles are not in the EARM. The outline therefore gives, for each annex, the requirements in the body of the standard that refer to it, taken from the cross-references of section 5.2: the requirement that calls for a verification plan names the annex that defines it. That lets a client get from "verification plan" to the right annex without titles.
+- **A model.** The checklist is over the clauses the user names. The client reads the model itself, in whatever way that kind of model allows: files it can open (SysML v2 textual notation), an export, or an MCP server of the modelling tool (for a model held in a server or database, such as an ECSS-E-TM-10-25 model). Where a server explains the modelling language, the client uses it for what the notation means, as Hypha does for SysML v2. Sage never reads the model, which keeps it independent of any modelling language and tool. The evidence location is whatever the model offers: an element's name and identifier, or a file and line.
+- **Finding the scope.** A search is a way to find the scope, not a scope: its hits are the best matches, not a complete list. The client uses `standardssage_search` or `standardssage_find` to decide which clauses matter, and then reviews those clauses completely.
+- **Several standards.** A review against several standards is one review per standard, each checked on its own; the client's report may combine them.
+- **Size.** A whole standard against a large model does not fit in one pass. The skill has the client work clause by clause and keep a running tally.
+
+### 7.3 The review procedure
+
+The `conformance-review` skill, and an MCP prompt of the same name for clients without skills, fix the procedure:
+
+1. Establish the scope: standard, issue, revision, the clauses, and the project baseline if any.
+2. Fetch the whole checklist, every page.
+3. For each requirement, give one verdict:
+
+   | Verdict | Meaning |
+   |---|---|
+   | met | The evidence shows it is met |
+   | partly met | Some of what it asks for is there; say what is missing |
+   | not met | The document or model was searched and the evidence is absent or contradicts it |
+   | cannot tell | It cannot be judged from what was given (a process requirement, or material not supplied) |
+   | not applicable | The baseline marks it deleted for the project (`D`), with its justification |
+
+4. With each verdict give the requirement quoted and cited, and the evidence: the place in the document or model (section, page, element name, file and line). A requirement the baseline modified is judged against the modified text, since that is what the project is bound by. It is quoted from the baseline and cited as tailored: "ECSS-E-ST-10-02C Rev.1, requirement 5.2.1a, as modified in baseline X". That quotation has tier `PROJECT`.
+5. End with a coverage statement: how many requirements were in scope and how many got each verdict. A count that does not add up to `total` is a failed review.
+6. Check the finished review with `standardssage_verify` (section 7.4) and correct what it reports.
+7. Say that the result is an assessment for an engineer to confirm.
+
+"Cannot tell" is the honest answer for most process requirements, and the skill says to prefer it over a guess. Sage keeps no state: the client writes the report.
+
+A modelling language may use other terms than ECSS for the same subject, and the skill tells the client not to treat them as equal without checking. One example it names: the verification methods of the SysML v2 library (inspect, analyze, demo, test) are not those of ECSS (test, analysis, review of design, inspection).
+
+### 7.4 Checking a finished review
+
+`standardssage_verify` is the one deterministic check in the review. The client sends the scope it reviewed (the checklist's standard, issue, revision, clauses, kinds and baseline) and its items: for each, the standard, the requirement number (or its `SourceId`, which the checklist gives and which is needed where the number is missing or shared), the verdict, the text it quoted, and which text that is: `standard` (the default) or `baseline`. Sage answers with:
+
+- **unknown requirements:** numbers cited that do not exist in the edition;
+- **quotes that differ:** quoted text that is not the stored text, compared in the comparison form of section 5.2, so a hyphen or a space of another kind is not a difference, with the stored text beside it. The stored text is the edition's for a `standard` quote and the baseline's modified text for a `baseline` quote;
+- **wrong text judged:** a requirement the baseline modified that was quoted from the standard, or a `baseline` quote for a requirement the baseline did not modify;
+- **drifted items:** as a warning, requirements whose wording has changed since the baseline was made;
+- **missing items:** requirements of the scope that got no verdict, and duplicates;
+- **baseline conflicts:** a "not applicable" verdict the baseline does not support, or a verdict on a requirement the baseline marks not applicable;
+- **the tally:** the number of items per verdict, against `total`.
+
+It checks the form of a review, not its judgement: it cannot say whether "met" is right. It replaces trust in the client's own coverage statement with a count Sage made.
+
+### 7.5 Hints, and why not rules
+
+**Hints are part of the first release.** A hint is a short, reviewed note saying where evidence of a requirement is usually found in a model of a given kind.
+
+- It is tied to the requirement by its `SourceId` and to its wording by `TextHash`, so a changed wording marks the hint as stale.
+- It holds no standards text, so hints can be committed to the repository and shipped with Sage.
+- A checklist item carries the hints that exist for it and for the kind of model the client names.
+- A hint helps the review; it decides nothing. The client still reads the model and gives the verdict.
+- The first set is written from what the model trial shows, and that trial is repeated with the hints to measure whether they help.
+
+This is what remains of the first idea, a mapping from each requirement to a model pattern.
+
+**Rules are not planned.** If exhaustive structural checks on large models prove necessary ("every requirement has a verification case"), they belong in a model core with a parser, with Sage supplying the requirement behind each finding.
+
+## 8. MCP server
+
+Every tool answers from a default edition unless given an `edition`; section 4.1 says which default when several bodies are installed. `standardssage_search` and `standardssage_find` also take an optional `body`.
+
+| Tool | Purpose | Effect |
+|---|---|---|
+| `standardssage_status` | Installed editions, defaults, baselines, what each edition has generated | reads |
+| `standardssage_editions` | What is offered upstream | reads, network |
+| `standardssage_install` | Fetch an edition, or import it from a `file` the user supplies, and generate it; needs `acceptLicence`; reports progress | writes, network |
+| `standardssage_use` | Switch the default edition | writes |
+| `standardssage_remove` | Delete an edition (confirm first) | deletes |
+| `standardssage_standard` | List standards, or one standard's metadata and its outline of clauses and annexes | reads |
+| `standardssage_lookup` | One requirement by standard, issue, revision and number, or by its source identifier | reads |
+| `standardssage_search` | Search by topic, filtered by standard, branch, discipline, kind or status | reads |
+| `standardssage_checklist` | Every requirement of a standard, or of the clauses and annexes named, in order and in pages, with the baseline's applicability | reads |
+| `standardssage_find` | The standards that deal with a topic, ranked, with their best-matching clauses; filtered by branch or discipline | reads |
+| `standardssage_verify` | Checks a finished review: cited requirements exist, quotes are verbatim, nothing in scope is missing | reads |
+| `standardssage_applies` | A requirement's status in a project baseline | reads |
+| `standardssage_baseline` | Import a project baseline from a workbook, or remove one (confirm first); `standardssage_status` lists them | writes, deletes |
+| `standardssage_compare` | What changed between two revisions of a standard, or in one revision between two editions | reads |
+| `standardssage_resolve` | What a `standardssage://` address names: a standard, requirement, clause, definition or table | reads |
+
+Each tool declares its effect in the MCP tool annotations (`ReadOnly`, `Idempotent`, `OpenWorld`, `Destructive`), as every Hypha tool does, so a client can decide when to ask the user for permission. Only `standardssage_remove` and `standardssage_baseline` are destructive, and only the two network tools are open-world. A test checks that every registered tool sets all four.
+
+The edition tools are the counterpart of Hypha's release tools, run under the same operation lock.
+
+**Answer shape.** A requirement answer keeps its parts apart so the client can too:
+
+```json
+{
+  "value": {
+    "citation": "ECSS-E-ST-10-02C Rev.1, requirement 5.2.1a",
+    "sourceId": "ECSS-E-ST-10-02_0750290",
+    "text": "<verbatim>",
+    "notes": ["<verbatim>"],
+    "kind": "requirement",
+    "change": "unchanged",
+    "status": "active",
+    "supersededBy": null,
+    "copyright": "<the ECSS copyright acknowledgement>"
+  },
+  "grounding": { "tier": "NORMATIVE", "edition": "ecss-2026-02-03", "source": "knowledge/ecss/..." }
+}
+```
+
+- `status: superseded` comes with a `warning` naming the current revision when the edition has one. `supersededBy` is filled from the standard's entry in `standards.json` (section 5.2).
+- The copyright acknowledgement travels in the data, so no client can lose it.
+
+**Server instructions** carry the rules for clients that load no skills, as Hypha's do: answer from the tools and not from memory; quote verbatim and mark the quote; always give standard, issue, revision, requirement number and the copyright notice; keep explanation apart from quotation; warn on superseded revisions; never invent a requirement; and the review procedure of section 7.3 in short. A test checks that the instructions name exactly the registered tools.
+
+**Skills** (for clients that load them): `requirement-lookup`, `conformance-review` (which also says to use the modelling tool's own server when one is installed, such as Hypha for SysML v2), `tailoring`, `edition-management`. The review procedure is also an MCP prompt, `conformance-review`, for clients that load prompts but not skills.
+
+## 9. Command line
+
+`standards-sage` mirrors `hypha`, with one verb more: `install`, so the command line has the same name for it as the MCP tool.
+
+| Verb | Does | MCP tool |
+|---|---|---|
+| `discover` | Lists the editions offered upstream | `standardssage_editions` |
+| `check` | Compares the installed editions with those offered | `standardssage_editions`, which returns both |
+| `install` | Fetch or import, generate, make default | `standardssage_install` |
+| `fetch`, `import`, `generate` | The steps of `install`, one at a time | none |
+| `list` | Installed editions and what each has generated | `standardssage_status` |
+| `use`, `remove` | Switch the default; delete an edition | `standardssage_use`, `standardssage_remove` |
+| `query …` | One verb per `ISageQuery` question, with `--json` | the query tools |
+| `baseline import\|list\|remove` | Project baselines | `standardssage_baseline`, `standardssage_status` |
+| `serve` | The MCP server on standard input and output | |
+
+`install`, `fetch` and `import` need `--accept-licence` for an ECSS edition (section 4.3). The MCP tools and the CLI verbs share the query layer, so the JSON a tool returns is the JSON `standards-sage query --json` prints.
+
+## 10. Packaging and distribution
+
+As Hypha, with new identifiers:
+
+- **Tools** (`tools-vX.Y.Z`): `StandardsSage.Tools` as a `dotnet tool` on NuGet, and a self-contained executable per platform on the GitHub release, with SBOM and build provenance.
+- **Plugin** (`vX.Y.Z`): launcher binaries in `bin/`, skills, and the manifests rendered from `manifest.source.json` for Claude Code, Agent Plugins, Gemini CLI and the Claude Desktop bundle. The launcher downloads the pinned `standards-sage` once and checks its SHA-256.
+- **VS Code extension**: bundles `standards-sage` per platform and registers `standards-sage serve` for Copilot.
+
+The Claude Desktop bundle (`.mcpb`) is the "MCP app" form of Sage.
+
+## 11. Privacy and security
+
+- Standards text and baselines stay on the user's machine. Sage itself sends nothing anywhere.
+- **A quoted requirement does leave the machine**, inside the AI client's conversation with its model provider. That is inherent to the use case and is the user's and their organisation's decision. The README and the security profile say so plainly, because it matters both for the ECSS licence and for project baselines under confidentiality.
+- The network is used only for edition discovery and fetching, including the Word files (ecss.nl), for the launcher's download (GitHub), each on request.
+- A security and deployment profile per version, as Hypha publishes, for administrators.
+
+## 12. Open questions
+
+| Question | Who answers | Blocks |
+|---|---|---|
+| Can a client find the annex that defines a document from the requirements that refer to it, without titles? | A trial on three or four standards | When titles are read from the Word files |
+| How many review verdicts are lost because a table or figure is missing? | The review trials | How early the Word files come among phases 4 to 6 |
+| Does a project tailor in the EARM's own three columns, or in a format of its own? | A real tailored baseline from a project | The default column mapping of the baseline import |
+| Is the IE PUID printed in every standard, and may a citation show it? | Reading a few Word files | The wording of a citation |
+| Has Issue D been published, in what format, and does the Digital Platform expose an API? | ECSS NextGen | Issue D support |
+| How repeatable is a review, and how should its result be presented to users? | Phase 3 trials | Wording of the skill and the README |
+| Copyright holder and licence for the SPDX headers, and the "not affiliated" wording under an ESA contract | Project | First commit of code |
+| Are the names free: `standards-sage` on GitHub, `StandardsSage.Tools` on NuGet, and in the trademark registers? | Project | Distribution, phase 7 |
+
+## 13. Decisions taken here
+
+1. Same stack as Hypha; one new library (OpenXml).
+2. One knowledge library; copy Hypha's infrastructure, no shared library.
+3. The edition (`<body>-<date>`) is the version axis; a default per body. A call that names a standard answers from its body's default; a call that names none covers every installed body, grouped by body.
+4. A requirement is cited by standard, issue, revision, corrigendum and number, kept as separate fields. Its key is the source's own identifier (the IE PUID), because the number is not always unique or present. Folders and addresses use the combined designation (`ECSS-E-ST-10-02C-Rev.1`), and an address says what kind of thing it names.
+5. No rules, no rule engine and no mappings in Sage. The AI client judges; Sage supplies the complete checklist. Hints, which say where evidence is usually found and decide nothing, are included.
+6. A review covers content of any kind the AI client can read, within a scope of one revision of one standard and the clauses named. It gives one verdict per requirement with a quotation and an evidence location, ends with a coverage statement, and is an assessment for an engineer to confirm.
+7. Licence acceptance is required and recorded before any ECSS download.
+8. Search is a local BM25 index; no embeddings and no model calls in the server.
+9. Included are the review check tool, the revision guard, deleted and definition records, neighbours and the weak-match warning in search, finding standards by topic, cross-references, one comparison for revisions and for editions, a tool to import a baseline, and the no-standards-text check in CI.
+10. Following the inspection of the EARM: no row is dropped quietly, and the generator reports and checks its counts; revisions are compared on the source identifier; a baseline uses the EARM's own states (applicable, modified, deleted, new); quotations are compared in a stated comparison form.
+11. The short handle is `standardssage` (plugin, MCP server, tool prefix, address scheme), which leaves room for standards outside the space domain. Shared names carry the full name: `StandardsSage` namespaces and package, the `standards-sage` command and home folder (section 3.4).
+
+## 14. Background and sources
+
+**ECSS is changing.** The ECSS NextGen project affects the design:
+
+- Issue D, a simplified ECSS, was announced for Q4 2026. No sign of publication was found as of 19 December 2026.
+- It separates requirements, means of compliance and guidance, which is why `Kind` holds those values from the start.
+- A new Digital Platform is planned, with AI/ML tools, which could overlap with plain lookup in Sage. It may be based on Polarion, but this is unconfirmed.
+- Existing contracts may stay on Issue C, so editions of both must answer side by side.
+
+**Sources.**
+
+- [ECSS EARM](https://ecss.nl/earm/)
+- [ECSS DOORS database download](https://ecss.nl/doors-download/)
+- [ECSS licence agreement](https://ecss.nl/license-agreement-disclaimer/)
+- [ECSS copyright and participation](https://ecss.nl/home/ecss-a-single-set-of-european-space-standards/)
+- [ECSS NextGen project](https://ecss.nl/home/ecss-nextgen-project-introduction/)
+- [ECSS-E-ST-10-02C Rev.1](https://ecss.nl/wp-content/uploads/2018/02/ECSS-E-ST-10-02C-Rev.1(1February2018).docx)
+- [Mycelium Hypha](https://github.com/mycelium-cmbse/mycelium-hypha)
