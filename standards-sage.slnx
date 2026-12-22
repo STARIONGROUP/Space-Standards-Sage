@@ -1,0 +1,20 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/tools/" />
+  <Folder Name="/tools/knowledge-gen/">
+    <Project Path="tools/knowledge-gen/StandardsSage.Knowledge.Tests/StandardsSage.Knowledge.Tests.csproj" />
+    <Project Path="tools/knowledge-gen/StandardsSage.Knowledge/StandardsSage.Knowledge.csproj" />
+  </Folder>
+  <Folder Name="/tools/sage-cli/">
+    <Project Path="tools/sage-cli/StandardsSage.Tools.Tests/StandardsSage.Tools.Tests.csproj" />
+    <Project Path="tools/sage-cli/StandardsSage.Tools/StandardsSage.Tools.csproj" />
+  </Folder>
+  <Folder Name="/tools/sage-mcp/">
+    <Project Path="tools/sage-mcp/StandardsSage.Mcp.Tests/StandardsSage.Mcp.Tests.csproj" />
+    <Project Path="tools/sage-mcp/StandardsSage.Mcp/StandardsSage.Mcp.csproj" />
+  </Folder>
+</Solution>

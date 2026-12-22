@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>StandardsSage.Mcp</RootNamespace>
+    <AssemblyName>StandardsSage.Mcp</AssemblyName>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Assembly">
+    <!-- Not a package of its own: the StandardsSage.Tools package carries it. -->
+    <IsPackable>false</IsPackable>
+    <Description>
+      The Standards Sage MCP server: the tools, instructions and server registration that answer an AI
+      client's questions about engineering standards, over the Model Context Protocol.
+    </Description>
+    <Authors>Starion Group S.A.</Authors>
+    <Company>Starion Group S.A.</Company>
+    <Copyright>Copyright 2026 Starion Group S.A.</Copyright>
+    <RepositoryUrl>https://github.com/STARIONGROUP/Space-Standards-Sage</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\knowledge-gen\StandardsSage.Knowledge\StandardsSage.Knowledge.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StandardsSage.Mcp.Tests" />
+  </ItemGroup>
+
+</Project>

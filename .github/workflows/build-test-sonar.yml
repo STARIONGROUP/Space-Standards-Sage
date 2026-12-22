@@ -1,0 +1,73 @@
+name: Build & Test
+
+# A pull request runs this once, through pull_request: it tests the branch merged into its target.
+# push covers only the long-lived branches, so a commit on a pull request does not run everything a
+# second time; any other branch can be run by hand.
+on:
+  push:
+    branches: [development, main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Check that no standards text is committed
+        run: python .github/scripts/check_no_standards_text.py
+
+      - name: Install Python tools
+        run: pip install pytest==9.2.0 ruff==0.17.6
+
+      - name: Lint Python (ruff)
+        run: ruff check .github/scripts
+
+      - name: Test Python
+        run: pytest .github/scripts
+
+      - name: Check copyright and license information (reuse lint)
+        uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5  # v6.0.0
+
+  build-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore standards-sage.slnx
+
+      - name: Build
+        run: dotnet build standards-sage.slnx --no-restore --no-incremental -p:ContinuousIntegrationBuild=true
+
+      - name: Test
+        run: dotnet test standards-sage.slnx --no-restore --no-build --verbosity normal
+
+      - name: Assert the tests wrote nothing
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            echo "::error::The build or the tests changed the working tree."
+            exit 1
+          fi

@@ -1,0 +1,45 @@
+Standards Sage
+Copyright 2026 Starion Group S.A.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Standards Sage is an independent project of Starion Group S.A. It is not a
+product of, endorsed by, or affiliated with the European Cooperation for Space
+Standardization (ECSS) or the European Space Agency (ESA).
+
+ECSS standards are copyright of the European Space Agency for the members of
+ECSS. Standards Sage does not contain or distribute them. Each user obtains the
+standards from ecss.nl and accepts the ECSS licence agreement.
+
+================================================================================
+MATERIAL FROM MYCELIUM HYPHA
+================================================================================
+
+Some files come from Mycelium Hypha
+(https://github.com/mycelium-cmbse/mycelium-hypha), Copyright 2026 Starion Group
+S.A., licensed under the Apache License, Version 2.0. The commit each was taken
+from is recorded here, so that a later fix in Hypha can be carried over.
+
+Commit b6db5b6dc302a30674df7c8845a835d856d068cf, unchanged:
+
+  .editorconfig
+  LICENSES/Apache-2.0.txt
+  NuGet.config
+
+Commit b6db5b6dc302a30674df7c8845a835d856d068cf, adapted:
+
+  .gitattributes
+  .gitignore
+  .github/CONTRIBUTING.md
+  .github/ISSUE_TEMPLATE/bug_or_feature.md
+  .github/PULL_REQUEST_TEMPLATE.md
+  .github/SECURITY.md
+  .github/copilot-instructions.md
+  .github/dependabot.yml
+  .github/workflows/build-test-sonar.yml
+  CLAUDE.md
+  CODE_OF_CONDUCT.md
+  Directory.Packages.props
+  REUSE.toml
+  standards-sage.slnx
+  the project files under tools/
