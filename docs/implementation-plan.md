@@ -84,9 +84,28 @@ be relied on.
 
 The material is kept outside the repository, since the checklist holds ECSS text.
 
-**0.3 Decide the project facts.** Copyright holder and licence for the headers, and the "not
-affiliated" wording. The names are fixed in design section 3.4; check that `standards-sage` on
-GitHub and `StandardsSage.Tools` on NuGet are free, and rename the repository.
+**0.3 Decide the project facts.** Decided and checked on 22 December 2026.
+
+- **Copyright holder:** Starion Group S.A. Every file starts with
+  `SPDX-FileCopyrightText: 2026 Starion Group S.A.`
+- **Licence of the code:** Apache 2.0, `SPDX-License-Identifier: Apache-2.0`. It covers the code
+  only; no standards text is part of the repository or of a package.
+- **Not under an ESA contract.** The wording on affiliation, used in the README and in `NOTICE`:
+
+  > Standards Sage is an independent project of Starion Group S.A. It is not a product of,
+  > endorsed by, or affiliated with the European Cooperation for Space Standardization (ECSS) or
+  > the European Space Agency (ESA).
+  >
+  > ECSS standards are copyright of the European Space Agency for the members of ECSS. Standards
+  > Sage does not contain or distribute them. Each user obtains the standards from ecss.nl and
+  > accepts the ECSS licence agreement.
+- **The names are free:** `standards-sage` on GitHub (in the organisation and elsewhere) and on
+  npm; `StandardsSage.Tools`, `StandardsSage.Knowledge`, `StandardsSage.Mcp` and `StandardsSage`
+  on NuGet; no extension of the name on the VS Code marketplace. A web search found no product
+  or trademark called "Standards Sage". That is not a search of the trademark registers, and
+  "Sage" alone is a registered mark of The Sage Group in another field; a register check is
+  still to be done before the public release.
+- **The repository keeps its name,** `Space-Standards-Sage`. It is not renamed.
 
 **0.4 Check the tool-name limit.** Done on 22 December 2026. The names of design section 3.4
 stand. The longest tool is `standardssage_checklist`, 23 characters.

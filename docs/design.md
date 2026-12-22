@@ -566,8 +566,7 @@ The Claude Desktop bundle (`.mcpb`) is the "MCP app" form of Sage.
 | Is the IE PUID printed in every standard, and may a citation show it? | Reading a few Word files | The wording of a citation |
 | Has Issue D been published, in what format, and does the Digital Platform expose an API? | ECSS NextGen | Issue D support |
 | How repeatable is a review, and how should its result be presented to users? | Phase 3 trials | Wording of the skill and the README |
-| Copyright holder and licence for the SPDX headers, and the "not affiliated" wording under an ESA contract | Project | First commit of code |
-| Are the names free: `standards-sage` on GitHub, `StandardsSage.Tools` on NuGet, and in the trademark registers? | Project | Distribution, phase 7 |
+| Is "Standards Sage" free in the trademark registers? The names are free on GitHub, NuGet, npm and the VS Code marketplace | A register check | Distribution, phase 7 |
 
 ## 13. Decisions taken here
 
