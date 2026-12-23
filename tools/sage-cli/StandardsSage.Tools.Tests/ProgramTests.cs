@@ -6,6 +6,8 @@ namespace StandardsSage.Tools.Tests
     using System.Threading.Tasks;
 
     using StandardsSage.Tools;
+    
+    using NUnit.Framework;
 
     /// <summary>
     /// Tests the command line the tool exposes.
