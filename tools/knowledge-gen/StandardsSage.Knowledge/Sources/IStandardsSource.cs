@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Knowledge.Sources
+{
+    using System.Collections.Generic;
+    using System.Threading;
+    using System.Threading.Tasks;
+
+    using StandardsSage.Knowledge.Editions;
+
+    /// <summary>
+    /// Where the standards of one body come from.
+    /// </summary>
+    /// <remarks>
+    /// Registered as a collection: adding a body adds a source, and nothing else changes. A source puts
+    /// the files in place; recording the edition in the manifest is left to the operation that calls it.
+    /// </remarks>
+    public interface IStandardsSource
+    {
+        /// <summary>Gets the body, as an <see cref="EditionId"/> holds it, such as <c>ecss</c>.</summary>
+        string Body { get; }
+
+        /// <summary>Tells whether a standard's identifier is one of this body's.</summary>
+        /// <param name="standardIdentifier">The identifier, such as <c>ECSS-E-ST-10-02</c>.</param>
+        /// <returns><c>true</c> when it is.</returns>
+        bool Owns(string standardIdentifier);
+
+        /// <summary>Asks the body which editions it offers.</summary>
+        /// <param name="cancellationToken">Cancels the request.</param>
+        /// <returns>The editions, newest first.</returns>
+        Task<IReadOnlyList<EditionOffer>> DiscoverAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Downloads an edition into its sources folder.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="licenceAccepted">Whether the user accepted the body's licence for this download.</param>
+        /// <param name="cancellationToken">Cancels the download.</param>
+        /// <returns>What to record in the manifest.</returns>
+        /// <exception cref="SourceRefusedException">The licence was not accepted, or the edition is not offered.</exception>
+        Task<InstalledEdition> FetchAsync(
+            EditionId edition, bool licenceAccepted, CancellationToken cancellationToken = default);
+
+        /// <summary>Copies a file the user already has into the edition's sources folder, replacing an earlier copy.</summary>
+        /// <param name="request">The file, its edition and the licence acceptance.</param>
+        /// <param name="cancellationToken">Cancels the import, leaving an earlier copy as it was.</param>
+        /// <returns>What to record in the manifest.</returns>
+        /// <exception cref="SourceRefusedException">
+        /// The licence was not accepted, or the file is missing, unreadable or not what it is said to be.
+        /// </exception>
+        Task<InstalledEdition> ImportAsync(ImportRequest request, CancellationToken cancellationToken = default);
+    }
+}

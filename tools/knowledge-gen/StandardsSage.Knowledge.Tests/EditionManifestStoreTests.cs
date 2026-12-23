@@ -21,9 +21,8 @@ namespace StandardsSage.Knowledge.Tests
     public class EditionManifestStoreTests
     {
         private static readonly EditionManifest Manifest = EditionManifest.Empty
-            .WithLicenceAccepted("ecss", new DateOnly(2026, 12, 23))
-            .WithEdition(new InstalledEdition { Edition = "ecss-2025-06-01" })
-            .WithEdition(new InstalledEdition { Edition = "ecss-2026-02-03" })
+            .WithEdition(Edition("ecss-2025-06-01"))
+            .WithEdition(Edition("ecss-2026-02-03"))
             .WithDefault(EditionId.Parse("ecss-2026-02-03"));
 
         private DirectoryInfo home = null!;
@@ -62,7 +61,7 @@ namespace StandardsSage.Knowledge.Tests
             {
                 Assert.That(read.GetIds(), Is.EqualTo(Manifest.GetIds()));
                 Assert.That(read.DefaultOf("ecss"), Is.EqualTo(EditionId.Parse("ecss-2026-02-03")));
-                Assert.That(read.LicenceAcceptedOn("ecss"), Is.EqualTo(new DateOnly(2026, 12, 23)));
+                Assert.That(read.Editions, Is.EqualTo(Manifest.Editions));
             });
         }
 
@@ -80,16 +79,22 @@ namespace StandardsSage.Knowledge.Tests
                   },
                   "editions": [
                     {
-                      "edition": "ecss-2026-02-03"
+                      "edition": "ecss-2026-02-03",
+                      "licenceAcceptedOn": "2026-12-23",
+                      "source": {
+                        "fileName": "export (1).xlsx",
+                        "sha256": "00ff",
+                        "verified": true
+                      }
                     },
                     {
-                      "edition": "ecss-2025-06-01"
-                    }
-                  ],
-                  "licences": [
-                    {
-                      "body": "ecss",
-                      "acceptedOn": "2026-12-23"
+                      "edition": "ecss-2025-06-01",
+                      "licenceAcceptedOn": "2026-12-23",
+                      "source": {
+                        "fileName": "export (1).xlsx",
+                        "sha256": "00ff",
+                        "verified": true
+                      }
                     }
                   ]
                 }
@@ -103,9 +108,9 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("null")]
         [TestCase("{")]
         [TestCase("{}")]
-        [TestCase("""{"schemaVersion":"1.0.0","defaults":null,"editions":[],"licences":[]}""")]
-        [TestCase("""{"schemaVersion":"1.0.0","defaults":{},"editions":[{"edition":"../../x"}],"licences":[]}""")]
-        [TestCase("""{"schemaVersion":"1.0.0","defaults":{"ecss":"ecss-2026-02-03"},"editions":[],"licences":[]}""")]
+        [TestCase("""{"schemaVersion":"1.0.0","defaults":null,"editions":[]}""")]
+        [TestCase("""{"schemaVersion":"1.0.0","defaults":{},"editions":[{"edition":"../../x","licenceAcceptedOn":"2026-12-23","source":{"fileName":"a","sha256":"b","verified":true}}]}""")]
+        [TestCase("""{"schemaVersion":"1.0.0","defaults":{"ecss":"ecss-2026-02-03"},"editions":[]}""")]
         public void An_invalid_file_is_refused_with_its_path(string content)
         {
             ReaderSafeFile.WriteAllText(this.FilePath, content);
@@ -143,6 +148,13 @@ namespace StandardsSage.Knowledge.Tests
 
             Assert.That(reader.Read().Editions, Has.Count.EqualTo(2));
         }
+
+        private static InstalledEdition Edition(string edition) => new()
+        {
+            Edition = edition,
+            LicenceAcceptedOn = new DateOnly(2026, 12, 23),
+            Source = new EditionFile { FileName = "export (1).xlsx", Sha256 = "00ff", Verified = true },
+        };
 
         private ServiceProvider Services() =>
             new ServiceCollection().AddSageKnowledge(options => options.RepositoryRoot = this.home).BuildServiceProvider(
