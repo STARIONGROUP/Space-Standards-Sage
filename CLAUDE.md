@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Standards Sage** helps people apply engineering standards, starting with ECSS, to content of any kind: documents, models, plans. It builds a local knowledge base from the standards a user obtained and serves it to AI clients over MCP (stdio). What it does and why is in [`docs/design.md`](docs/design.md); the order of work is in [`docs/implementation-plan.md`](docs/implementation-plan.md).
 
-The architecture follows [Mycelium Hypha](https://github.com/mycelium-cmbse/mycelium-hypha). `NOTICE` records which files come from it, and from which commit.
+The architecture follows [Mycelium Hypha](https://github.com/mycelium-cmbse/mycelium-hypha).
 
 | Project | Folder | Holds | References |
 |---|---|---|---|

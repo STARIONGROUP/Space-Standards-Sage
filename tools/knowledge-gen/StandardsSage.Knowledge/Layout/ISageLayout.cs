@@ -1,0 +1,35 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Knowledge.Layout
+{
+    using System.IO;
+
+    using StandardsSage.Knowledge.Editions;
+
+    /// <summary>
+    /// Where everything lives: the files a user obtained under <c>sources/</c>, and the knowledge
+    /// generated from them under <c>knowledge/</c>.
+    /// </summary>
+    /// <remarks>
+    /// The one place that knows the layout. Every member is a path, not a promise that the path exists.
+    /// </remarks>
+    public interface ISageLayout
+    {
+        /// <summary>Gets the folder that holds <c>sources/</c> and <c>knowledge/</c>.</summary>
+        DirectoryInfo Root { get; }
+
+        /// <summary>Gets <c>knowledge/editions.json</c>, the record of what is installed.</summary>
+        FileInfo EditionManifest { get; }
+
+        /// <summary>Resolves <c>sources/&lt;body&gt;/&lt;edition&gt;</c>: the files an edition is generated from.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The folder, whether or not it exists.</returns>
+        DirectoryInfo Sources(EditionId edition);
+
+        /// <summary>Resolves <c>knowledge/&lt;body&gt;/&lt;edition&gt;</c>: what was generated for an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The folder, whether or not it exists.</returns>
+        DirectoryInfo Knowledge(EditionId edition);
+    }
+}
