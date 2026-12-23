@@ -4,6 +4,19 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path="CLAUDE.md" />
+    <File Path="CODE_OF_CONDUCT.md" />
+    <File Path="Directory.Packages.props" />
+    <File Path="LICENSE" />
+    <File Path="NOTICE" />
+    <File Path="NuGet.config" />
+    <File Path="README.md" />
+    <File Path="REUSE.toml" />
+  </Folder>
   <Folder Name="/tools/" />
   <Folder Name="/tools/knowledge-gen/">
     <Project Path="tools/knowledge-gen/StandardsSage.Knowledge.Tests/StandardsSage.Knowledge.Tests.csproj" />

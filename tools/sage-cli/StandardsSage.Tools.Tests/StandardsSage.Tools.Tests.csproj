@@ -24,11 +24,7 @@
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="Spectre.Console.Testing" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Using Include="NUnit.Framework" />
-  </ItemGroup>
-
+    
   <ItemGroup>
     <ProjectReference Include="..\StandardsSage.Tools\StandardsSage.Tools.csproj" />
   </ItemGroup>

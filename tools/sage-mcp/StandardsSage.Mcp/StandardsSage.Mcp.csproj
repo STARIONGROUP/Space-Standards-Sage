@@ -16,7 +16,7 @@
       The Standards Sage MCP server: the tools, instructions and server registration that answer an AI
       client's questions about engineering standards, over the Model Context Protocol.
     </Description>
-    <Authors>Starion Group S.A.</Authors>
+    <Authors>Sam Gerené</Authors>
     <Company>Starion Group S.A.</Company>
     <Copyright>Copyright 2026 Starion Group S.A.</Copyright>
     <RepositoryUrl>https://github.com/STARIONGROUP/Space-Standards-Sage</RepositoryUrl>

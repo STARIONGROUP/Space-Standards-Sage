@@ -16,7 +16,7 @@
       The Standards Sage knowledge base: its layout and manifests, reading the standards from the files a
       user obtained, the generators that build the knowledge from them, and the queries over it.
     </Description>
-    <Authors>Starion Group S.A.</Authors>
+    <Authors>Sam Gerené</Authors>
     <Company>Starion Group S.A.</Company>
     <Copyright>Copyright 2026 Starion Group S.A.</Copyright>
     <RepositoryUrl>https://github.com/STARIONGROUP/Space-Standards-Sage</RepositoryUrl>

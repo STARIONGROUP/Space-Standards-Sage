@@ -23,11 +23,7 @@
     </PackageReference>
     <PackageReference Include="NUnit3TestAdapter" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Using Include="NUnit.Framework" />
-  </ItemGroup>
-
+    
   <ItemGroup>
     <ProjectReference Include="..\StandardsSage.Mcp\StandardsSage.Mcp.csproj" />
   </ItemGroup>

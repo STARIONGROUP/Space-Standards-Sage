@@ -21,7 +21,7 @@
       and serves it to AI clients over the Model Context Protocol. Contains no standards text.
     </Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <Authors>Starion Group S.A.</Authors>
+    <Authors>Sam Gerené</Authors>
     <Company>Starion Group S.A.</Company>
     <Copyright>Copyright 2026 Starion Group S.A.</Copyright>
     <PackageProjectUrl>https://github.com/STARIONGROUP/Space-Standards-Sage</PackageProjectUrl>
