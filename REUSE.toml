@@ -1,0 +1,25 @@
+# The copyright and license of every file that cannot carry an SPDX header, in the form the REUSE
+# specification (https://reuse.software/spec/) reads; `reuse lint` checks it in CI. A file that
+# matches several annotations takes the last one, so third-party files, if there ever are any, come
+# after the rest.
+
+version = 1
+SPDX-PackageName = "standards-sage"
+SPDX-PackageSupplier = "Starion Group S.A."
+SPDX-PackageDownloadLocation = "https://github.com/STARIONGROUP/Space-Standards-Sage"
+
+# Everything that has no header: documentation, project and settings files, workflows. A file with
+# its own SPDX header keeps it.
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Starion Group S.A."
+SPDX-License-Identifier = "Apache-2.0"
+
+# Documentation quotes the SPDX header lines as examples, which are not a statement about the file
+# itself.
+[[annotations]]
+path = "**/*.md"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Starion Group S.A."
+SPDX-License-Identifier = "Apache-2.0"

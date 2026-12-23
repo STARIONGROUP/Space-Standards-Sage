@@ -1,0 +1,4 @@
+# The generators write their output with LF line endings, and so do the schemas committed here.
+# Without this rule, core.autocrlf=true makes Git expect CRLF in the working tree and flag every
+# file as modified after a generation run, even though the content is identical.
+knowledge/** text eol=lf

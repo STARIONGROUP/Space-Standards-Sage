@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Starion Group S.A.
+# SPDX-License-Identifier: Apache-2.0
+
+# What check_no_standards_text.py lets pass.
+
+# Made-up words. A sentence that uses one is taken for a synthetic requirement, so every requirement
+# of a fixture uses one. Add only a word that no real standard would use.
+made_up_words = ["frobnicator", "frobnicators", "gizmo", "gizmos", "wibble", "wibbles"]
+
+# Whole files, each with the reason it is no text of a standard.
+[[files]]
+path = "LICENSE"
+reason = "The Apache License, whose terms are worded as requirements."
+
+[[files]]
+path = "LICENSES/Apache-2.0.txt"
+reason = "The Apache License, whose terms are worded as requirements."
