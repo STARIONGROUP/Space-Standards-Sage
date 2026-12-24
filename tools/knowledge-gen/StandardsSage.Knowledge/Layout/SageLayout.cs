@@ -7,6 +7,7 @@ namespace StandardsSage.Knowledge.Layout
     using System.IO;
 
     using StandardsSage.Knowledge.Editions;
+    using StandardsSage.Knowledge.Records;
 
     /// <summary>
     /// The layout, resolved from one root.
@@ -18,6 +19,12 @@ namespace StandardsSage.Knowledge.Layout
 
         /// <summary>The folder holding the generated knowledge.</summary>
         public const string KnowledgeFolder = "knowledge";
+
+        /// <summary>The folder in an edition's knowledge that holds one folder per standard.</summary>
+        public const string StandardsFolder = "standards";
+
+        /// <summary>The file with the requirements of a standard.</summary>
+        public const string RequirementsFileName = "requirements.json";
 
         /// <summary>The file that tells a checkout of this repository from any other folder.</summary>
         public const string CheckoutMarker = "standards-sage.slnx";
@@ -69,6 +76,23 @@ namespace StandardsSage.Knowledge.Layout
 
         /// <inheritdoc/>
         public DirectoryInfo Knowledge(EditionId edition) => this.EditionFolder(KnowledgeFolder, edition);
+
+        /// <inheritdoc/>
+        public FileInfo Standards(EditionId edition) =>
+            new(Path.Combine(this.Knowledge(edition).FullName, "standards.json"));
+
+        /// <inheritdoc/>
+        public FileInfo GenerationReport(EditionId edition) =>
+            new(Path.Combine(this.Knowledge(edition).FullName, "generation-report.json"));
+
+        /// <inheritdoc/>
+        public FileInfo Requirements(EditionId edition, StandardDesignation standard)
+        {
+            ArgumentNullException.ThrowIfNull(standard);
+
+            return new FileInfo(Path.Combine(
+                this.Knowledge(edition).FullName, StandardsFolder, standard.ToString(), RequirementsFileName));
+        }
 
         /// <summary>Resolves an edition's folder below one of the two top folders.</summary>
         /// <param name="folder">The top folder.</param>
