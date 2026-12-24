@@ -43,7 +43,7 @@ namespace StandardsSage.Knowledge.Editions
                     ?? throw new InvalidDataException($"not a valid edition manifest: {path}");
 
                 // Built again, so a file that was edited by hand is held to the same rules.
-                return EditionManifest.Build(manifest.Editions, manifest.Defaults, manifest.Licences);
+                return EditionManifest.Build(manifest.Editions, manifest.Defaults);
             }
             catch (Exception exception) when (exception is JsonException or ArgumentException)
             {

@@ -9,6 +9,8 @@ namespace StandardsSage.Knowledge
 
     using StandardsSage.Knowledge.Editions;
     using StandardsSage.Knowledge.Layout;
+    using StandardsSage.Knowledge.Sources;
+    using StandardsSage.Knowledge.Sources.Ecss;
 
     /// <summary>
     /// Registers the knowledge services, so every host composes them in one place.
@@ -36,6 +38,13 @@ namespace StandardsSage.Knowledge
             services.AddSingleton<ISageLayout>(_ => new SageLayout(
                 SageHome.ResolveRoot(options.RepositoryRoot, () => SageLayout.FindCheckout())));
             services.AddSingleton<IEditionManifestStore, EditionManifestStore>();
+
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton(EcssCatalog.Known);
+            services.AddSingleton<IEarmReader, EarmReader>();
+
+            // Registered as a collection: one source per body.
+            services.AddSingleton<IStandardsSource, EcssSource>();
 
             return services;
         }

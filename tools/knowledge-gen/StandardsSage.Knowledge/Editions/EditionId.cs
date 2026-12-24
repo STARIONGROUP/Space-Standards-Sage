@@ -68,11 +68,6 @@ namespace StandardsSage.Knowledge.Editions
             return true;
         }
 
-        /// <summary>Tells whether a text is a body as an identifier holds it.</summary>
-        /// <param name="text">The text.</param>
-        /// <returns><c>true</c> for lower-case letters and digits, starting with a letter.</returns>
-        public static bool IsBody(string? text) => BodyForm().IsMatch(text ?? string.Empty);
-
         /// <summary>Writes the identifier.</summary>
         /// <returns>The body and the date, such as <c>ecss-2026-02-03</c>.</returns>
         public override string ToString() =>
@@ -82,10 +77,5 @@ namespace StandardsSage.Knowledge.Editions
         /// <returns>The expression.</returns>
         [GeneratedRegex(@"\A(?<body>[a-z][a-z0-9]*)-(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})\z", RegexOptions.CultureInvariant)]
         private static partial Regex Form();
-
-        /// <summary>The form of a body.</summary>
-        /// <returns>The expression.</returns>
-        [GeneratedRegex(@"\A[a-z][a-z0-9]*\z", RegexOptions.CultureInvariant)]
-        private static partial Regex BodyForm();
     }
 }

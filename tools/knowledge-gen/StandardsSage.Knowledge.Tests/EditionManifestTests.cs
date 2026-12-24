@@ -17,16 +17,13 @@ namespace StandardsSage.Knowledge.Tests
     [TestFixture]
     public class EditionManifestTests
     {
-        private static readonly DateOnly Day = new(2026, 12, 23);
-
         [Test]
-        public void An_empty_manifest_has_no_default_and_no_accepted_licence()
+        public void An_empty_manifest_has_no_default()
         {
             Assert.Multiple(() =>
             {
                 Assert.That(EditionManifest.Empty.GetIds(), Is.Empty);
                 Assert.That(EditionManifest.Empty.DefaultOf("ecss"), Is.Null);
-                Assert.That(EditionManifest.Empty.LicenceAcceptedOn("ecss"), Is.Null);
             });
         }
 
@@ -73,28 +70,13 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
-        public void Installing_an_edition_again_keeps_one_entry()
+        public void Installing_an_edition_again_replaces_its_entry()
         {
             var manifest = EditionManifest.Empty
                 .WithEdition(Edition("ecss-2026-02-03"))
-                .WithEdition(Edition("ecss-2026-02-03"));
+                .WithEdition(Edition("ecss-2026-02-03") with { LicenceAcceptedOn = new DateOnly(2027, 1, 1) });
 
-            Assert.That(manifest.Editions, Has.Count.EqualTo(1));
-        }
-
-        [Test]
-        public void A_licence_is_accepted_per_body_and_keeps_its_first_date()
-        {
-            var manifest = EditionManifest.Empty
-                .WithLicenceAccepted("ecss", Day)
-                .WithLicenceAccepted("ecss", Day.AddDays(30));
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(manifest.LicenceAcceptedOn("ecss"), Is.EqualTo(Day));
-                Assert.That(manifest.LicenceAcceptedOn("body2"), Is.Null);
-                Assert.That(manifest.WithEdition(Edition("ecss-2026-02-03")).LicenceAcceptedOn("ecss"), Is.EqualTo(Day));
-            });
+            Assert.That(manifest.Editions.Single().LicenceAcceptedOn, Is.EqualTo(new DateOnly(2027, 1, 1)));
         }
 
         [Test]
@@ -103,23 +85,25 @@ namespace StandardsSage.Knowledge.Tests
             var none = new Dictionary<string, string>();
             var ecss = new Dictionary<string, string> { ["ecss"] = "ecss-2026-02-03" };
             var wrongBody = new Dictionary<string, string>(ecss) { ["body2"] = "ecss-2026-02-03" };
-            var accepted = new LicenceAcceptance { Body = "ecss", AcceptedOn = Day };
 
             Assert.Multiple(() =>
             {
-                Assert.That(() => EditionManifest.Build([Edition("../x")], none, []), Throws.ArgumentException);
+                Assert.That(() => EditionManifest.Build([Edition("../x")], none), Throws.ArgumentException);
                 Assert.That(
-                    () => EditionManifest.Build([Edition("ecss-2026-02-03"), Edition("ecss-2026-02-03")], ecss, []),
+                    () => EditionManifest.Build([Edition("ecss-2026-02-03"), Edition("ecss-2026-02-03")], ecss),
                     Throws.ArgumentException.With.Message.Contains("twice"));
                 Assert.That(
-                    () => EditionManifest.Build([Edition("ecss-2026-02-03")], none, []),
+                    () => EditionManifest.Build([Edition("ecss-2026-02-03")], none),
                     Throws.ArgumentException.With.Message.Contains("no default"));
-                Assert.That(() => EditionManifest.Build([Edition("ecss-2026-02-03")], wrongBody, []), Throws.ArgumentException);
-                Assert.That(() => EditionManifest.Build([], none, [accepted, accepted]), Throws.ArgumentException);
-                Assert.That(() => EditionManifest.Build([], none, [accepted with { Body = "E/.." }]), Throws.ArgumentException);
+                Assert.That(() => EditionManifest.Build([Edition("ecss-2026-02-03")], wrongBody), Throws.ArgumentException);
             });
         }
 
-        private static InstalledEdition Edition(string edition) => new() { Edition = edition };
+        private static InstalledEdition Edition(string edition) => new()
+        {
+            Edition = edition,
+            LicenceAcceptedOn = new DateOnly(2026, 12, 23),
+            Source = new EditionFile { FileName = "export.xlsx", Sha256 = "00", Verified = false },
+        };
     }
 }

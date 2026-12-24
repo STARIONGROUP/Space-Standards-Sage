@@ -9,14 +9,12 @@ namespace StandardsSage.Knowledge.Editions
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// The record of which editions are installed, which one answers for each body by default, and which
-    /// licences the user accepted. Written to <c>knowledge/editions.json</c>.
+    /// The record of which editions are installed and which one answers for each body by default. Written
+    /// to <c>knowledge/editions.json</c>.
     /// </summary>
     /// <remarks>
     /// Made and changed through <see cref="Build"/> and the <c>With</c> methods, which keep it
-    /// consistent: every body with an installed edition has exactly one default, and that is installed. A
-    /// licence is accepted per body and before anything is installed, so a manifest without editions is
-    /// valid.
+    /// consistent: every body with an installed edition has exactly one default, and that is installed.
     /// </remarks>
     public sealed record EditionManifest
     {
@@ -27,7 +25,7 @@ namespace StandardsSage.Knowledge.Editions
         public const string FileName = "editions.json";
 
         /// <summary>Gets the manifest of a home folder where nothing is installed.</summary>
-        public static EditionManifest Empty { get; } = Build([], new Dictionary<string, string>(), []);
+        public static EditionManifest Empty { get; } = Build([], new Dictionary<string, string>());
 
         /// <summary>Gets the version of the manifest's shape.</summary>
         [JsonPropertyName("schemaVersion")]
@@ -41,29 +39,22 @@ namespace StandardsSage.Knowledge.Editions
         [JsonPropertyName("editions")]
         public required IReadOnlyList<InstalledEdition> Editions { get; init; }
 
-        /// <summary>Gets the accepted licences, by body.</summary>
-        [JsonPropertyName("licences")]
-        public required IReadOnlyList<LicenceAcceptance> Licences { get; init; }
-
         /// <summary>
         /// Assembles a manifest, in a fixed order whatever the order of the input.
         /// </summary>
         /// <param name="editions">The installed editions.</param>
         /// <param name="defaults">The default edition per body.</param>
-        /// <param name="licences">The accepted licences.</param>
         /// <returns>The manifest.</returns>
         /// <exception cref="ArgumentException">
-        /// An identifier or a body is malformed or listed twice, a default is not installed or belongs to
+        /// An identifier is malformed or listed twice, a default is not installed or belongs to
         /// another body, or a body with an installed edition has no default.
         /// </exception>
         public static EditionManifest Build(
             IEnumerable<InstalledEdition> editions,
-            IReadOnlyDictionary<string, string> defaults,
-            IEnumerable<LicenceAcceptance> licences)
+            IReadOnlyDictionary<string, string> defaults)
         {
             ArgumentNullException.ThrowIfNull(editions);
             ArgumentNullException.ThrowIfNull(defaults);
-            ArgumentNullException.ThrowIfNull(licences);
 
             var installed = new Dictionary<EditionId, InstalledEdition>();
 
@@ -90,16 +81,6 @@ namespace StandardsSage.Knowledge.Editions
                 throw new ArgumentException($"'{orphan.Body}' has installed editions but no default", nameof(defaults));
             }
 
-            var accepted = new SortedDictionary<string, LicenceAcceptance>(StringComparer.Ordinal);
-
-            foreach (var licence in licences)
-            {
-                if (!EditionId.IsBody(licence.Body) || !accepted.TryAdd(licence.Body, licence))
-                {
-                    throw new ArgumentException($"licence body '{licence.Body}' is malformed or listed twice", nameof(licences));
-                }
-            }
-
             return new EditionManifest
             {
                 SchemaVersion = CurrentSchemaVersion,
@@ -110,7 +91,6 @@ namespace StandardsSage.Knowledge.Editions
                     .ThenByDescending(entry => entry.Key.Date)
                     .Select(entry => entry.Value)
                     .ToList(),
-                Licences = accepted.Values.ToList(),
             };
         }
 
@@ -124,12 +104,6 @@ namespace StandardsSage.Knowledge.Editions
         /// <returns>The edition, or <c>null</c> when none of that body is installed.</returns>
         public EditionId? DefaultOf(string body) =>
             this.Defaults.TryGetValue(body, out var edition) ? EditionId.Parse(edition) : null;
-
-        /// <summary>When the licence of a body's standards was accepted.</summary>
-        /// <param name="body">The body, such as <c>ecss</c>.</param>
-        /// <returns>The date, or <c>null</c> when it was not accepted.</returns>
-        public DateOnly? LicenceAcceptedOn(string body) =>
-            this.Licences.FirstOrDefault(licence => string.Equals(licence.Body, body, StringComparison.Ordinal))?.AcceptedOn;
 
         /// <summary>
         /// Adds an installed edition, or replaces the entry of the same edition. The first edition of a
@@ -149,8 +123,7 @@ namespace StandardsSage.Knowledge.Editions
                 this.Editions
                     .Where(other => !string.Equals(other.Edition, edition.Edition, StringComparison.Ordinal))
                     .Append(edition),
-                defaults,
-                this.Licences);
+                defaults);
         }
 
         /// <summary>Makes an installed edition the default of its body.</summary>
@@ -166,18 +139,8 @@ namespace StandardsSage.Knowledge.Editions
                 [edition.Body] = edition.ToString(),
             };
 
-            return Build(this.Editions, defaults, this.Licences);
+            return Build(this.Editions, defaults);
         }
-
-        /// <summary>Records that the licence of a body's standards was accepted. An earlier acceptance keeps its date.</summary>
-        /// <param name="body">The body, such as <c>ecss</c>.</param>
-        /// <param name="date">The date it was accepted on.</param>
-        /// <returns>The changed manifest, or this one when the licence was accepted before.</returns>
-        /// <exception cref="ArgumentException"><paramref name="body"/> is malformed.</exception>
-        public EditionManifest WithLicenceAccepted(string body, DateOnly date) =>
-            this.LicenceAcceptedOn(body) is not null
-                ? this
-                : Build(this.Editions, this.Defaults, this.Licences.Append(new LicenceAcceptance { Body = body, AcceptedOn = date }));
 
         /// <summary>Reads an identifier that came in as an argument.</summary>
         /// <param name="text">The identifier.</param>
