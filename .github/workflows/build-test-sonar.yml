@@ -1,8 +1,8 @@
-name: Build & Test
+name: Build & Test & SonarQube
 
-# A pull request runs this once, through pull_request: it tests the branch merged into its target.
-# push covers only the long-lived branches, so a commit on a pull request does not run everything a
-# second time; any other branch can be run by hand.
+# A pull request runs this once, through pull_request: it tests the branch merged into its target,
+# and SonarQube Cloud reports on the pull request. push covers only the long-lived branches, so a
+# commit on a pull request does not run everything a second time; any other branch can be run by hand.
 on:
   push:
     branches: [development, main]
@@ -33,13 +33,10 @@ jobs:
         run: python .github/scripts/check_no_standards_text.py
 
       - name: Install Python tools
-        run: pip install pytest==9.2.0 ruff==0.17.6
+        run: pip install ruff==0.17.6
 
       - name: Lint Python (ruff)
         run: ruff check .github/scripts
-
-      - name: Test Python
-        run: pytest .github/scripts
 
       - name: Check copyright and license information (reuse lint)
         uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5  # v6.0.0
@@ -48,21 +45,65 @@ jobs:
     name: Build & Test
     runs-on: ubuntu-latest
 
+    env:
+      # Whether there is a token, not the token itself, which only the two SonarQube steps get. A pull
+      # request from a fork or from Dependabot has none: it is built and tested, and not analysed.
+      ANALYSE: ${{ secrets.SONAR_TOKEN != '' }}
+
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0  # SonarQube tells new code from old by the history
 
       - uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '10.0.x'
 
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Python tools
+        run: pip install pytest==9.2.0 pytest-cov==7.1.0
+
       - name: Restore
-        run: dotnet restore standards-sage.slnx
+        run: |
+          dotnet restore standards-sage.slnx
+          dotnet tool restore
+
+      - name: Say that the analysis is left out
+        if: env.ANALYSE != 'true'
+        run: echo "::notice::There is no SONAR_TOKEN here, so SonarQube Cloud does not analyse this run."
+
+      # The exclusions cover the folders that can hold standards text. They are never committed, so CI
+      # has none; this keeps the text from being uploaded wherever the scanner is run.
+      - name: SonarQube begin
+        if: env.ANALYSE == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          dotnet sonarscanner begin
+          /k:"STARIONGROUP_Space-Standards-Sage"
+          /o:"stariongroup"
+          /d:sonar.token="$SONAR_TOKEN"
+          /d:sonar.exclusions="sources/**,baselines/**,knowledge/*/**"
+          /d:sonar.cs.vscoveragexml.reportsPaths="coverage.xml"
+          /d:sonar.python.version="3.12"
+          /d:sonar.python.coverage.reportPaths=".github/scripts/coverage.xml"
+          /d:sonar.test.inclusions=".github/scripts/test_*.py"
 
       - name: Build
         run: dotnet build standards-sage.slnx --no-restore --no-incremental -p:ContinuousIntegrationBuild=true
 
-      - name: Test
-        run: dotnet test standards-sage.slnx --no-restore --no-build --verbosity normal
+      - name: Test, with coverage
+        run: >
+          dotnet dotnet-coverage collect --output-format xml --output coverage.xml
+          "dotnet test standards-sage.slnx --no-restore --no-build --verbosity normal"
+
+      - name: Test Python, with coverage
+        run: >
+          pytest .github/scripts
+          --cov=check_no_standards_text --cov-report=xml:.github/scripts/coverage.xml
 
       - name: Assert the tests wrote nothing
         run: |
@@ -71,3 +112,9 @@ jobs:
             echo "::error::The build or the tests changed the working tree."
             exit 1
           fi
+
+      - name: SonarQube end
+        if: env.ANALYSE == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"

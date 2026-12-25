@@ -30,6 +30,7 @@ TestResults/
 *.user
 *.suo
 .vs/
+.sonarqube/
 
 # The top-level bin/ will hold the MCP server's launcher, which is committed.
 # Root-anchored, so every build output folder named bin/ stays ignored.

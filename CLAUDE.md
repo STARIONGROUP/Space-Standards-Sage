@@ -33,7 +33,7 @@ ruff check .github/scripts
 reuse lint
 ```
 
-CI (`.github/workflows/build-test-sonar.yml`) runs all of these, and fails when a build or a test changes the working tree.
+CI (`.github/workflows/build-test-sonar.yml`) runs all of these, and fails when a build or a test changes the working tree. It also has SonarQube Cloud analyse the code and the test coverage, when the run has a `SONAR_TOKEN`. The .NET tools it uses are pinned in `.config/dotnet-tools.json`.
 
 ## No standards text in the repository
 
