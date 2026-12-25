@@ -43,6 +43,11 @@ namespace StandardsSage.Knowledge.Layout
         /// <returns>The file, whether or not it exists.</returns>
         FileInfo GenerationReport(EditionId edition);
 
+        /// <summary>Resolves an edition's <c>search-index.json</c>.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The file, whether or not it exists.</returns>
+        FileInfo SearchIndex(EditionId edition);
+
         /// <summary>Resolves <c>standards/&lt;designation&gt;/requirements.json</c> of an edition.</summary>
         /// <param name="edition">The edition.</param>
         /// <param name="standard">The standard.</param>

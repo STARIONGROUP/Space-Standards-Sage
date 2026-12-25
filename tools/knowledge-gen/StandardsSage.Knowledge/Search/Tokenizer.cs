@@ -1,0 +1,142 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Knowledge.Search
+{
+    using System;
+    using System.Collections.Frozen;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text.RegularExpressions;
+
+    /// <summary>
+    /// Splits a text into the terms that are indexed. A question is split in the same way, so what matters is
+    /// that two spellings of a word give one term, not that the term is a good word.
+    /// </summary>
+    internal static partial class Tokenizer
+    {
+        /// <summary>Words that say nothing about a topic.</summary>
+        private static readonly FrozenSet<string> Ignored = FrozenSet.Create(
+            StringComparer.Ordinal,
+            "a", "an", "and", "any", "are", "as", "at", "be", "been", "being", "but", "by", "can", "do", "does", "each", "for",
+            "from", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "may", "must", "no", "not", "of", "on", "or",
+            "s", "shall", "should", "so", "such", "than", "that", "the", "their", "them", "then", "there", "these", "they", "this",
+            "those", "to", "was", "were", "what", "when", "where", "which", "who", "will", "with", "would");
+
+        /// <summary>
+        /// Parts of words that have two spellings, and the one that is indexed. The standards mix them, and a
+        /// question can have either. Left out are pairs that can differ in meaning: "program" and "programme",
+        /// "meter" and "metre", "gray" and "grey".
+        /// </summary>
+        /// <remarks>
+        /// They are replaced in this order, wherever they are in a word. That can give a form that is no word, such
+        /// as "sise", which does no harm: it is the same in the index and in a question.
+        /// </remarks>
+        private static readonly (string From, string To)[] Spellings =
+        [
+            ("iz", "is"), ("analyz", "analys"), ("catalyz", "catalys"),
+            ("behavior", "behaviour"), ("color", "colour"), ("favor", "favour"), ("labor", "labour"),
+            ("neighbor", "neighbour"), ("vapor", "vapour"),
+            ("centered", "centred"), ("centering", "centring"), ("center", "centre"), ("fiber", "fibre"),
+            ("kilometer", "kilometre"), ("centimeter", "centimetre"), ("millimeter", "millimetre"), ("nanometer", "nanometre"),
+            ("maneuver", "manoeuvre"), ("aluminum", "aluminium"), ("cesium", "caesium"), ("sulfur", "sulphur"),
+            ("defense", "defence"), ("license", "licence"),
+            ("judgment", "judgement"), ("acknowledgment", "acknowledgement"),
+            ("analogue", "analog"), ("catalogue", "catalog"), ("dialogue", "dialog"),
+            ("cancell", "cancel"), ("channell", "channel"), ("fuell", "fuel"), ("labell", "label"), ("levell", "level"),
+            ("modell", "model"), ("signall", "signal"), ("travell", "travel"),
+        ];
+
+        /// <summary>Whole words that have two spellings. As a part of a word they would change other words.</summary>
+        private static readonly FrozenDictionary<string, string> WholeWords = new Dictionary<string, string>
+        {
+            ["aging"] = "ageing",
+            ["disk"] = "disc",
+            ["gage"] = "gauge",
+            ["liter"] = "litre",
+        }.ToFrozenDictionary(StringComparer.Ordinal);
+
+        /// <summary>Gives the terms of a text, in order.</summary>
+        /// <param name="text">The text.</param>
+        /// <returns>
+        /// The terms. The name of a standard is one term, without its issue. A word with a hyphen gives its parts
+        /// and the parts joined, so "on-board" is found by "onboard".
+        /// </returns>
+        public static IEnumerable<SearchTerm> Terms(string text)
+        {
+            foreach (Match match in Word().Matches(text))
+            {
+                if (match.Groups["standard"] is { Success: true } standard)
+                {
+                    yield return new SearchTerm(Hyphen().Replace(standard.Value, "-").ToLowerInvariant(), match.Value, match.Index, true);
+
+                    continue;
+                }
+
+                var parts = match.Groups["part"].Captures;
+
+                foreach (Capture part in parts)
+                {
+                    if (TermOf(part.Value) is { } term)
+                    {
+                        yield return new SearchTerm(term, part.Value, part.Index, false);
+                    }
+                }
+
+                if (parts.Count > 1 && TermOf(Hyphen().Replace(match.Value, string.Empty)) is { } joined)
+                {
+                    yield return new SearchTerm(joined, match.Value, match.Index, false);
+                }
+            }
+        }
+
+        /// <summary>Makes the term of a word.</summary>
+        /// <param name="word">The word.</param>
+        /// <returns>The term, or <c>null</c> when the word is ignored.</returns>
+        private static string? TermOf(string word)
+        {
+            var lower = word.ToLowerInvariant();
+
+            if (Ignored.Contains(lower))
+            {
+                return null;
+            }
+
+            // The spelling first, so the plural of either spelling is recognised.
+            var term = Singular(Spellings.Aggregate(
+                lower, (spelled, pair) => spelled.Replace(pair.From, pair.To, StringComparison.Ordinal)));
+
+            return WholeWords.GetValueOrDefault(term, term);
+        }
+
+        /// <summary>Turns a plural into its singular, in the regular cases.</summary>
+        /// <param name="word">The word, in lower case.</param>
+        /// <returns>The singular, or the word itself.</returns>
+        private static string Singular(string word)
+        {
+            bool Ends(string ending) => word.EndsWith(ending, StringComparison.Ordinal);
+
+            return word.Length <= 3 || !Ends("s") || Ends("ss") || Ends("us") || Ends("is") ? word
+                : Ends("ies") ? $"{word[..^3]}y"
+                : Ends("yses") ? $"{word[..^2]}is"
+                : Ends("sses") || Ends("xes") || Ends("ches") || Ends("shes") ? word[..^2]
+                : word[..^1];
+        }
+
+        /// <summary>
+        /// The name of a standard, with at least two hyphens and a number, or a word. A number keeps its dots, so
+        /// a clause number stays in one piece.
+        /// </summary>
+        /// <returns>The expression.</returns>
+        [GeneratedRegex(
+            @"(?<![\p{L}\p{N}])(?:(?<standard>[A-Za-z]{2,}(?:[-\u2010-\u2013][A-Za-z0-9]+)+[-\u2010-\u2013][0-9]+)[A-Za-z]?(?![\p{L}\p{N}])"
+            + @"|(?<part>[0-9]+(?:\.[0-9]+)+[a-z]?(?![\p{L}\p{N}])|[\p{L}\p{N}]+)(?:[-\u2010\u2011](?<part>[\p{L}\p{N}]+))*)",
+            RegexOptions.CultureInvariant)]
+        private static partial Regex Word();
+
+        /// <summary>A hyphen, in the kinds the standards have.</summary>
+        /// <returns>The expression.</returns>
+        [GeneratedRegex(@"[-\u2010-\u2013]", RegexOptions.CultureInvariant)]
+        private static partial Regex Hyphen();
+    }
+}

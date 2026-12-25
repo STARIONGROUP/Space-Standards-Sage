@@ -57,6 +57,25 @@ namespace StandardsSage.Knowledge.Query
         QueryResult<RequirementAnswer> Requirement(
             string standard, string number, string? issue = null, int? revision = null, string? edition = null);
 
+        /// <summary>
+        /// Finds requirements by topic. It matches words, not meaning: a question is best put in the terms a
+        /// standard would use. Deleted requirements are not searched.
+        /// </summary>
+        /// <param name="question">The words to look for.</param>
+        /// <param name="filter">What the search is limited to; <c>null</c> for the active standards.</param>
+        /// <param name="limit">How many hits are given, from 1 to <see cref="SageQuery.MaximumHits"/>.</param>
+        /// <param name="edition">The edition; <c>null</c> for the default one.</param>
+        /// <returns>
+        /// The best hits. When nothing matches there are none, and the coverage says so; it is a miss when a
+        /// standard, branch or discipline of the filter is not there.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// <paramref name="question"/> is blank, <paramref name="limit"/> is out of range, or the filter has both a
+        /// standard and a status.
+        /// </exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
+        QueryResult<SearchAnswer> Search(string question, SearchFilter? filter = null, int limit = 10, string? edition = null);
+
         /// <summary>Gives what a <c>standardssage://</c> address names.</summary>
         /// <param name="address">The address.</param>
         /// <returns>What it names. A definition or a table is unavailable: nothing generates those yet.</returns>

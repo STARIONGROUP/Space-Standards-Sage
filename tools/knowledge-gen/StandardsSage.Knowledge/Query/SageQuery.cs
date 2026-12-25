@@ -89,8 +89,8 @@ namespace StandardsSage.Knowledge.Query
             var asked = TextForm.Stored(number);
 
             return this.InStandard(standard, issue, revision, edition, located =>
-                this.Find(located, asked, record => record.Number == asked)
-                ?? this.Find(located, asked, record => record.SourceId == asked)
+                this.Find(located, record => record.Number == asked)
+                ?? this.Find(located, record => record.SourceId == asked)
                 ?? this.NoRequirement(located, asked));
         }
 
@@ -124,10 +124,10 @@ namespace StandardsSage.Knowledge.Query
                 SageAddressKind.Standard => Resolved(
                     this.Describe(located), value => new ResolvedAddress { Kind = parsed.Kind, Standard = value }),
                 SageAddressKind.Requirement => Resolved(
-                    this.Find(located, target, record => record.Number == target) ?? this.NoRequirement(located, target),
+                    this.Find(located, record => record.Number == target) ?? this.NoRequirement(located, target),
                     value => new ResolvedAddress { Kind = parsed.Kind, Requirement = value }),
                 SageAddressKind.SourceId => Resolved(
-                    this.Find(located, target, record => record.SourceId == target) ?? this.NoRequirement(located, target),
+                    this.Find(located, record => record.SourceId == target) ?? this.NoRequirement(located, target),
                     value => new ResolvedAddress { Kind = parsed.Kind, Requirement = value }),
                 SageAddressKind.Clause => Resolved(
                     this.Clause(located, target), value => new ResolvedAddress { Kind = parsed.Kind, Clause = value }),
@@ -298,6 +298,24 @@ namespace StandardsSage.Knowledge.Query
             }
         }
 
+        /// <summary>The address of a requirement: by its number, when that names it and not another one.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <param name="record">The requirement.</param>
+        /// <param name="requirements">The requirements of the standard.</param>
+        /// <returns>The address.</returns>
+        private static string AddressOf(
+            EditionId edition, StandardDesignation standard, RequirementRecord record, IReadOnlyList<RequirementRecord> requirements) =>
+            record.Number is { } number && Preferred(requirements.Where(other => other.Number == number)) == record
+                ? SageAddress.Requirement(edition, standard, number)
+                : SageAddress.SourceId(edition, standard, record.SourceId);
+
+        /// <summary>The record that a number names: a requirement comes before the placeholder of a deleted one.</summary>
+        /// <param name="records">The records with the number.</param>
+        /// <returns>The record, or <c>null</c> when there are none.</returns>
+        private static RequirementRecord? Preferred(IEnumerable<RequirementRecord> records) =>
+            records.OrderBy(record => record.Kind == RequirementKind.Deleted).FirstOrDefault();
+
         /// <summary>The designation of a standard as it is printed.</summary>
         /// <param name="standard">The standard.</param>
         /// <returns>The text for a citation.</returns>
@@ -410,30 +428,24 @@ namespace StandardsSage.Knowledge.Query
 
         /// <summary>Answers with a requirement.</summary>
         /// <param name="located">The standard.</param>
-        /// <param name="asked">What was asked for.</param>
         /// <param name="isAsked">Whether a record has the number or identifier asked for.</param>
         /// <returns>The answer; <c>null</c> when there is no such requirement.</returns>
-        private QueryResult<RequirementAnswer>? Find(Located located, string asked, Func<RequirementRecord, bool> isAsked)
+        private QueryResult<RequirementAnswer>? Find(Located located, Func<RequirementRecord, bool> isAsked)
         {
             var requirements = this.RequirementsOf(located);
 
-            // A live requirement comes before a deleted placeholder with the same number.
-            if (requirements.Where(isAsked).OrderBy(record => record.Kind == RequirementKind.Deleted).FirstOrDefault() is not { } record)
+            if (Preferred(requirements.Where(isAsked)) is not { } record)
             {
                 return null;
             }
 
             var sharing = requirements.Where(other => other.Number == record.Number && other != record).ToList();
-            var byNumber = record.Number is not null
-                && (sharing.Count == 0 || (record.Number == asked && record.Kind != RequirementKind.Deleted));
 
             return QueryResult<RequirementAnswer>.Found(
                 new RequirementAnswer
                 {
                     Citation = $"{located.Designation.ToCitation()}, requirement {record.Number ?? record.SourceId}",
-                    Address = byNumber
-                        ? SageAddress.Requirement(located.Edition, located.Designation, record.Number!)
-                        : SageAddress.SourceId(located.Edition, located.Designation, record.SourceId),
+                    Address = AddressOf(located.Edition, located.Designation, record, requirements),
                     Standard = located.Standard.Designation,
                     Number = record.Number,
                     SourceId = record.SourceId,
@@ -574,15 +586,22 @@ namespace StandardsSage.Knowledge.Query
         private StandardsDocument StandardsOf(EditionId edition) => this.documents.Get(
             this.layout.Standards(edition),
             RecordsJsonContext.Default.StandardsDocument,
-            document => document.SchemaVersion == StandardsDocument.CurrentSchemaVersion);
+            GeneratedFiles.IsCurrent);
 
         /// <summary>Reads the requirements of a standard.</summary>
         /// <param name="located">The standard.</param>
         /// <returns>The requirements, in the order of the standard.</returns>
-        private IReadOnlyList<RequirementRecord> RequirementsOf(Located located) => this.documents.Get(
-            this.layout.Requirements(located.Edition, located.Designation),
+        private IReadOnlyList<RequirementRecord> RequirementsOf(Located located) =>
+            this.RequirementsOf(located.Edition, located.Designation);
+
+        /// <summary>Reads the requirements of a standard.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The requirements, in the order of the standard.</returns>
+        private IReadOnlyList<RequirementRecord> RequirementsOf(EditionId edition, StandardDesignation standard) => this.documents.Get(
+            this.layout.Requirements(edition, standard),
             RecordsJsonContext.Default.RequirementsDocument,
-            document => document.SchemaVersion == RequirementsDocument.CurrentSchemaVersion).Requirements;
+            GeneratedFiles.IsCurrent).Requirements;
 
         /// <summary>Says that an answer comes from the requirements of a standard.</summary>
         /// <param name="tier">The tier.</param>

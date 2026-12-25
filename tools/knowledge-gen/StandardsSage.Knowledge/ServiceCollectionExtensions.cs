@@ -50,6 +50,7 @@ namespace StandardsSage.Knowledge
 
             // Registered as a collection: one generator per artifact.
             services.AddSingleton<ISageGenerator, RequirementsGenerator>();
+            services.AddSingleton<ISageGenerator, SearchIndexGenerator>();
             services.AddSingleton<ISageBuilder, SageBuilder>();
 
             services.AddSingleton<IDocumentCache, DocumentCache>();

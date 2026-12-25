@@ -30,6 +30,10 @@ namespace StandardsSage.Knowledge.Query
         [JsonStringEnumMemberName("clause")]
         Clause,
 
+        /// <summary>No standard is of the branch or discipline a search is limited to.</summary>
+        [JsonStringEnumMemberName("filter")]
+        Filter,
+
         /// <summary>The text is not an address.</summary>
         [JsonStringEnumMemberName("address")]
         Address,

@@ -86,6 +86,10 @@ namespace StandardsSage.Knowledge.Layout
             new(Path.Combine(this.Knowledge(edition).FullName, "generation-report.json"));
 
         /// <inheritdoc/>
+        public FileInfo SearchIndex(EditionId edition) =>
+            new(Path.Combine(this.Knowledge(edition).FullName, "search-index.json"));
+
+        /// <inheritdoc/>
         public FileInfo Requirements(EditionId edition, StandardDesignation standard)
         {
             ArgumentNullException.ThrowIfNull(standard);
