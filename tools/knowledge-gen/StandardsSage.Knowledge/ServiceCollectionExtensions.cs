@@ -53,6 +53,9 @@ namespace StandardsSage.Knowledge
             services.AddSingleton<ISageGenerator, SearchIndexGenerator>();
             services.AddSingleton<ISageBuilder, SageBuilder>();
 
+            services.AddSingleton<IEditionOperationLock, EditionOperationLock>();
+            services.AddSingleton<IEditionOperations, EditionOperations>();
+
             services.AddSingleton<IDocumentCache, DocumentCache>();
             services.AddSingleton<ISageQuery, SageQuery>();
 

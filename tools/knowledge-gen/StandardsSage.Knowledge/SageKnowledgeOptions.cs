@@ -3,6 +3,7 @@
 
 namespace StandardsSage.Knowledge
 {
+    using System;
     using System.IO;
 
     /// <summary>
@@ -15,5 +16,11 @@ namespace StandardsSage.Knowledge
         /// <c>null</c>, <see cref="Layout.SageHome.ResolveRoot"/> decides.
         /// </summary>
         public DirectoryInfo? RepositoryRoot { get; set; }
+
+        /// <summary>
+        /// Gets or sets how long an operation on the editions waits for another one to end. Zero, the default,
+        /// refuses at once.
+        /// </summary>
+        public TimeSpan OperationWait { get; set; }
     }
 }

@@ -29,4 +29,9 @@
     <ProjectReference Include="..\StandardsSage.Tools\StandardsSage.Tools.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The made-up workbook of the knowledge tests, to run the commands on. -->
+    <Compile Include="..\..\knowledge-gen\StandardsSage.Knowledge.Tests\SyntheticEarm.cs" Link="SyntheticEarm.cs" />
+  </ItemGroup>
+
 </Project>

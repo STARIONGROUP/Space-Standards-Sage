@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Tools.Tests
+{
+    using System.CommandLine;
+    using System.Linq;
+
+    using NUnit.Framework;
+
+    using StandardsSage.Tools;
+    using StandardsSage.Tools.Commands;
+
+    /// <summary>
+    /// Tests what the command line takes, against the commands the tool really has.
+    /// </summary>
+    [TestFixture]
+    public class CommandLineTests
+    {
+        private RootCommand root = null!;
+
+        [SetUp]
+        public void SetUp() => this.root = Program.BuildRootCommand();
+
+        [Test]
+        public void Every_command_is_there_and_does_something()
+        {
+            var query = this.root.Subcommands.Single(command => command.Name == "query");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    this.root.Subcommands.Select(command => command.Name),
+                    Is.EquivalentTo(new[] { "install", "import", "generate", "list", "use", "remove", "query" }));
+                Assert.That(
+                    query.Subcommands.Select(command => command.Name),
+                    Is.EquivalentTo(new[] { "standards", "standard", "requirement", "search", "checklist", "verify", "resolve" }));
+                Assert.That(
+                    this.root.Subcommands.Where(command => command != query).Concat(query.Subcommands).Select(command => command.Action),
+                    Has.All.Not.Null);
+                Assert.That(query.Subcommands.Select(command => command.Options.Select(option => option.Name)), Has.All.Contains("--json"));
+            });
+        }
+
+        [TestCase("install --file a.xlsx --accept-licence --edition ecss-2026-02-03 --keep-default")]
+        [TestCase("import --file a.xlsx --accept-licence --edition ecss-2026-02-03")]
+        [TestCase("generate")]
+        [TestCase("generate search-index --edition ecss-2026-02-03")]
+        [TestCase("list --json")]
+        [TestCase("use --edition ecss-2026-02-03")]
+        [TestCase("remove --edition ecss-2026-02-03 --force")]
+        [TestCase("query standards")]
+        [TestCase("query standard --standard ECSS-X-ST-10 --issue C --revision 1")]
+        [TestCase("query requirement --standard ECSS-X-ST-10 --number 5.1a")]
+        [TestCase("query search --text gizmo --kind means-of-compliance --status any --limit 50")]
+        [TestCase("query checklist --standard ECSS-X-ST-10 --clause 5.1 --clause A --kind requirement --kind definition")]
+        [TestCase("query verify --standard ECSS-X-ST-10 --review review.json")]
+        [TestCase("query resolve --address standardssage://ecss-2026-02-03/ECSS-X-ST-10C")]
+        public void A_command_takes_its_options_and_the_global_ones(string line)
+        {
+            var parsed = this.root.Parse($"{line} --repository-root . --log-level Debug --no-logo");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(parsed.Errors, Is.Empty);
+                Assert.That(parsed.GetValue(GlobalOptions.RepositoryRoot), Is.Not.Null);
+                Assert.That(parsed.GetValue(GlobalOptions.NoLogo), Is.True);
+            });
+        }
+
+        [TestCase("install --accept-licence", "--file")]
+        [TestCase("use", "--edition")]
+        [TestCase("remove", "--edition")]
+        [TestCase("use --edition yesterday", "'yesterday' is not an edition")]
+        [TestCase("query requirement --standard ECSS-X-ST-10", "--number")]
+        [TestCase("query search --text gizmo --limit 0", "--limit is from 1 to 50")]
+        [TestCase("query search --text gizmo --limit 51", "--limit is from 1 to 50")]
+        [TestCase("query checklist --standard ECSS-X-ST-10 --limit 201", "--limit is from 1 to 200")]
+        [TestCase("query search --text gizmo --kind wish", "'wish' is none of requirement, recommendation")]
+        public void A_mistake_is_named(string line, string expected)
+        {
+            Assert.That(this.root.Parse(line).Errors.Select(error => error.Message), Has.Some.Contains(expected));
+        }
+    }
+}
