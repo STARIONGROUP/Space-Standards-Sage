@@ -66,6 +66,14 @@ jobs:
       - name: Install Python tools
         run: 'pip install --only-binary :all: pytest==9.2.0 pytest-cov==7.1.0'
 
+      # The packages and the .NET tools, whose versions are all in these files.
+      - name: Cache NuGet packages
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.Packages.props', '.config/dotnet-tools.json', '**/*.csproj', 'NuGet.config') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
       - name: Restore
         run: |
           dotnet restore standards-sage.slnx
