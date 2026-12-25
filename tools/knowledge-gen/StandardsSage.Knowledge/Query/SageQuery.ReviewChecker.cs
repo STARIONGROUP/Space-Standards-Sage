@@ -64,7 +64,7 @@ namespace StandardsSage.Knowledge.Query
 
             /// <summary>Counts how many requirements have each verdict.</summary>
             /// <returns>The count for every verdict.</returns>
-            public IReadOnlyDictionary<ReviewVerdict, int> Tally() => Enum.GetValues<ReviewVerdict>().ToDictionary(
+            public Dictionary<ReviewVerdict, int> Tally() => Enum.GetValues<ReviewVerdict>().ToDictionary(
                 verdict => verdict, verdict => this.verdicts.Values.Count(given => given.Verdict == verdict));
 
             /// <summary>Lists what is wrong with the items, and then the requirements that have no verdict.</summary>
