@@ -116,11 +116,11 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
-        public void The_registered_builder_generates_the_requirements()
+        public void The_registered_builder_generates_the_requirements_and_then_their_index()
         {
             using var provider = new ServiceCollection().AddSageKnowledge().BuildServiceProvider();
 
-            Assert.That(provider.GetRequiredService<ISageBuilder>().Artifacts, Is.EqualTo(new[] { "requirements" }));
+            Assert.That(provider.GetRequiredService<ISageBuilder>().Artifacts, Is.EqualTo(new[] { "requirements", "search-index" }));
         }
 
         private static SageBuilder Builder(params ISageGenerator[] generators) => new(generators, NullLogger<SageBuilder>.Instance);

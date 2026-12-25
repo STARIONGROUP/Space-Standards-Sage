@@ -1,0 +1,196 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Knowledge.Query
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+
+    using StandardsSage.Knowledge.Editions;
+    using StandardsSage.Knowledge.Records;
+    using StandardsSage.Knowledge.Search;
+
+    /// <content>
+    /// The search.
+    /// </content>
+    public sealed partial class SageQuery
+    {
+        /// <summary>The most hits a search gives.</summary>
+        public const int MaximumHits = 50;
+
+        /// <summary>How long an abbreviation is at most. A longer word in capitals is a word.</summary>
+        private const int MaximumAbbreviation = 6;
+
+        /// <inheritdoc/>
+        public QueryResult<SearchAnswer> Search(string question, SearchFilter? filter = null, int limit = 10, string? edition = null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(question);
+            ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, MaximumHits);
+
+            filter ??= new SearchFilter();
+
+            if (!string.IsNullOrWhiteSpace(filter.Standard))
+            {
+                if (filter.Status is not null)
+                {
+                    throw new ArgumentException(
+                        "One revision of a standard is searched, so a status cannot be given with it. Name the revision instead.",
+                        nameof(filter));
+                }
+
+                return this.InStandard(filter.Standard, null, null, edition, located => this.Search(
+                    question, filter, limit, located.Edition, located.Source.Copyright, [located.Standard], [.. Supersession(located)]));
+            }
+
+            if (!TryEdition(this.Manifest(), edition, null, out var id, out var miss))
+            {
+                return QueryResult<SearchAnswer>.Missed(miss, null);
+            }
+
+            var status = filter.Status ?? SearchStatus.Active;
+            var standards = this.StandardsOf(id).Standards.Where(standard => status switch
+            {
+                SearchStatus.Active => standard.Status == StandardStatus.Active,
+                SearchStatus.Superseded => standard.Status == StandardStatus.Superseded,
+                _ => true,
+            });
+            var source = this.sources.FirstOrDefault(source => source.Body == id.Body)
+                ?? throw new KnowledgeUnreadableException($"This version of Standards Sage cannot read editions of {id.Body}.");
+
+            return this.Search(question, filter, limit, id, source.Copyright, [.. standards], []);
+        }
+
+        /// <summary>Whether a word is an abbreviation, such as <c>FMEA</c>, or its plural.</summary>
+        /// <param name="word">The word, as it was typed.</param>
+        /// <returns><c>true</c> when it is short and has two capitals or more.</returns>
+        private static bool IsAbbreviation(string word) =>
+            word.Length <= MaximumAbbreviation && word.Count(char.IsUpper) > 1;
+
+        /// <summary>Limits standards to a branch or a discipline.</summary>
+        /// <param name="standards">The standards.</param>
+        /// <param name="asked">What is asked for, or nothing.</param>
+        /// <param name="valueOf">Gives the branch or the discipline of a standard.</param>
+        /// <param name="name">What it is called.</param>
+        /// <param name="limited">The standards that have it.</param>
+        /// <returns>The miss when none has it, or else <c>null</c>.</returns>
+        private static Miss? Limit(
+            IReadOnlyList<StandardRecord> standards,
+            string? asked,
+            Func<StandardRecord, string?> valueOf,
+            string name,
+            out IReadOnlyList<StandardRecord> limited)
+        {
+            limited = standards;
+
+            if (string.IsNullOrWhiteSpace(asked))
+            {
+                return null;
+            }
+
+            var value = asked.Trim().ToUpperInvariant();
+            limited = [.. standards.Where(standard => valueOf(standard) == value)];
+
+            return limited.Count > 0
+                ? null
+                : new Miss(
+                    MissReason.Filter,
+                    $"None of the standards to search is of {name} {value}.",
+                    [.. standards.Select(valueOf).OfType<string>().Distinct().Order(StringComparer.Ordinal)]);
+        }
+
+        /// <summary>Searches standards.</summary>
+        /// <param name="question">The words to look for.</param>
+        /// <param name="filter">What the search is limited to.</param>
+        /// <param name="limit">How many hits are given.</param>
+        /// <param name="edition">The edition.</param>
+        /// <param name="copyright">The notice of its body.</param>
+        /// <param name="standards">The standards to search, before the filter on branch and discipline.</param>
+        /// <param name="warnings">What the reader must know about them.</param>
+        /// <returns>The answer or the miss.</returns>
+        private QueryResult<SearchAnswer> Search(
+            string question,
+            SearchFilter filter,
+            int limit,
+            EditionId edition,
+            string copyright,
+            IReadOnlyList<StandardRecord> standards,
+            IReadOnlyList<string> warnings)
+        {
+            var file = this.layout.SearchIndex(edition);
+            var grounding = this.Ground(GroundingTier.Derived, edition, file);
+
+            if ((Limit(standards, filter.Branch, standard => standard.Branch, "branch", out standards)
+                ?? Limit(standards, filter.Discipline, standard => standard.Discipline, "discipline", out standards)) is { } miss)
+            {
+                return QueryResult<SearchAnswer>.Missed(miss, grounding);
+            }
+
+            var index = this.documents.Get(
+                file,
+                SearchIndexJsonContext.Default.SearchIndexDocument,
+                document => document.SchemaVersion == SearchIndexDocument.CurrentSchemaVersion);
+            var searched = standards.ToDictionary(standard => standard.Designation, StringComparer.Ordinal);
+            var asked = Tokenizer.Terms(question).DistinctBy(term => term.Value).ToList();
+            var ranked = index.Rank(
+                asked.Select(term => term.Value),
+                (standard, document) => searched.ContainsKey(standard.Designation)
+                    && (filter.Kind is null || document.Kind == filter.Kind));
+            var hits = ranked
+                .Take(limit)
+                .Select(found => this.Hit(edition, searched[found.Standard.Designation], found.Document.Id, asked))
+                .ToList();
+            var matched = hits.SelectMany(hit => hit.Matched).ToHashSet(StringComparer.Ordinal);
+            var unmatched = asked
+                .Where(term => (term.IsDesignation || IsAbbreviation(term.Text)) && !matched.Contains(term.Text))
+                .Select(term => term.Text)
+                .ToList();
+
+            return QueryResult<SearchAnswer>.Found(
+                new SearchAnswer
+                {
+                    Hits = hits,
+                    Total = ranked.Count,
+                    Coverage = hits.Count == 0 ? SearchCoverage.None : unmatched.Count > 0 ? SearchCoverage.Weak : null,
+                    Unmatched = unmatched,
+                    Warnings = warnings,
+                    Copyright = copyright,
+                },
+                grounding);
+        }
+
+        /// <summary>Makes a hit.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <param name="sourceId">The identifier of the requirement.</param>
+        /// <param name="asked">The terms of the question.</param>
+        /// <returns>The hit.</returns>
+        /// <exception cref="KnowledgeUnreadableException">The index names a requirement that is not there.</exception>
+        private SearchHit Hit(EditionId edition, StandardRecord standard, string sourceId, IReadOnlyList<SearchTerm> asked)
+        {
+            var designation = StandardDesignation.Parse(standard.Designation);
+            var requirements = this.RequirementsOf(edition, designation);
+            var record = requirements.FirstOrDefault(record => record.SourceId == sourceId)
+                ?? throw new KnowledgeUnreadableException(
+                    $"The search index of {edition} does not belong to its requirements. {GeneratedFiles.Remedy}");
+            var texts = record.Notes.Prepend(record.Text).ToList();
+            var terms = texts.SelectMany(Tokenizer.Terms).Select(term => term.Value)
+                .Append(record.Standard.ToLowerInvariant())
+                .ToHashSet(StringComparer.Ordinal);
+
+            return new SearchHit
+            {
+                Address = AddressOf(edition, designation, record, requirements),
+                Standard = standard.Designation,
+                Status = standard.Status,
+                Number = record.Number,
+                SourceId = record.SourceId,
+                Clause = record.Clause,
+                Kind = record.Kind,
+                Excerpt = Excerpt.Of(texts, asked.Select(term => term.Value).ToHashSet(StringComparer.Ordinal)),
+                Matched = [.. asked.Where(term => terms.Contains(term.Value)).Select(term => term.Text)],
+            };
+        }
+    }
+}
