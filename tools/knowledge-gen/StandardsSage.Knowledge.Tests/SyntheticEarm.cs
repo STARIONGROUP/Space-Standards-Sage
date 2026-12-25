@@ -44,11 +44,13 @@ namespace StandardsSage.Knowledge.Tests
         /// <param name="text">The text.</param>
         /// <param name="notes">The notes.</param>
         /// <param name="project">The project, which gives the status of the standard.</param>
+        /// <param name="type">The type.</param>
+        /// <param name="change">The change status.</param>
         /// <returns>The cells, in the order of <see cref="Headers"/>.</returns>
         public static IReadOnlyList<string?> Row(
             string? standard, string? number, string? sourceId, string? text, string? notes = null,
-            string? project = "ECSS - Current v1.0") =>
-            [standard, project, number, "Requirement", sourceId, "1", "Created", text, notes, null, null, null];
+            string? project = "ECSS - Current v1.0", string? type = "Requirement", string? change = "Created") =>
+            [standard, project, number, type, sourceId, "1", change, text, notes, null, null, null];
 
         /// <summary>Adds a sheet with a title, the header and rows.</summary>
         /// <param name="name">The name of the sheet.</param>

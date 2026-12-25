@@ -6,6 +6,7 @@ namespace StandardsSage.Knowledge.Layout
     using System.IO;
 
     using StandardsSage.Knowledge.Editions;
+    using StandardsSage.Knowledge.Records;
 
     /// <summary>
     /// Where everything lives: the files a user obtained under <c>sources/</c>, and the knowledge
@@ -31,5 +32,21 @@ namespace StandardsSage.Knowledge.Layout
         /// <param name="edition">The edition.</param>
         /// <returns>The folder, whether or not it exists.</returns>
         DirectoryInfo Knowledge(EditionId edition);
+
+        /// <summary>Resolves an edition's <c>standards.json</c>, the list of its standards.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The file, whether or not it exists.</returns>
+        FileInfo Standards(EditionId edition);
+
+        /// <summary>Resolves an edition's <c>generation-report.json</c>.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The file, whether or not it exists.</returns>
+        FileInfo GenerationReport(EditionId edition);
+
+        /// <summary>Resolves <c>standards/&lt;designation&gt;/requirements.json</c> of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The file, whether or not it exists.</returns>
+        FileInfo Requirements(EditionId edition, StandardDesignation standard);
     }
 }

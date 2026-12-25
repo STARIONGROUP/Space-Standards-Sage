@@ -8,6 +8,7 @@ namespace StandardsSage.Knowledge
     using Microsoft.Extensions.DependencyInjection;
 
     using StandardsSage.Knowledge.Editions;
+    using StandardsSage.Knowledge.Generation;
     using StandardsSage.Knowledge.Layout;
     using StandardsSage.Knowledge.Sources;
     using StandardsSage.Knowledge.Sources.Ecss;
@@ -45,6 +46,10 @@ namespace StandardsSage.Knowledge
 
             // Registered as a collection: one source per body.
             services.AddSingleton<IStandardsSource, EcssSource>();
+
+            // Registered as a collection: one generator per artifact.
+            services.AddSingleton<ISageGenerator, RequirementsGenerator>();
+            services.AddSingleton<ISageBuilder, SageBuilder>();
 
             return services;
         }
