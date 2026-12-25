@@ -69,17 +69,17 @@ namespace StandardsSage.Knowledge.Query
             word.Length <= MaximumAbbreviation && word.Count(char.IsUpper) > 1;
 
         /// <summary>Says what is known to be wrong with the hits.</summary>
-        /// <param name="hits">The hits.</param>
-        /// <param name="unmatched">The standards and abbreviations of the question that are in none of them.</param>
+        /// <param name="hits">How many hits there are.</param>
+        /// <param name="unmatched">How many standards and abbreviations of the question are in none of them.</param>
         /// <returns>The warning, or <c>null</c>.</returns>
-        private static SearchCoverage? CoverageOf(IReadOnlyList<SearchHit> hits, IReadOnlyList<string> unmatched)
+        private static SearchCoverage? CoverageOf(int hits, int unmatched)
         {
-            if (hits.Count == 0)
+            if (hits == 0)
             {
                 return SearchCoverage.None;
             }
 
-            return unmatched.Count > 0 ? SearchCoverage.Weak : null;
+            return unmatched > 0 ? SearchCoverage.Weak : null;
         }
 
         /// <summary>Limits standards to a branch or a discipline.</summary>
@@ -166,7 +166,7 @@ namespace StandardsSage.Knowledge.Query
                 {
                     Hits = hits,
                     Total = ranked.Count,
-                    Coverage = CoverageOf(hits, unmatched),
+                    Coverage = CoverageOf(hits.Count, unmatched.Count),
                     Unmatched = unmatched,
                     Warnings = warnings,
                     Copyright = copyright,

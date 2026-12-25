@@ -62,12 +62,14 @@ namespace StandardsSage.Knowledge.Query
                 this.identified = requirements.ToLookup(record => record.SourceId, StringComparer.Ordinal);
             }
 
-            /// <summary>Gets how many requirements have each verdict.</summary>
-            public IReadOnlyDictionary<ReviewVerdict, int> Tally => Enum.GetValues<ReviewVerdict>().ToDictionary(
+            /// <summary>Counts how many requirements have each verdict.</summary>
+            /// <returns>The count for every verdict.</returns>
+            public IReadOnlyDictionary<ReviewVerdict, int> Tally() => Enum.GetValues<ReviewVerdict>().ToDictionary(
                 verdict => verdict, verdict => this.verdicts.Values.Count(given => given.Verdict == verdict));
 
-            /// <summary>Gets what is wrong with the items, and then the requirements that have no verdict.</summary>
-            public IReadOnlyList<ReviewFinding> Findings =>
+            /// <summary>Lists what is wrong with the items, and then the requirements that have no verdict.</summary>
+            /// <returns>The findings.</returns>
+            public IReadOnlyList<ReviewFinding> Findings() =>
             [
                 .. this.findings,
                 .. this.reviewed.Where(record => !this.verdicts.ContainsKey(record.SourceId)).Select(record => new ReviewFinding

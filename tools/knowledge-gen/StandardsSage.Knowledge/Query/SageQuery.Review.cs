@@ -83,7 +83,7 @@ namespace StandardsSage.Knowledge.Query
                     checker.Check(items[index], index + 1);
                 }
 
-                var tally = checker.Tally;
+                var tally = checker.Tally();
 
                 return QueryResult<ReviewCheck>.Found(
                     new ReviewCheck
@@ -91,7 +91,7 @@ namespace StandardsSage.Knowledge.Query
                         Standard = located.Standard.Designation,
                         Total = covered.Items.Count,
                         Tally = tally,
-                        Findings = checker.Findings,
+                        Findings = checker.Findings(),
                         Warnings = [.. covered.Warnings, .. NotApplicable(tally[ReviewVerdict.NotApplicable])],
                         Copyright = located.Source.Copyright,
                     },
