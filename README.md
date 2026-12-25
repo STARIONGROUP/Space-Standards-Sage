@@ -1,4 +1,9 @@
 # Standards-Sage
+
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=STARIONGROUP_Space-Standards-Sage&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=STARIONGROUP_Space-Standards-Sage)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=STARIONGROUP_Space-Standards-Sage&metric=coverage)](https://sonarcloud.io/summary/new_code?id=STARIONGROUP_Space-Standards-Sage)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=STARIONGROUP_Space-Standards-Sage&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=STARIONGROUP_Space-Standards-Sage)
+
 Standards Sage is an assistant that gives cited answers on engineering standards, starting with the space domain and ECSS. It provides a local knowledge base served to AI clients over MCP.
 
 ## Licence and affiliation
