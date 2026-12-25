@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Mcp.Tools
+{
+    using System;
+    using System.ComponentModel;
+    using System.Diagnostics.CodeAnalysis;
+
+    using ModelContextProtocol.Server;
+
+    using StandardsSage.Knowledge.Query;
+    using StandardsSage.Knowledge.Records;
+
+    /// <summary>
+    /// The tools that find and quote.
+    /// </summary>
+    [McpServerToolType]
+    public sealed class StandardTools
+    {
+        /// <summary>Answers the questions.</summary>
+        private readonly ISageQuery query;
+
+        /// <summary>Initializes a new instance of the <see cref="StandardTools"/> class.</summary>
+        /// <param name="query">Answers the questions.</param>
+        public StandardTools(ISageQuery query)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+
+            this.query = query;
+        }
+
+        /// <summary>Lists the standards, or describes one.</summary>
+        /// <param name="standard">The standard.</param>
+        /// <param name="issue">The issue.</param>
+        /// <param name="revision">The revision.</param>
+        /// <param name="branch">The branch to list.</param>
+        /// <param name="discipline">The discipline to list.</param>
+        /// <param name="status">The status to list.</param>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The standards or the standard, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_standard", Title = "Standards", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [Description(
+            "With 'standard': that standard, whether it is in force and what supersedes it, and its clauses and annexes with the "
+            + "number of requirements in each. Without it: the list of standards, limited by 'branch', 'discipline' and 'status'. "
+            + "The source gives no titles, so find a standard by topic with standardssage_search.")]
+        public string Standard(
+            [Description(Describe.Standard + " Leave it out for the list.")] string? standard = null,
+            [Description(Describe.Issue)] string? issue = null,
+            [Description(Describe.Revision)] int? revision = null,
+            [Description("For the list: only this branch, such as E.")] string? branch = null,
+            [Description("For the list: only this discipline, such as E-10.")] string? discipline = null,
+            [Description("For the list: the active standards (when left out), the superseded ones, or any.")] SearchStatus? status = null,
+            [Description(Describe.Edition)] string? edition = null) =>
+            string.IsNullOrWhiteSpace(standard)
+                ? Answer.Of(() => this.query.Standards(branch, discipline, status, edition))
+                : Answer.Of(() => this.query.Standard(standard, issue, revision, edition));
+
+        /// <summary>Gives a requirement.</summary>
+        /// <param name="standard">The standard.</param>
+        /// <param name="number">The number.</param>
+        /// <param name="issue">The issue.</param>
+        /// <param name="revision">The revision.</param>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The requirement, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_lookup", Title = "Requirement", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [Description(
+            "Gives one requirement: its exact text and notes, its citation and copyright notice, whether its standard is in force, and "
+            + "what it refers to. Use it before you quote a requirement. When it is not found, the 'miss' says what is near.")]
+        public string Lookup(
+            [Description(Describe.Standard)] string standard,
+            [Description("The number, such as 5.2.1a, or the identifier the source gives it, such as ECSS-E-ST-10-02_0750290.")] string number,
+            [Description(Describe.Issue)] string? issue = null,
+            [Description(Describe.Revision)] int? revision = null,
+            [Description(Describe.Edition)] string? edition = null) =>
+            Answer.Of(() => this.query.Requirement(standard, number, issue, revision, edition));
+
+        /// <summary>Searches requirements.</summary>
+        /// <param name="text">The words.</param>
+        /// <param name="standard">Only this standard.</param>
+        /// <param name="branch">Only this branch.</param>
+        /// <param name="discipline">Only this discipline.</param>
+        /// <param name="kind">Only this kind.</param>
+        /// <param name="status">Only this status.</param>
+        /// <param name="limit">How many hits.</param>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The hits, as JSON.</returns>
+        [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "They are the arguments of the tool.")]
+        [McpServerTool(Name = "standardssage_search", Title = "Search requirements", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [Description(
+            "Finds requirements by topic, best first. It matches words, not meaning: use the terms a standard would use, and search "
+            + "again with synonyms before you conclude that there is nothing. 'coverage' says when the hits are weak or there are "
+            + "none, and 'unmatched' which abbreviations and standards were not found. The hits are not a complete list; for that "
+            + "use standardssage_checklist. An excerpt can be shortened: read the requirement with standardssage_lookup before you "
+            + "quote it.")]
+        public string Search(
+            [Description("The words to look for, such as: verification by test of flight equipment.")] string text,
+            [Description("Only this standard, such as ECSS-E-ST-10-02.")] string? standard = null,
+            [Description("Only this branch, such as E.")] string? branch = null,
+            [Description("Only this discipline, such as E-10.")] string? discipline = null,
+            [Description("Only this kind.")] RequirementKind? kind = null,
+            [Description("The standards to search: the active ones (when left out), the superseded ones, or any. Not together with 'standard'.")] SearchStatus? status = null,
+            [Description("How many hits to give, from 1 to 50.")] int limit = 10,
+            [Description(Describe.Edition)] string? edition = null) =>
+            Answer.Of(() => this.query.Search(
+                text,
+                new SearchFilter { Standard = standard, Branch = branch, Discipline = discipline, Kind = kind, Status = status },
+                limit,
+                edition));
+    }
+}

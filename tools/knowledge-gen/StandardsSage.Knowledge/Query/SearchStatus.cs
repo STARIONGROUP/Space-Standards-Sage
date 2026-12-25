@@ -6,8 +6,9 @@ namespace StandardsSage.Knowledge.Query
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// Which standards are searched, by their status.
+    /// Which standards are searched or listed, by their status.
     /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<SearchStatus>))]
     public enum SearchStatus
     {
         /// <summary>The standards in force.</summary>

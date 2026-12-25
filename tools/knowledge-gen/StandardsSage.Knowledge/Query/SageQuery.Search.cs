@@ -49,17 +49,11 @@ namespace StandardsSage.Knowledge.Query
                 return QueryResult<SearchAnswer>.Missed(miss, null);
             }
 
-            var status = filter.Status ?? SearchStatus.Active;
-            var standards = this.StandardsOf(id).Standards.Where(standard => status switch
-            {
-                SearchStatus.Active => standard.Status == StandardStatus.Active,
-                SearchStatus.Superseded => standard.Status == StandardStatus.Superseded,
-                _ => true,
-            });
             var source = this.sources.FirstOrDefault(source => source.Body == id.Body)
                 ?? throw new KnowledgeUnreadableException($"This version of Standards Sage cannot read editions of {id.Body}.");
 
-            return this.Search(question, filter, limit, id, source.Copyright, [.. standards], []);
+            return this.Search(
+                question, filter with { Status = filter.Status ?? SearchStatus.Active }, limit, id, source.Copyright, this.StandardsOf(id).Standards, []);
         }
 
         /// <summary>Whether a word is an abbreviation, such as <c>FMEA</c>, or its plural.</summary>
@@ -80,6 +74,34 @@ namespace StandardsSage.Knowledge.Query
             }
 
             return unmatched > 0 ? SearchCoverage.Weak : null;
+        }
+
+        /// <summary>Limits standards to a status, a branch and a discipline.</summary>
+        /// <param name="standards">The standards.</param>
+        /// <param name="branch">The branch, or nothing.</param>
+        /// <param name="discipline">The discipline, or nothing.</param>
+        /// <param name="status">The status; <c>null</c> for the active ones.</param>
+        /// <param name="limited">The standards that are left.</param>
+        /// <returns>The miss when none is of the branch or the discipline, or else <c>null</c>.</returns>
+        private static Miss? Limit(
+            IReadOnlyList<StandardRecord> standards,
+            string? branch,
+            string? discipline,
+            SearchStatus? status,
+            out IReadOnlyList<StandardRecord> limited)
+        {
+            limited =
+            [
+                .. standards.Where(standard => (status ?? SearchStatus.Active) switch
+                {
+                    SearchStatus.Active => standard.Status == StandardStatus.Active,
+                    SearchStatus.Superseded => standard.Status == StandardStatus.Superseded,
+                    _ => true,
+                }),
+            ];
+
+            return Limit(limited, branch, standard => standard.Branch, "branch", out limited)
+                ?? Limit(limited, discipline, standard => standard.Discipline, "discipline", out limited);
         }
 
         /// <summary>Limits standards to a branch or a discipline.</summary>
@@ -110,7 +132,7 @@ namespace StandardsSage.Knowledge.Query
                 ? null
                 : new Miss(
                     MissReason.Filter,
-                    $"None of the standards to search is of {name} {value}.",
+                    $"None of these standards is of {name} {value}.",
                     [.. standards.Select(valueOf).OfType<string>().Distinct().Order(StringComparer.Ordinal)]);
         }
 
@@ -135,8 +157,8 @@ namespace StandardsSage.Knowledge.Query
             var file = this.layout.SearchIndex(edition);
             var grounding = this.Ground(GroundingTier.Derived, edition, file);
 
-            if ((Limit(standards, filter.Branch, standard => standard.Branch, "branch", out standards)
-                ?? Limit(standards, filter.Discipline, standard => standard.Discipline, "discipline", out standards)) is { } miss)
+            // Without a status there is one standard, which was named, so its own status does not matter.
+            if (Limit(standards, filter.Branch, filter.Discipline, filter.Status ?? SearchStatus.Any, out standards) is { } miss)
             {
                 return QueryResult<SearchAnswer>.Missed(miss, grounding);
             }

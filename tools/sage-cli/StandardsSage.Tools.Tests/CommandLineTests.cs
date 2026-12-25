@@ -31,7 +31,7 @@ namespace StandardsSage.Tools.Tests
             {
                 Assert.That(
                     this.root.Subcommands.Select(command => command.Name),
-                    Is.EquivalentTo(new[] { "install", "import", "generate", "list", "use", "remove", "query" }));
+                    Is.EquivalentTo(new[] { "install", "import", "generate", "list", "use", "remove", "query", "serve" }));
                 Assert.That(
                     query.Subcommands.Select(command => command.Name),
                     Is.EquivalentTo(new[] { "standards", "standard", "requirement", "search", "checklist", "verify", "resolve" }));
@@ -49,7 +49,9 @@ namespace StandardsSage.Tools.Tests
         [TestCase("list --json")]
         [TestCase("use --edition ecss-2026-02-03")]
         [TestCase("remove --edition ecss-2026-02-03 --force")]
+        [TestCase("serve")]
         [TestCase("query standards")]
+        [TestCase("query standards --branch E --discipline E-10 --status superseded")]
         [TestCase("query standard --standard ECSS-X-ST-10 --issue C --revision 1")]
         [TestCase("query requirement --standard ECSS-X-ST-10 --number 5.1a")]
         [TestCase("query search --text gizmo --kind means-of-compliance --status any --limit 50")]

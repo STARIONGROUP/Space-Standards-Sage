@@ -8,6 +8,7 @@ namespace StandardsSage.Knowledge.Records
     /// <summary>
     /// What a record is, in the vocabulary of its source.
     /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<RequirementKind>))]
     public enum RequirementKind
     {
         /// <summary>A requirement.</summary>

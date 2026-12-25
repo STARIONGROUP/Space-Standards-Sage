@@ -31,10 +31,17 @@ namespace StandardsSage.Knowledge.Query
         StatusAnswer Status();
 
         /// <summary>Lists the standards of an edition.</summary>
+        /// <param name="branch">Only this branch, such as <c>E</c>; <c>null</c> for every one.</param>
+        /// <param name="discipline">Only this discipline, such as <c>E-10</c>; <c>null</c> for every one.</param>
+        /// <param name="status">Only this status; <c>null</c> for the active standards, as in a search.</param>
         /// <param name="edition">The edition; <c>null</c> for the default one.</param>
-        /// <returns>Every revision of every standard, by standard and then from old to new.</returns>
+        /// <returns>
+        /// The revisions, by standard and then from old to new. It is a miss when none is of the branch or
+        /// discipline.
+        /// </returns>
         /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
-        QueryResult<IReadOnlyList<StandardRecord>> Standards(string? edition = null);
+        QueryResult<IReadOnlyList<StandardRecord>> Standards(
+            string? branch = null, string? discipline = null, SearchStatus? status = null, string? edition = null);
 
         /// <summary>Gives a standard with its outline.</summary>
         /// <param name="standard">The standard, with or without its issue and revision.</param>

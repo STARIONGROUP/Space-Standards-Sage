@@ -176,7 +176,7 @@ namespace StandardsSage.Knowledge.Tests
             Assert.Multiple(() =>
             {
                 Assert.That((branch.Value, branch.Miss?.Reason), Is.EqualTo(((SearchAnswer?)null, (MissReason?)MissReason.Filter)));
-                Assert.That(branch.Miss?.Message, Is.EqualTo("None of the standards to search is of branch Z."));
+                Assert.That(branch.Miss?.Message, Is.EqualTo("None of these standards is of branch Z."));
                 Assert.That(branch.Miss?.Suggestions, Is.EqualTo(new[] { "X", "Y" }));
                 Assert.That(discipline.Miss?.Suggestions, Is.EqualTo(new[] { "X-10", "Y-20" }));
                 Assert.That(both.Miss?.Suggestions, Is.EqualTo(new[] { "X-10" }));
