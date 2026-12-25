@@ -76,6 +76,39 @@ namespace StandardsSage.Knowledge.Query
         /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
         QueryResult<SearchAnswer> Search(string question, SearchFilter? filter = null, int limit = 10, string? edition = null);
 
+        /// <summary>
+        /// Gives the complete list of requirements to review, in the order of the standard and in pages. Definitions
+        /// and the placeholders of deleted requirements are left out.
+        /// </summary>
+        /// <param name="scope">What the review covers.</param>
+        /// <param name="cursor">
+        /// <see cref="ChecklistAnswer.NextCursor"/> of the page before; <c>null</c> for the first page.
+        /// </param>
+        /// <param name="limit">How many requirements a page has, from 1 to <see cref="SageQuery.MaximumPage"/>.</param>
+        /// <returns>
+        /// The page. It is a miss when the standard or one of the clauses is not there, or when the cursor is of
+        /// another checklist.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// The standard or a clause is blank, a kind is not one that is reviewed, or <paramref name="limit"/> is out of
+        /// range.
+        /// </exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
+        QueryResult<ChecklistAnswer> Checklist(ReviewScope scope, string? cursor = null, int limit = 50);
+
+        /// <summary>
+        /// Checks a finished review against its checklist: that every requirement has one verdict, that each one
+        /// cited is there, and that the quotations are exact. It does not judge the verdicts.
+        /// </summary>
+        /// <param name="scope">What the review covers: the scope its checklist was asked for with.</param>
+        /// <param name="items">What the review says of each requirement.</param>
+        /// <returns>What is wrong. It is a miss when the standard or one of the clauses is not there.</returns>
+        /// <exception cref="ArgumentException">
+        /// The standard or a clause is blank, or a kind is not one that is reviewed.
+        /// </exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
+        QueryResult<ReviewCheck> VerifyReview(ReviewScope scope, IReadOnlyList<ReviewItem> items);
+
         /// <summary>Gives what a <c>standardssage://</c> address names.</summary>
         /// <param name="address">The address.</param>
         /// <returns>What it names. A definition or a table is unavailable: nothing generates those yet.</returns>
