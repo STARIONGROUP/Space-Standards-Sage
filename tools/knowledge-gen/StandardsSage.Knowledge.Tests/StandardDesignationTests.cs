@@ -34,6 +34,7 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(designation.Corrigendum, Is.EqualTo(corrigendum));
                 Assert.That(designation.ToString(), Is.EqualTo(written));
                 Assert.That(StandardDesignation.Parse(written), Is.EqualTo(designation));
+                Assert.That(designation.ToCitation(), Is.EqualTo(written.Replace("C-", "C ").Replace("1-Corr", "1 Corr")));
             });
         }
 

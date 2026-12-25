@@ -97,6 +97,13 @@ namespace StandardsSage.Knowledge.Records
                 CultureInfo.InvariantCulture,
                 $"{this.Standard}{this.Issue}{(this.Revision > 0 ? $"-Rev.{this.Revision}" : null)}{(this.Corrigendum > 0 ? $"-Corr.{this.Corrigendum}" : null)}");
 
+        /// <summary>Writes the designation as it is printed, for a citation.</summary>
+        /// <returns>The text, such as <c>ECSS-Q-ST-70-38C Rev.1 Corr.1</c>.</returns>
+        public string ToCitation() =>
+            this.ToString()
+                .Replace("-Rev.", " Rev.", StringComparison.Ordinal)
+                .Replace("-Corr.", " Corr.", StringComparison.Ordinal);
+
         /// <summary>Reads the number of a revision or corrigendum.</summary>
         /// <param name="group">What was matched.</param>
         /// <returns>The number, or 0 when there is none.</returns>

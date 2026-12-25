@@ -31,7 +31,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             {
                 for (var clause = RequirementNumber.ClauseOf(number);
                      clause is not null && clauses.Add(clause);
-                     clause = clause.LastIndexOf('.') is > 0 and var dot ? clause[..dot] : null)
+                     clause = RequirementNumber.ParentOf(clause))
                 {
                 }
             }

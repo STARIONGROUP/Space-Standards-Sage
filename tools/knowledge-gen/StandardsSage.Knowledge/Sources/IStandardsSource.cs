@@ -21,6 +21,9 @@ namespace StandardsSage.Knowledge.Sources
         /// <summary>Gets the body, as an <see cref="EditionId"/> holds it, such as <c>ecss</c>.</summary>
         string Body { get; }
 
+        /// <summary>Gets the copyright notice that goes with every text of this body.</summary>
+        string Copyright { get; }
+
         /// <summary>Tells whether a standard's identifier is one of this body's.</summary>
         /// <param name="standardIdentifier">The identifier, such as <c>ECSS-E-ST-10-02</c>.</param>
         /// <returns><c>true</c> when it is.</returns>
