@@ -1,0 +1,331 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Tools.Tests
+{
+    using System;
+    using System.IO;
+    using System.Linq;
+    using System.Text.Json;
+    using System.Threading.Tasks;
+
+    using NUnit.Framework;
+
+    using StandardsSage.Knowledge.Editions;
+    using StandardsSage.Knowledge.Layout;
+    using StandardsSage.Knowledge.Tests;
+    using StandardsSage.Tools;
+
+    /// <summary>
+    /// Runs the commands on a made-up workbook, from the command line to what they print.
+    /// </summary>
+    [TestFixture]
+    public class CommandRunTests
+    {
+        // Dates nothing was published on: under a known edition, a file with another hash is refused.
+        private const string Edition = "ecss-2031-01-02";
+        private const string Older = "ecss-2030-01-02";
+
+        private DirectoryInfo workspace = null!;
+        private DirectoryInfo home = null!;
+        private string workbook = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            this.workspace = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"standards-sage-cli-{Guid.NewGuid():N}"));
+            this.home = this.workspace.CreateSubdirectory("home");
+            this.workbook = new SyntheticEarm()
+                .DataSheet(
+                    "Current DOORS1.0",
+                    SyntheticEarm.Row("ECSS-X-ST-10C Rev.1", "5.1a", "X_01", "The \u201Cgizmo\u201D is blue."),
+                    SyntheticEarm.Row("ECSS-X-ST-10C Rev.1", "5.1b", "X_02", "The wibble is \u2265 5 \u03BCm."))
+                .DataSheet("Superseded DOORS1.0")
+                .Save(Path.Combine(this.workspace.FullName, "export.xlsx"))
+                .FullName;
+        }
+
+        [TearDown]
+        public void TearDown() => this.workspace.Delete(recursive: true);
+
+        [Test]
+        public async Task An_install_followed_by_a_query_gives_a_requirement_with_its_citation()
+        {
+            var install = await this.Run("install", "--file", this.workbook, "--edition", Edition, "--accept-licence");
+            var query = await this.Json("query", "requirement", "--standard", "ECSS-X-ST-10", "--number", "5.1a");
+            var value = query.Document.GetProperty("value");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(install.ExitCode, Is.Zero, install.Output);
+                Assert.That(install.Output, Does.Contain($"Installed {Edition}, which is now the default").And.Contain("could not be verified"));
+                Assert.That(query.ExitCode, Is.Zero);
+                Assert.That(value.GetProperty("citation").GetString(), Is.EqualTo("ECSS-X-ST-10C Rev.1, requirement 5.1a"));
+                Assert.That(value.GetProperty("text").GetString(), Is.EqualTo("The \u201Cgizmo\u201D is blue."));
+                Assert.That(query.Document.GetProperty("grounding").GetProperty("tier").GetString(), Is.EqualTo("NORMATIVE"));
+            });
+        }
+
+        [Test]
+        public async Task Json_is_one_line_of_ascii_so_no_shell_can_change_it()
+        {
+            await this.Install(Edition);
+
+            var output = (await this.Run("query", "requirement", "--standard", "ECSS-X-ST-10", "--number", "5.1b", "--json")).Output;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(output.TrimEnd().Split('\n'), Has.Length.EqualTo(1));
+                Assert.That(output.All(char.IsAscii), Is.True);
+            });
+        }
+
+        [Test]
+        public async Task Without_json_the_text_can_be_read_as_it_is()
+        {
+            await this.Install(Edition);
+
+            var output = (await this.Run("query", "requirement", "--standard", "ECSS-X-ST-10", "--number", "5.1b")).Output;
+
+            Assert.That(output, Does.Contain("The wibble is \u2265 5 \u03BCm.").And.Contain($"edition {Edition}"));
+        }
+
+        [TestCase("install")]
+        [TestCase("import")]
+        public async Task Without_the_licence_accepted_nothing_is_written(string command)
+        {
+            var run = await this.Run(command, "--file", this.workbook, "--edition", Edition);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(run.ExitCode, Is.EqualTo(1));
+                Assert.That(run.Output, Does.Contain("licence").And.Contain("--accept-licence"));
+                Assert.That(this.home.GetDirectories(), Is.Empty);
+            });
+        }
+
+        [Test]
+        public async Task The_steps_of_an_install_can_be_done_one_at_a_time()
+        {
+            var import = await this.Run("import", "--file", this.workbook, "--edition", Edition, "--accept-licence");
+            var early = await this.Run("query", "standards");
+            var listed = await this.Run("list");
+            var generate = await this.Run("generate");
+            var query = await this.Run("query", "standards");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((import.ExitCode, early.ExitCode, generate.ExitCode, query.ExitCode), Is.EqualTo((0, 1, 0, 0)));
+                Assert.That(import.Output, Does.Contain($"generate --edition {Edition}"));
+                Assert.That(listed.Output, Does.Contain("not requirements, search-index"));
+                Assert.That(generate.Output, Does.Contain("generated requirements").And.Contain("generated search-index"));
+            });
+        }
+
+        [Test]
+        public async Task An_artifact_there_is_not_is_refused_in_words_for_a_user()
+        {
+            await this.Install(Edition);
+
+            var run = await this.Run("generate", "nonsense");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(run.ExitCode, Is.EqualTo(1));
+                Assert.That(run.Output, Does.Contain("Nothing generates 'nonsense'").And.Not.Contain("Parameter"));
+            });
+        }
+
+        [Test]
+        public async Task The_installed_editions_are_listed_with_the_default_and_what_there_is()
+        {
+            var none = await this.Run("list");
+            await this.Install(Older);
+            await this.Install(Edition);
+
+            var editions = (await this.Json("list")).Document.GetProperty("editions").EnumerateArray().ToList();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((none.ExitCode, none.Output.Contains("No edition is installed", StringComparison.Ordinal)), Is.EqualTo((0, true)));
+                Assert.That(
+                    editions.Select(edition => (edition.GetProperty("edition").GetString(), edition.GetProperty("isDefault").GetBoolean())),
+                    Is.EqualTo(new[] { (Edition, true), (Older, false) }));
+                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, true }));
+                Assert.That(editions[0].GetProperty("totals").GetProperty("recordsWritten").GetInt32(), Is.EqualTo(2));
+                Assert.That(editions[0].GetProperty("source").GetProperty("verified").GetBoolean(), Is.False);
+            });
+        }
+
+        [Test]
+        public async Task A_damaged_report_leaves_the_edition_in_the_list()
+        {
+            await this.Install(Edition);
+            await File.WriteAllTextAsync(new SageLayout(this.home).GenerationReport(EditionId.Parse(Edition)).FullName, "{");
+
+            var list = await this.Json("list");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(list.ExitCode, Is.Zero);
+                Assert.That(list.Document.GetProperty("editions")[0].GetProperty("totals").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            });
+        }
+
+        [Test]
+        public async Task The_default_can_be_changed_and_another_edition_removed()
+        {
+            await this.Install(Older);
+            await this.Install(Edition);
+
+            var refused = await this.Run("remove", "--edition", Edition);
+            var use = await this.Run("use", "--edition", Older);
+            var remove = await this.Run("remove", "--edition", Edition);
+            var last = await this.Run("remove", "--edition", Older);
+            var forced = await this.Run("remove", "--edition", Older, "--force");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((refused.ExitCode, refused.Output.Contains("is the default", StringComparison.Ordinal)), Is.EqualTo((1, true)));
+                Assert.That((use.ExitCode, use.Output.Contains($"it was {Edition}", StringComparison.Ordinal)), Is.EqualTo((0, true)));
+                Assert.That((remove.ExitCode, last.ExitCode, forced.ExitCode), Is.EqualTo((0, 1, 0)));
+            });
+        }
+
+        [Test]
+        public async Task An_install_can_leave_the_default_as_it_is()
+        {
+            await this.Install(Older);
+
+            var install = await this.Run(
+                "install", "--file", this.workbook, "--edition", Edition, "--accept-licence", "--keep-default");
+            var standards = await this.Json("query", "standards");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((install.ExitCode, install.Output.Contains("default", StringComparison.Ordinal)), Is.EqualTo((0, false)));
+                Assert.That(standards.Document.GetProperty("grounding").GetProperty("edition").GetString(), Is.EqualTo(Older));
+            });
+        }
+
+        [Test]
+        public async Task Two_installs_at_once_leave_a_whole_installation()
+        {
+            var arguments = new[] { "--edition", Edition, "--file", this.workbook, "--accept-licence" };
+
+            using var console = new RecordedConsole();
+            var codes = await Task.WhenAll(
+                Task.Run(() => Program.Main(["install", .. arguments, "--repository-root", this.home.FullName])),
+                Task.Run(() => Program.Main(["install", .. arguments, "--repository-root", this.home.FullName])));
+            var requirement = await Program.Main(
+                ["query", "requirement", "--standard", "ECSS-X-ST-10", "--number", "5.1a", "--repository-root", this.home.FullName]);
+
+            Assert.Multiple(() =>
+            {
+                // The second is refused, or comes after the first and does it again.
+                Assert.That(codes, Has.Some.EqualTo(0).And.All.AnyOf(0, 1));
+                Assert.That(requirement, Is.Zero);
+            });
+        }
+
+        [Test]
+        public async Task Every_question_can_be_asked()
+        {
+            await this.Install(Edition);
+            var review = Path.Combine(this.workspace.FullName, "review.json");
+            await File.WriteAllTextAsync(review, """[{"requirement":"5.1a","verdict":"partly-met","quote":"is blue"}]""");
+
+            var standard = await this.Json("query", "standard", "--standard", "ECSS-X-ST-10");
+            var search = await this.Json("query", "search", "--text", "gizmo", "--kind", "requirement");
+            var filtered = await this.Json("query", "search", "--text", "gizmo", "--kind", "permission");
+            var checklist = await this.Json("query", "checklist", "--standard", "ECSS-X-ST-10", "--clause", "5", "--limit", "1");
+            var cursor = checklist.Document.GetProperty("value").GetProperty("nextCursor").GetString()!;
+            var rest = await this.Json("query", "checklist", "--standard", "ECSS-X-ST-10", "--clause", "5", "--limit", "1", "--cursor", cursor);
+            var verify = await this.Json("query", "verify", "--standard", "ECSS-X-ST-10", "--review", review);
+            var address = standard.Document.GetProperty("value").GetProperty("address").GetString()!;
+            var resolve = await this.Json("query", "resolve", "--address", address);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    new[] { standard, search, filtered, checklist, rest, verify, resolve }.Select(answer => answer.ExitCode), Has.All.Zero);
+                Assert.That(search.Document.ToString(), Does.Contain("5.1a"));
+                Assert.That(filtered.Document.ToString(), Does.Not.Contain("5.1a"));
+                Assert.That(checklist.Document.ToString(), Does.Contain("5.1a").And.Not.Contain("5.1b"));
+                Assert.That(rest.Document.ToString(), Does.Contain("5.1b").And.Not.Contain("5.1a"));
+                Assert.That(verify.Document.ToString(), Does.Contain("5.1b"), "the requirement the review left out");
+            });
+        }
+
+        [Test]
+        public async Task What_is_not_there_gives_exit_code_1_and_says_why()
+        {
+            await this.Install(Edition);
+
+            var text = await this.Run("query", "requirement", "--standard", "ECSS-X-ST-10", "--number", "9.9a");
+            var json = await this.Json("query", "requirement", "--standard", "ECSS-X-ST-10", "--number", "9.9a");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((text.ExitCode, json.ExitCode), Is.EqualTo((1, 1)));
+                Assert.That(text.Output, Does.Contain("has no requirement 9.9a"));
+                Assert.That(json.Document.GetProperty("miss").GetProperty("message").GetString(), Does.Contain("has no requirement 9.9a"));
+            });
+        }
+
+        [TestCase("not json")]
+        [TestCase("null")]
+        [TestCase("""[{"requirement":"5.1a","verdict":"fine","quote":null}]""")]
+        public async Task A_file_that_is_no_review_is_refused(string content)
+        {
+            await this.Install(Edition);
+            var review = Path.Combine(this.workspace.FullName, "review.json");
+            await File.WriteAllTextAsync(review, content);
+
+            var run = await this.Json("query", "verify", "--standard", "ECSS-X-ST-10", "--review", review);
+
+            Assert.That((run.ExitCode, run.Error?.Contains("review.json", StringComparison.Ordinal)), Is.EqualTo((1, true)));
+        }
+
+        [Test]
+        public async Task A_failure_is_json_too_when_json_is_asked_for()
+        {
+            var manifest = new SageLayout(this.home).EditionManifest;
+            manifest.Directory!.Create();
+            await File.WriteAllTextAsync(manifest.FullName, "{");
+
+            var mistake = await this.Json("query", "requirement", "--standard", "ECSS-X-ST-10");
+            var damaged = await this.Json("list");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((mistake.ExitCode, damaged.ExitCode), Is.EqualTo((1, 1)));
+                Assert.That(mistake.Error, Does.Contain("--number"));
+                Assert.That(damaged.Error, Does.Contain("editions.json"));
+            });
+        }
+
+        private async Task Install(string edition)
+        {
+            var install = await this.Run("install", "--file", this.workbook, "--edition", edition, "--accept-licence");
+
+            Assert.That(install.ExitCode, Is.Zero, install.Output);
+        }
+
+        private async Task<(int ExitCode, string Output)> Run(params string[] arguments)
+        {
+            using var console = new RecordedConsole();
+            var exitCode = await Program.Main([.. arguments, "--repository-root", this.home.FullName]);
+
+            return (exitCode, console.Output);
+        }
+
+        private async Task<(int ExitCode, JsonElement Document, string? Error)> Json(params string[] arguments)
+        {
+            var (exitCode, output) = await this.Run([.. arguments, "--json"]);
+            var document = JsonDocument.Parse(output).RootElement;
+
+            return (exitCode, document, document.TryGetProperty("error", out var error) ? error.GetString() : null);
+        }
+    }
+}

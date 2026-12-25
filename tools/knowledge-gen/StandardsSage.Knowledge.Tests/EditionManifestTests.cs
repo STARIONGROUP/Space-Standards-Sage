@@ -80,6 +80,36 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public void The_default_goes_with_the_last_edition_of_a_body()
+        {
+            var manifest = EditionManifest.Empty
+                .WithEdition(Edition("ecss-2026-02-03"))
+                .WithEdition(Edition("body2-2024-01-01"))
+                .Without(EditionId.Parse("ecss-2026-02-03"));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(manifest.GetIds(), Is.EqualTo(new[] { EditionId.Parse("body2-2024-01-01") }));
+                Assert.That(manifest.DefaultOf("ecss"), Is.Null);
+                Assert.That(manifest.DefaultOf("body2"), Is.Not.Null);
+            });
+        }
+
+        [Test]
+        public void The_default_cannot_be_taken_out_while_there_are_others()
+        {
+            var manifest = EditionManifest.Empty
+                .WithEdition(Edition("ecss-2026-02-03"))
+                .WithEdition(Edition("ecss-2025-06-01"));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => manifest.Without(EditionId.Parse("ecss-2026-02-03")), Throws.ArgumentException);
+                Assert.That(manifest.Without(EditionId.Parse("ecss-2025-06-01")).GetIds(), Has.Count.EqualTo(1));
+            });
+        }
+
+        [Test]
         public void An_inconsistent_manifest_is_refused()
         {
             var none = new Dictionary<string, string>();

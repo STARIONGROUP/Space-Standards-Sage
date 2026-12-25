@@ -25,6 +25,11 @@ namespace StandardsSage.Knowledge.Query
     /// </remarks>
     public interface ISageQuery
     {
+        /// <summary>Tells which editions are installed, and what was generated for each.</summary>
+        /// <returns>The editions.</returns>
+        /// <exception cref="KnowledgeUnreadableException">The record of what is installed cannot be read.</exception>
+        StatusAnswer Status();
+
         /// <summary>Lists the standards of an edition.</summary>
         /// <param name="edition">The edition; <c>null</c> for the default one.</param>
         /// <returns>Every revision of every standard, by standard and then from old to new.</returns>

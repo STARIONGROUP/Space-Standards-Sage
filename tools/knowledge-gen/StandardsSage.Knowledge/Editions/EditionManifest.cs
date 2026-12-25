@@ -142,6 +142,21 @@ namespace StandardsSage.Knowledge.Editions
             return Build(this.Editions, defaults);
         }
 
+        /// <summary>Takes out an edition, and the default of its body when it was the last one.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The changed manifest.</returns>
+        /// <exception cref="ArgumentException">It is the default while other editions of its body are installed.</exception>
+        public EditionManifest Without(EditionId edition)
+        {
+            ArgumentNullException.ThrowIfNull(edition);
+
+            var name = edition.ToString();
+
+            return Build(
+                this.Editions.Where(other => other.Edition != name),
+                this.Defaults.Where(entry => entry.Value != name).ToDictionary());
+        }
+
         /// <summary>Reads an identifier that came in as an argument.</summary>
         /// <param name="text">The identifier.</param>
         /// <param name="parameter">The argument it came in with.</param>

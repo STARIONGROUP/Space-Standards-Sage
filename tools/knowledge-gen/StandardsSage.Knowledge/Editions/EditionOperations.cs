@@ -1,0 +1,292 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Knowledge.Editions
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
+
+    using Microsoft.Extensions.Logging;
+
+    using StandardsSage.Knowledge.Generation;
+    using StandardsSage.Knowledge.Layout;
+    using StandardsSage.Knowledge.Progress;
+    using StandardsSage.Knowledge.Sources;
+
+    /// <summary>
+    /// Changes the installed editions, one operation at a time.
+    /// </summary>
+    public sealed class EditionOperations : IEditionOperations
+    {
+        /// <summary>The compiled message of an edition that was recorded (event 1, information).</summary>
+        private static readonly Action<ILogger, string, string, Exception?> RecordedMessage =
+            LoggerMessage.Define<string, string>(
+                LogLevel.Information, new EventId(1, "Recorded"), "Recorded {Edition}, imported from '{FileName}'");
+
+        /// <summary>The compiled message of an edition that was removed (event 2, information).</summary>
+        private static readonly Action<ILogger, string, Exception?> RemovedMessage =
+            LoggerMessage.Define<string>(LogLevel.Information, new EventId(2, "Removed"), "Removed {Edition}");
+
+        /// <summary>Lets one operation run at a time.</summary>
+        private readonly IEditionOperationLock operationLock;
+
+        /// <summary>Import the files, one for each body.</summary>
+        private readonly IReadOnlyList<IStandardsSource> sources;
+
+        /// <summary>Generates the knowledge.</summary>
+        private readonly ISageBuilder builder;
+
+        /// <summary>Records what is installed.</summary>
+        private readonly IEditionManifestStore manifests;
+
+        /// <summary>Says where the files of an edition are.</summary>
+        private readonly ISageLayout layout;
+
+        /// <summary>Takes the messages.</summary>
+        private readonly ILogger<EditionOperations> logger;
+
+        /// <summary>Initializes a new instance of the <see cref="EditionOperations"/> class.</summary>
+        /// <param name="operationLock">Lets one operation run at a time.</param>
+        /// <param name="sources">Import the files, one for each body.</param>
+        /// <param name="builder">Generates the knowledge.</param>
+        /// <param name="manifests">Records what is installed.</param>
+        /// <param name="layout">Says where the files of an edition are.</param>
+        /// <param name="logger">Takes the messages.</param>
+        public EditionOperations(
+            IEditionOperationLock operationLock,
+            IEnumerable<IStandardsSource> sources,
+            ISageBuilder builder,
+            IEditionManifestStore manifests,
+            ISageLayout layout,
+            ILogger<EditionOperations> logger)
+        {
+            ArgumentNullException.ThrowIfNull(operationLock);
+            ArgumentNullException.ThrowIfNull(sources);
+            ArgumentNullException.ThrowIfNull(builder);
+            ArgumentNullException.ThrowIfNull(manifests);
+            ArgumentNullException.ThrowIfNull(layout);
+            ArgumentNullException.ThrowIfNull(logger);
+
+            this.operationLock = operationLock;
+            this.sources = [.. sources];
+            this.builder = builder;
+            this.manifests = manifests;
+            this.layout = layout;
+            this.logger = logger;
+        }
+
+        /// <inheritdoc/>
+        public async Task<EditionSetup> InstallAsync(
+            ImportRequest request,
+            bool makeDefault = true,
+            IProgress<KnowledgeProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            using var held = await this.operationLock.AcquireAsync(cancellationToken);
+
+            var installed = await this.SourceOf(request).ImportAsync(request, cancellationToken);
+            var edition = EditionId.Parse(installed.Edition);
+            var isNew = !this.IsInstalled(edition);
+
+            if (!isNew)
+            {
+                // Its file is replaced already, so the record follows whatever the generation does.
+                this.Record(installed);
+            }
+
+            progress?.Report(new KnowledgeProgress(
+                KnowledgeProgress.Generate, installed.Edition, 0, this.builder.Artifacts.Count, "generating"));
+
+            var build = await this.builder.BuildAsync(edition, progress: progress, cancellationToken: cancellationToken);
+
+            if (build.Refusal is null)
+            {
+                if (isNew)
+                {
+                    this.Record(installed);
+                }
+
+                if (makeDefault)
+                {
+                    this.manifests.Write(this.manifests.Read().WithDefault(edition));
+                }
+            }
+
+            return new EditionSetup(
+                installed, build, this.IsInstalled(edition), this.manifests.Read().DefaultOf(edition.Body) == edition);
+        }
+
+        /// <inheritdoc/>
+        public async Task<InstalledEdition> ImportAsync(ImportRequest request, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            using var held = await this.operationLock.AcquireAsync(cancellationToken);
+
+            var installed = await this.SourceOf(request).ImportAsync(request, cancellationToken);
+            this.Record(installed);
+
+            return installed;
+        }
+
+        /// <inheritdoc/>
+        public async Task<IReadOnlyList<SageBuild>> GenerateAsync(
+            EditionId? edition = null,
+            string? artifact = null,
+            IProgress<KnowledgeProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            using var held = await this.operationLock.AcquireAsync(cancellationToken);
+
+            if (edition is not null)
+            {
+                this.RequireInstalled(edition);
+            }
+
+            var editions = edition is null ? this.manifests.Read().GetIds() : [edition];
+
+            if (editions.Count == 0)
+            {
+                throw new EditionOperationException("no edition is installed, so there is nothing to generate");
+            }
+
+            var builds = new List<SageBuild>();
+
+            foreach (var each in editions)
+            {
+                builds.Add(await this.builder.BuildAsync(each, artifact, progress, cancellationToken));
+
+                if (builds[^1].Refusal is not null)
+                {
+                    break;
+                }
+            }
+
+            return builds;
+        }
+
+        /// <inheritdoc/>
+        public async Task<EditionSelection> UseAsync(EditionId edition, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(edition);
+
+            using var held = await this.operationLock.AcquireAsync(cancellationToken);
+
+            this.RequireInstalled(edition);
+
+            var manifest = this.manifests.Read();
+            var selection = new EditionSelection(edition, manifest.DefaultOf(edition.Body)!);
+
+            if (selection.Changed)
+            {
+                this.manifests.Write(manifest.WithDefault(edition));
+            }
+
+            return selection;
+        }
+
+        /// <inheritdoc/>
+        public async Task RemoveAsync(EditionId edition, bool force = false, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(edition);
+
+            using var held = await this.operationLock.AcquireAsync(cancellationToken);
+
+            this.RequireInstalled(edition);
+
+            var manifest = this.manifests.Read();
+            var isOnlyOne = manifest.GetIds().Count(id => id.Body == edition.Body) == 1;
+
+            if (isOnlyOne && !force)
+            {
+                throw new EditionOperationException(
+                    $"{edition} is the only installed edition of {edition.Body.ToUpperInvariant()}, and without it there is nothing "
+                    + "to answer from; force the removal to remove it anyway");
+            }
+
+            if (!isOnlyOne && manifest.DefaultOf(edition.Body) == edition)
+            {
+                throw new EditionOperationException(
+                    $"{edition} is the default edition; make another one the default before removing it");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // The record first, so nobody gets answers from an edition that is half gone.
+            this.manifests.Write(manifest.Without(edition));
+
+            foreach (var folder in new[] { this.layout.Knowledge(edition), this.layout.Sources(edition) })
+            {
+                Delete(folder, edition);
+            }
+
+            RemovedMessage(this.logger, edition.ToString(), null);
+        }
+
+        /// <summary>Deletes a folder of an edition that is no longer recorded.</summary>
+        /// <param name="folder">The folder.</param>
+        /// <param name="edition">The edition.</param>
+        /// <exception cref="EditionOperationException">It cannot be deleted.</exception>
+        private static void Delete(DirectoryInfo folder, EditionId edition)
+        {
+            try
+            {
+                folder.Delete(recursive: true);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // There is nothing to delete, as for an edition that was never generated.
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new EditionOperationException(
+                    $"{edition} is no longer installed, but not all of its files could be deleted; delete the folder "
+                    + $"'{folder.FullName}' yourself: {exception.Message}",
+                    exception);
+            }
+        }
+
+        /// <summary>Whether an edition is recorded as installed.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns><c>true</c> when it is.</returns>
+        private bool IsInstalled(EditionId edition) => this.manifests.Read().GetIds().Contains(edition);
+
+        /// <summary>Refuses an edition that is not installed.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <exception cref="EditionOperationException">It is not installed.</exception>
+        private void RequireInstalled(EditionId edition)
+        {
+            var installed = this.manifests.Read().GetIds();
+
+            if (!installed.Contains(edition))
+            {
+                throw new EditionOperationException(installed.Count == 0
+                    ? $"{edition} is not installed, and neither is any other edition"
+                    : $"{edition} is not installed; installed: {string.Join(", ", installed)}");
+            }
+        }
+
+        /// <summary>Records an edition as installed.</summary>
+        /// <param name="edition">The edition.</param>
+        private void Record(InstalledEdition edition)
+        {
+            this.manifests.Write(this.manifests.Read().WithEdition(edition));
+            RecordedMessage(this.logger, edition.Edition, edition.Source.FileName, null);
+        }
+
+        /// <summary>Finds what imports a file.</summary>
+        /// <param name="request">The import.</param>
+        /// <returns>The source of the body of the edition, or the first one when no edition is named.</returns>
+        /// <exception cref="SourceRefusedException">There is none for that body.</exception>
+        private IStandardsSource SourceOf(ImportRequest request) =>
+            this.sources.FirstOrDefault(source => request.Edition is null || source.Body == request.Edition.Body)
+            ?? throw new SourceRefusedException(
+                $"there is no source for {request.Edition}; the bodies are {string.Join(", ", this.sources.Select(source => source.Body))}");
+    }
+}
