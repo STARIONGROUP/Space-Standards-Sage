@@ -33,7 +33,7 @@ jobs:
         run: python .github/scripts/check_no_standards_text.py
 
       - name: Install Python tools
-        run: pip install ruff==0.17.6
+        run: pip install --only-binary :all: ruff==0.17.6
 
       - name: Lint Python (ruff)
         run: ruff check .github/scripts
@@ -64,7 +64,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install Python tools
-        run: pip install pytest==9.2.0 pytest-cov==7.1.0
+        run: pip install --only-binary :all: pytest==9.2.0 pytest-cov==7.1.0
 
       - name: Restore
         run: |
