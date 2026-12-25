@@ -160,6 +160,7 @@ Hypha's axis is a release tag (`2026-05`). Sage's is an **edition**: one publish
 public interface IStandardsSource
 {
     string Body { get; }                                        // "ecss"
+    string Copyright { get; }                                   // the notice that goes with every text
     bool Owns(string standardIdentifier);                       // "ECSS-E-ST-10-02" is one of mine
     Task<IReadOnlyList<EditionOffer>> DiscoverAsync(...);       // what is offered upstream
     Task<FetchResult> FetchAsync(string edition, ...);          // into sources/<body>/<edition>/
@@ -287,7 +288,7 @@ Output is deterministic as in Hypha: ordinal sorting, LF, no timestamps or machi
 
 ## 6. Query layer
 
-`ISageQuery` reads and shapes what the generators wrote; it derives nothing that a generator should have computed. Every method returns `QueryResult<T>`: the value, its `Grounding`, and `Unavailable` when an optional artifact was never generated.
+`ISageQuery` reads and shapes what the generators wrote; it derives nothing that a generator should have computed. Every method returns `QueryResult<T>`: its `Grounding`, and exactly one of the value, a `Miss` when something was not found (what, a message and suggestions, section 6.6), and `Unavailable` when an optional artifact was never generated.
 
 ### 6.1 Grounding tiers
 
@@ -508,13 +509,14 @@ The edition tools are the counterpart of Hypha's release tools, run under the sa
     "change": "unchanged",
     "status": "active",
     "supersededBy": null,
+    "warnings": [],
     "copyright": "<the ECSS copyright acknowledgement>"
   },
   "grounding": { "tier": "NORMATIVE", "edition": "ecss-2026-02-03", "source": "knowledge/ecss/..." }
 }
 ```
 
-- `status: superseded` comes with a `warning` naming the current revision when the edition has one. `supersededBy` is filled from the standard's entry in `standards.json` (section 5.2).
+- `status: superseded` comes with one of the `warnings`, naming the current revision when the edition has one. `supersededBy` is filled from the standard's entry in `standards.json` (section 5.2).
 - The copyright acknowledgement travels in the data, so no client can lose it.
 
 **Server instructions** carry the rules for clients that load no skills, as Hypha's do: answer from the tools and not from memory; quote verbatim and mark the quote; always give standard, issue, revision, requirement number and the copyright notice; keep explanation apart from quotation; warn on superseded revisions; never invent a requirement; and the review procedure of section 7.3 in short. A test checks that the instructions name exactly the registered tools.

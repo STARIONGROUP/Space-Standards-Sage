@@ -74,6 +74,9 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         public string Body => BodyName;
 
         /// <inheritdoc/>
+        public string Copyright => "Copyright \u00A9 European Space Agency for the members of ECSS";
+
+        /// <inheritdoc/>
         public bool Owns(string standardIdentifier)
         {
             ArgumentNullException.ThrowIfNull(standardIdentifier);

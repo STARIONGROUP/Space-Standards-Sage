@@ -3,6 +3,7 @@
 
 namespace StandardsSage.Knowledge.Records
 {
+    using System;
     using System.Text.RegularExpressions;
 
     /// <summary>
@@ -18,6 +19,29 @@ namespace StandardsSage.Knowledge.Records
         /// </returns>
         public static string? ClauseOf(string? number) =>
             ClausePart().Match(number ?? string.Empty) is { Success: true } match ? match.Value : null;
+
+        /// <summary>The clause a clause is a direct part of.</summary>
+        /// <param name="clause">The clause, such as <c>5.2.1</c>.</param>
+        /// <returns>The clause above it, such as <c>5.2</c>; <c>null</c> for a main clause or an annex.</returns>
+        public static string? ParentOf(string clause)
+        {
+            ArgumentNullException.ThrowIfNull(clause);
+
+            return clause.LastIndexOf('.') is > 0 and var dot ? clause[..dot] : null;
+        }
+
+        /// <summary>Whether a clause is another one or a part of it. A clause always includes its subclauses.</summary>
+        /// <param name="clause">The clause, or <c>null</c> for a requirement that has none.</param>
+        /// <param name="other">The clause it can be in.</param>
+        /// <returns><c>true</c> when <paramref name="clause"/> is in <paramref name="other"/>.</returns>
+        public static bool IsWithin(string? clause, string other)
+        {
+            ArgumentNullException.ThrowIfNull(other);
+
+            return clause is not null
+                && clause.StartsWith(other, StringComparison.Ordinal)
+                && (clause.Length == other.Length || clause[other.Length] == '.');
+        }
 
         /// <summary>
         /// The clause at the start of a number. What follows is the letter of the requirement, the clause of
