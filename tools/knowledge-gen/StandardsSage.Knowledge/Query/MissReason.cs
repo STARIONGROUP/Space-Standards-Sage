@@ -34,6 +34,10 @@ namespace StandardsSage.Knowledge.Query
         [JsonStringEnumMemberName("filter")]
         Filter,
 
+        /// <summary>The cursor is not one of the checklist that is asked for.</summary>
+        [JsonStringEnumMemberName("cursor")]
+        Cursor,
+
         /// <summary>The text is not an address.</summary>
         [JsonStringEnumMemberName("address")]
         Address,

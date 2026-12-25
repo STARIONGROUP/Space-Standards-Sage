@@ -88,6 +88,11 @@ namespace StandardsSage.Knowledge.Tests
                     earm.Requirements.SelectMany(document => document.Requirements).Count(record => record.Clause is null),
                     Is.EqualTo(totals.Flags[RequirementFlag.NoNumber]),
                     "every number gives a clause");
+                Assert.That(
+                    earm.Requirements.Single(document => document.Designation == "ECSS-E-ST-10-02C-Rev.1").Requirements
+                        .Count(record => RequirementNumber.IsWithin(record.Clause, "A") && record.Kind != RequirementKind.Deleted),
+                    Is.EqualTo(18),
+                    "the content of a verification plan");
             });
         }
     }

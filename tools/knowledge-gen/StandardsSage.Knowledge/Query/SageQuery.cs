@@ -524,12 +524,7 @@ namespace StandardsSage.Knowledge.Query
             var grounding = this.Ground(GroundingTier.Derived, located);
 
             return within.Count == 0
-                ? QueryResult<ClauseAnswer>.Missed(
-                    new Miss(
-                        MissReason.Clause,
-                        $"{located.Designation.ToCitation()} has no clause or annex {number} with requirements.",
-                        NearMatches.Clauses(new Outline(located.Designation, records).Numbers, number)),
-                    grounding)
+                ? QueryResult<ClauseAnswer>.Missed(this.NoClause(located, number), grounding)
                 : QueryResult<ClauseAnswer>.Found(
                     new ClauseAnswer
                     {
@@ -544,6 +539,15 @@ namespace StandardsSage.Knowledge.Query
                     },
                     grounding);
         }
+
+        /// <summary>Says that a clause is not there, and which come near.</summary>
+        /// <param name="located">The standard.</param>
+        /// <param name="number">The number of the clause.</param>
+        /// <returns>The miss.</returns>
+        private Miss NoClause(Located located, string number) => new(
+            MissReason.Clause,
+            $"{located.Designation.ToCitation()} has no clause or annex {number} with requirements.",
+            NearMatches.Clauses(new Outline(located.Designation, this.RequirementsOf(located)).Numbers, number));
 
         /// <summary>Says that no source knows a standard.</summary>
         /// <param name="manifest">What is installed.</param>

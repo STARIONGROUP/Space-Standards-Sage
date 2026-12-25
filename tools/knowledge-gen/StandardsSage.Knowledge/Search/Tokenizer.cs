@@ -116,11 +116,22 @@ namespace StandardsSage.Knowledge.Search
         {
             bool Ends(string ending) => word.EndsWith(ending, StringComparison.Ordinal);
 
-            return word.Length <= 3 || !Ends("s") || Ends("ss") || Ends("us") || Ends("is") ? word
-                : Ends("ies") ? $"{word[..^3]}y"
-                : Ends("yses") ? $"{word[..^2]}is"
-                : Ends("sses") || Ends("xes") || Ends("ches") || Ends("shes") ? word[..^2]
-                : word[..^1];
+            if (word.Length <= 3 || !Ends("s") || Ends("ss") || Ends("us") || Ends("is"))
+            {
+                return word;
+            }
+
+            if (Ends("ies"))
+            {
+                return $"{word[..^3]}y";
+            }
+
+            if (Ends("yses"))
+            {
+                return $"{word[..^2]}is";
+            }
+
+            return Ends("sses") || Ends("xes") || Ends("ches") || Ends("shes") ? word[..^2] : word[..^1];
         }
 
         /// <summary>

@@ -68,6 +68,20 @@ namespace StandardsSage.Knowledge.Query
         private static bool IsAbbreviation(string word) =>
             word.Length <= MaximumAbbreviation && word.Count(char.IsUpper) > 1;
 
+        /// <summary>Says what is known to be wrong with the hits.</summary>
+        /// <param name="hits">How many hits there are.</param>
+        /// <param name="unmatched">How many standards and abbreviations of the question are in none of them.</param>
+        /// <returns>The warning, or <c>null</c>.</returns>
+        private static SearchCoverage? CoverageOf(int hits, int unmatched)
+        {
+            if (hits == 0)
+            {
+                return SearchCoverage.None;
+            }
+
+            return unmatched > 0 ? SearchCoverage.Weak : null;
+        }
+
         /// <summary>Limits standards to a branch or a discipline.</summary>
         /// <param name="standards">The standards.</param>
         /// <param name="asked">What is asked for, or nothing.</param>
@@ -152,7 +166,7 @@ namespace StandardsSage.Knowledge.Query
                 {
                     Hits = hits,
                     Total = ranked.Count,
-                    Coverage = hits.Count == 0 ? SearchCoverage.None : unmatched.Count > 0 ? SearchCoverage.Weak : null,
+                    Coverage = CoverageOf(hits.Count, unmatched.Count),
                     Unmatched = unmatched,
                     Warnings = warnings,
                     Copyright = copyright,
