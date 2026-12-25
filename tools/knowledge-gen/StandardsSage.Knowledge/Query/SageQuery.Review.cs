@@ -76,64 +76,14 @@ namespace StandardsSage.Knowledge.Query
 
             return this.InScope(scope, (located, covered) =>
             {
-                var requirements = this.RequirementsOf(located);
-                var numbered = requirements.ToLookup(record => record.Number, StringComparer.Ordinal);
-                var reviewed = covered.Items.ToDictionary(record => record.SourceId, StringComparer.Ordinal);
-                var verdicts = new Dictionary<string, (int Item, ReviewVerdict Verdict)>(StringComparer.Ordinal);
-                var findings = new List<ReviewFinding>();
+                var checker = new ReviewChecker(located, scope, covered.Items, this.RequirementsOf(located));
 
                 for (var index = 0; index < items.Count; index++)
                 {
-                    var item = items[index];
-                    var position = index + 1;
-
-                    void Report(ReviewFindingKind kind, string message, string? stored = null) => findings.Add(new ReviewFinding
-                    {
-                        Kind = kind, Item = position, Requirement = item.Requirement, Message = message, StoredText = stored,
-                    });
-
-                    if (!IsOf(located, scope, item.Standard))
-                    {
-                        Report(
-                            ReviewFindingKind.OtherStandard,
-                            $"The item cites {item.Standard}, and the review is of {located.Designation.ToCitation()}.");
-
-                        continue;
-                    }
-
-                    if (Problem(located, reviewed, requirements, numbered, item.Requirement, out var record) is { } problem)
-                    {
-                        Report(problem.Kind, problem.Message);
-
-                        continue;
-                    }
-
-                    if (!verdicts.TryAdd(record!.SourceId, (position, item.Verdict)))
-                    {
-                        var first = verdicts[record.SourceId];
-
-                        Report(
-                            ReviewFindingKind.Duplicate,
-                            $"Item {first.Item} already gives a verdict on this requirement, "
-                            + (first.Verdict == item.Verdict ? "the same one." : "and a different one. The first is counted."));
-                    }
-
-                    if (TextForm.Comparison(item.Quote ?? string.Empty) != TextForm.Comparison(record.Text))
-                    {
-                        Report(ReviewFindingKind.QuoteDiffers, Difference(item.Quote, record), record.Text);
-                    }
+                    checker.Check(items[index], index + 1);
                 }
 
-                findings.AddRange(covered.Items.Where(record => !verdicts.ContainsKey(record.SourceId)).Select(record => new ReviewFinding
-                {
-                    Kind = ReviewFindingKind.Missing,
-                    Item = null,
-                    Requirement = record.Number is { } number && Live(numbered[number]).Count == 1 ? number : record.SourceId,
-                    Message = "The review gives no verdict on this requirement.",
-                }));
-
-                var tally = Enum.GetValues<ReviewVerdict>().ToDictionary(
-                    verdict => verdict, verdict => verdicts.Values.Count(given => given.Verdict == verdict));
+                var tally = checker.Tally;
 
                 return QueryResult<ReviewCheck>.Found(
                     new ReviewCheck
@@ -141,7 +91,7 @@ namespace StandardsSage.Knowledge.Query
                         Standard = located.Standard.Designation,
                         Total = covered.Items.Count,
                         Tally = tally,
-                        Findings = findings,
+                        Findings = checker.Findings,
                         Warnings = [.. covered.Warnings, .. NotApplicable(tally[ReviewVerdict.NotApplicable])],
                         Copyright = located.Source.Copyright,
                     },
@@ -223,55 +173,6 @@ namespace StandardsSage.Knowledge.Query
                 || (StandardDesignation.TryParse(spelled, out var named)
                     ? named == located.Designation
                     : spelled == located.Standard.Standard);
-        }
-
-        /// <summary>Finds the requirement an item is about.</summary>
-        /// <param name="located">The standard.</param>
-        /// <param name="reviewed">The requirements under review, by identifier.</param>
-        /// <param name="requirements">The requirements of the standard.</param>
-        /// <param name="numbered">The same, by number.</param>
-        /// <param name="asked">The number or identifier in the item.</param>
-        /// <param name="record">The requirement.</param>
-        /// <returns>Why the item is about none that is under review, or <c>null</c>.</returns>
-        private static (ReviewFindingKind Kind, string Message)? Problem(
-            Located located,
-            Dictionary<string, RequirementRecord> reviewed,
-            IReadOnlyList<RequirementRecord> requirements,
-            ILookup<string?, RequirementRecord> numbered,
-            string asked,
-            out RequirementRecord? record)
-        {
-            var name = TextForm.Stored(asked);
-            var live = Live(numbered[name]);
-
-            record = null;
-
-            if (live.Count > 1)
-            {
-                return (
-                    ReviewFindingKind.Ambiguous,
-                    $"{live.Count} requirements have the number {name}. Name the one that is meant by its identifier: "
-                    + $"{string.Join(", ", live.Select(other => other.SourceId))}.");
-            }
-
-            record = Preferred(numbered[name])
-                ?? requirements.FirstOrDefault(other => other.SourceId == name);
-
-            if (record is null)
-            {
-                return (ReviewFindingKind.Unknown, $"{located.Designation.ToCitation()} has no requirement {name}.");
-            }
-
-            if (record.Kind == RequirementKind.Deleted)
-            {
-                return (
-                    ReviewFindingKind.Deleted,
-                    $"This requirement was deleted in {located.Designation.ToCitation()}, so there is nothing to judge.");
-            }
-
-            return reviewed.ContainsKey(record.SourceId)
-                ? null
-                : (ReviewFindingKind.OutOfScope, "This requirement is not in the clauses or of the kinds under review.");
         }
 
         /// <summary>Says what is wrong with a quotation that is not the text of its requirement.</summary>
