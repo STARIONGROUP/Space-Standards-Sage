@@ -240,11 +240,13 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
             while (one < height && other < width)
             {
-                if (alike[one, other] > 0 && best[one, other].Equals(alike[one, other] + best[one + 1, other + 1]))
+                var (withoutOne, withoutOther) = (best[one + 1, other], best[one, other + 1]);
+
+                if (alike[one, other] > 0 && alike[one, other] + best[one + 1, other + 1] >= Math.Max(withoutOne, withoutOther))
                 {
                     pairs.Add((one++, other++));
                 }
-                else if (best[one, other].Equals(best[one + 1, other]))
+                else if (withoutOne >= withoutOther)
                 {
                     one++;
                 }
