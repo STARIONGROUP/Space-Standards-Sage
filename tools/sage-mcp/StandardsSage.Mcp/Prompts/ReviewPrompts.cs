@@ -54,6 +54,8 @@ namespace StandardsSage.Mcp.Prompts
                    - not-met: you searched the material, and the evidence is absent or contradicts it.
                    - cannot-tell: it cannot be judged from the material, such as a requirement on a process.
                    - not-applicable: only when I or the project say that it does not apply.
+                   A recommendation that is not followed is not-met, but no nonconformance: list it apart from the
+                   gaps. A permission is met whether it is used or not.
                 4. With each verdict quote the requirement word for word with its number, and say where the evidence
                    is: the section, page, element or line. Keep your own explanation apart from the quotation.
                    For a requirement with a flag, say that the standard itself has to be read.

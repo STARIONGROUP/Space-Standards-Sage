@@ -1,0 +1,36 @@
+{
+  "name": "standardssage",
+  "displayName": "Standards Sage",
+  "version": "0.1.0",
+  "description": "Cited answers on engineering standards, starting with ECSS, and reviews of documents and models against them, from the editions installed on this machine.",
+  "author": {
+    "name": "Starion Group S.A.",
+    "url": "https://github.com/STARIONGROUP"
+  },
+  "homepage": "https://github.com/STARIONGROUP/Space-Standards-Sage",
+  "repository": "https://github.com/STARIONGROUP/Space-Standards-Sage",
+  "license": "Apache-2.0",
+  "keywords": [
+    "ecss",
+    "standards",
+    "requirements",
+    "space",
+    "systems-engineering",
+    "conformance"
+  ],
+  "mcpServers": {
+    "standardssage": {
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}/tools/sage-cli/StandardsSage.Tools",
+        "--artifacts-path",
+        "${CLAUDE_PLUGIN_ROOT}/artifacts/plugin",
+        "-p:UseAppHost=false",
+        "--",
+        "serve"
+      ]
+    }
+  }
+}

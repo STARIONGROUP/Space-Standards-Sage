@@ -32,6 +32,9 @@ TestResults/
 .vs/
 .sonarqube/
 
+# What the local plugin builds, apart from bin/ so that a running server does not block a build.
+/artifacts/
+
 # The top-level bin/ will hold the MCP server's launcher, which is committed.
 # Root-anchored, so every build output folder named bin/ stays ignored.
 !/bin/

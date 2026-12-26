@@ -24,6 +24,8 @@ dotnet test standards-sage.slnx
 dotnet test standards-sage.slnx --filter "FullyQualifiedName~ProgramTests"   # one fixture or test
 ```
 
+The skills (`skills/`) and the local plugin (`.claude-plugin/plugin.json`) run in Claude Code from this checkout with `claude --plugin-dir .`, which builds the server into `artifacts/` when it starts. A build that fails, or a running server that holds the files of an older build, keeps it from starting: end the other sessions and start again. It keeps its editions in the checkout, unless `STANDARDS_SAGE_HOME` is set. `PluginTests` checks the tools and arguments the skills name, and `CommandLineTests` the commands.
+
 The repository's own checks, Python 3.12 or later, from the repository root:
 
 ```sh

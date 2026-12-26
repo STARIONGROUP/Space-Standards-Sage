@@ -3,11 +3,14 @@
 
 namespace StandardsSage.Tools.Tests
 {
+    using System;
     using System.CommandLine;
+    using System.IO;
     using System.Linq;
 
     using NUnit.Framework;
 
+    using StandardsSage.Knowledge.Layout;
     using StandardsSage.Tools;
     using StandardsSage.Tools.Commands;
 
@@ -67,6 +70,29 @@ namespace StandardsSage.Tools.Tests
                 Assert.That(parsed.Errors, Is.Empty);
                 Assert.That(parsed.GetValue(GlobalOptions.RepositoryRoot), Is.Not.Null);
                 Assert.That(parsed.GetValue(GlobalOptions.NoLogo), Is.True);
+            });
+        }
+
+        [Test]
+        public void The_commands_the_skills_give_are_commands_there_are()
+        {
+            var checkout = SageLayout.FindCheckout()!.FullName;
+            var lines = Directory.GetFiles(Path.Combine(checkout, "skills"), "SKILL.md", SearchOption.AllDirectories)
+                .SelectMany(File.ReadAllLines)
+                .Where(line => line.StartsWith("dotnet run ", StringComparison.Ordinal))
+                .ToList();
+
+            Assert.That(lines, Is.Not.Empty);
+            Assert.Multiple(() =>
+            {
+                foreach (var line in lines)
+                {
+                    var parts = line.Split(" -- ");
+                    var words = parts[0].Split(' ');
+
+                    Assert.That(Path.Combine(checkout, words[Array.IndexOf(words, "--project") + 1]), Does.Exist, line);
+                    Assert.That(this.root.Parse(parts[1]).Errors, Is.Empty, line);
+                }
             });
         }
 
