@@ -40,6 +40,19 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("analog catalogs dialog", "analogue catalogues dialogue")]
         [TestCase("modeling labeled signaling traveled leveling canceled", "modelling labelled signalling travelled levelling cancelled")]
         [TestCase("aging disks gages", "ageing discs gauges")]
+        [TestCase("odorless rigor molded mustache", "odourless rigour moulded moustache")]
+        [TestCase("sulfide polysulfides manoeuvering", "sulphide polysulphides manoeuvring")]
+        [TestCase("licensing practicing cataloging", "licencing practising cataloguing")]
+        [TestCase("metalized metalization biased focusing", "metallised metallization biassed focussing")]
+        [TestCase("adapters converter multiplexer", "adaptors convertor multiplexor")]
+        [TestCase("movable reusable gluing queuing", "moveable reuseable glueing queueing")]
+        [TestCase("artifacts esthetic airplane ambiance", "artefacts aesthetic aeroplane ambience")]
+        [TestCase("connections inflection dispatched inquiries", "connexions inflexion despatched enquiries")]
+        [TestCase("embedded embed synthesized", "imbedded imbed synthetised")]
+        [TestCase("perchlorethylene polytetrafluorethylene", "perchloroethylene polytetrafluoroethylene")]
+        [TestCase("among learned spilled net sync", "amongst learnt spilt nett synch")]
+        [TestCase("fecal feces thru feedthru", "faecal faeces through feedthrough")]
+        [TestCase("gram kilograms milligram picograms", "gramme kilogrammes milligramme picogrammes")]
         public void The_american_and_the_british_spelling_give_the_same_terms(string american, string british)
         {
             Assert.That(Terms(american), Is.EqualTo(Terms(british)));
@@ -48,6 +61,11 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("program", "programme")]
         [TestCase("meter", "metre")]
         [TestCase("gray", "grey")]
+        [TestCase("micrometer", "micrometre")]
+        [TestCase("draft", "draught")]
+        [TestCase("fuse", "fuze")]
+        [TestCase("mat", "matte")]
+        [TestCase("forgoing", "foregoing")]
         [TestCase("analysis", "analyse")]
         public void Words_that_can_differ_in_meaning_stay_apart(string one, string other)
         {
@@ -58,6 +76,8 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("literal", "litreal")]
         [TestCase("diskette", "discette")]
         [TestCase("parameter", "parametre")]
+        [TestCase("climbed", "clembed")]
+        [TestCase("synchronous", "syncronous")]
         public void A_word_that_only_looks_like_one_with_two_spellings_is_left_alone(string word, string changed)
         {
             Assert.That(Terms(word), Is.Not.EqualTo(Terms(changed)));
@@ -67,6 +87,9 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("metal metals metallic")]
         [TestCase("verify verifies verified verifying")]
         [TestCase("organise organised organisation organization")]
+        [TestCase("bus buses busses")]
+        [TestCase("queue queues queued queuing queueing")]
+        [TestCase("licence license licensed licensing")]
         public void The_forms_of_a_word_give_one_term(string forms)
         {
             Assert.That(Terms(forms).Split(' ').Distinct().Count(), Is.EqualTo(1));
