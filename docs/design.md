@@ -11,7 +11,7 @@ In scope:
 1. **Support a conformance review** of content, a document or an MBSE model of any kind, against the requirements of a standard: Sage supplies the complete checklist and checks the finished review; the AI client reads the content and judges (section 7).
 2. **Look up** a requirement by standard, issue, revision and number, with its exact text.
 3. **Search** by topic, filtered by standard, branch, discipline, kind or status.
-4. **Apply tailoring**: answer from a project's own tailored baseline whether a requirement applies.
+4. **Tailor a standard to a project**: start from reusable profiles, such as one for a kind of product or a project phase, settle what they leave open, check the result and export it (section 6.7); and answer from a project's own tailored baseline whether a requirement applies (section 6.3).
 5. **Compare** two revisions of a standard, or the same revision in two editions.
 
 Out of scope, by design:
@@ -89,13 +89,13 @@ standards-sage/
     └── spec-extract/      Python PDF extraction, added only when a PDF source needs it
 ```
 
-The layout is Hypha's, folder for folder, without `tools/metamodel-gen` (section 3.2). Git-ignored in the repository root, because the root can serve as the home folder during development: `/sources/*/`, `/knowledge/*/`, `/knowledge/editions.json`, `/baselines/`, `/toolchain/` and the operation lock files. `*.xlsx`, `*.docx` and `*.pdf` are ignored everywhere, as a second guard against committing a standard or a project baseline.
+The layout is Hypha's, folder for folder, without `tools/metamodel-gen` (section 3.2). Git-ignored in the repository root, because the root can serve as the home folder during development: `/sources/*/`, `/knowledge/*/`, `/knowledge/editions.json`, `/baselines/`, `/profiles/`, `/toolchain/` and the operation lock files. `*.xlsx`, `*.docx` and `*.pdf` are ignored everywhere, as a second guard against committing a standard or a project baseline.
 
 ### 3.2 Projects and dependency direction
 
 | Project | Role | References |
 |---|---|---|
-| `StandardsSage.Knowledge` | Layout and manifests, source catalog and fetching, readers, generators, query API, baselines | none in the repository |
+| `StandardsSage.Knowledge` | Layout and manifests, source catalog and fetching, readers, generators, query API, baselines and profiles | none in the repository |
 | `StandardsSage.Mcp` | Tools, instructions, resources and prompts over `StandardsSage.Knowledge.Query` | `StandardsSage.Knowledge` |
 | `StandardsSage.Tools` | The `standards-sage` command; composes the services in one place; hosts `standards-sage serve` | both |
 | `StandardsSage.Launcher` | Provisions the pinned `standards-sage` into `STANDARDS_SAGE_HOME` and hands the client over to it | none (NativeAOT) |
@@ -222,11 +222,12 @@ STANDARDS_SAGE_HOME/
 │       ├── standards/<designation>/tables.json          from the Word file
 │       ├── standards/<designation>/index.md
 │       └── search-index.json           tokenised text index (section 6.2)
-├── baselines/<project>/baseline.json   imported project tailoring (section 6.3)
+├── baselines/<project>/baseline.json   project tailoring, imported or made here (sections 6.3 and 6.7)
+├── profiles/<name>/profile.json        reusable tailoring of the user (section 6.7)
 └── toolchain/                          uv and Python, only once a PDF source is installed
 ```
 
-Committed under `knowledge/`: a README and the JSON schemas (`standards.schema.json`,`requirements.schema.json`, `baseline.schema.json`), as in Hypha.
+Committed under `knowledge/`: a README and the JSON schemas (`standards.schema.json`,`requirements.schema.json`, `baseline.schema.json`, `profile.schema.json`), as in Hypha.
 
 ### 5.2 The requirement record
 
@@ -296,7 +297,7 @@ Output is deterministic as in Hypha: ordinal sorting, LF, no timestamps or machi
 | Tier | Meaning | How the client presents it |
 |---|---|---|
 | `NORMATIVE` | Verbatim text from the standard | Quote it, marked, with the full citation |
-| `PROJECT` | Read from the user's tailoring baseline | State the baseline's name and date |
+| `PROJECT` | Read from the user's tailoring baseline or profile | State its name and date |
 | `DERIVED` | Computed here: search ranking, differences between revisions or editions, cross-references matched in the text | Present as derived |
 
 A review verdict, or an observation such as "this requirement is ambiguous", has no tier, because no tool returned it: it is the language model's own judgement. The server instructions tell the client to present it as an assessment, apart from what the tools returned.
@@ -382,6 +383,41 @@ A lookup never answers quietly from another revision than the one asked for.
 - A number shared by a deleted placeholder and a live requirement gives the live one, and mentions the placeholder.
 - A lookup also takes a `SourceId` in place of a number, which is the only way to reach a record that has none.
 - A record flagged `no-text` is found and says that the source gives no text for it.
+
+### 6.7 Making a tailoring, with profiles
+
+Tailoring is work that comes back with every project, in every discipline. For each standard that applies, the project has to say for every requirement whether it applies, and why not where it does not. One standard can hold hundreds of requirements, and a project applies many standards. Much of the tailoring is the same for projects of the same kind, so Sage lets a user keep it and start from it.
+
+**A profile** is reusable tailoring for one characteristic of a project: a kind of product (a small satellite, an instrument, ground equipment, software), a mission class, a phase, a target TRL, a criticality category. Sage does not fix the list: a profile has a name and a description, and the user decides what it stands for. It can cover one standard or many.
+
+- It holds entries, each for a requirement, a clause or a whole standard, with a mark and a standard reason. The mark is `A`, `M` or `D` as in a baseline, or `open` for what has to be settled in each project. The most specific entry counts: a requirement before its clause, a clause before the one above it.
+- An entry for a requirement refers to it by `SourceId` and `TextHash`, so a changed wording is noticed, as in a baseline.
+- **A project can use several profiles**, such as one for small satellites, one for a technology demonstration and one for the customer's usual demands. That takes one profile per characteristic rather than one per combination. Where two of them give a requirement different marks, neither counts: the requirement stays undecided and both are shown.
+- What no profile mentions is undecided. It never becomes applicable or deleted by default.
+- A profile is the user's own and stays on their machine, as a baseline does: it can be confidential, and a modified text can hold standards text. Sage ships none.
+
+**Where the marks come from.** Most are the engineer's own judgement, kept for the next project: the usual way to get a profile is to save the finished tailoring of an earlier one. Some standards give marks themselves, in a table with the applicability per category; ECSS-E-ST-40C Rev.1 does so for software criticality. The EARM has no tables, so a profile can only be made from such a table once it is read from the Word file (section 5.3). It is made on the user's machine.
+
+**Making a tailoring:**
+
+1. The user names the project, the standards that apply to it and the profiles to start from. Sage makes a baseline from them.
+2. The client goes through what is undecided, clause by clause. It proposes a mark and a reason, and the user decides. A decision is recorded only when the user has taken it.
+3. Sage checks the tailoring and reports what is left.
+4. Sage exports it as a workbook with the columns of the EARM and the last three filled in, for the project's own process. The tailoring is a baseline like any other: `standardssage_applies` and a review use it without importing it again.
+
+Each mark keeps where it came from, a profile or a decision of the user, so whoever approves the tailoring can see what was taken over and what was considered.
+
+**The check** is deterministic, and can also be run on an imported baseline. It reports:
+
+- requirements that are undecided, and those on which two profiles disagree;
+- a `D`, `M` or `N` without a justification, an `M` or `N` without a text, and an `M` whose text is that of the standard;
+- requirements whose wording has changed since the mark was given;
+- as a lead for the engineer, tier `DERIVED`: a deleted requirement that an applicable one refers to; an annex that is kept while every requirement that calls for it is deleted; and a deleted requirement whose expected output is a document that applicable requirements still contribute to, for the standards that write the expected output in the requirement itself;
+- the tally: the number of requirements per mark, against the total.
+
+It checks that a tailoring is complete and consistent, not that it is wise. **Sage never decides that a requirement can go**: a profile holds what an engineer decided before, the client proposes, and the user decides.
+
+**The export** holds the text of the standards, so it carries the copyright notice, is written only where the user asks, and never over an existing file. Importing it again gives the same baseline.
 
 ## 7. Conformance review
 
@@ -479,7 +515,7 @@ Every tool answers from a default edition unless given an `edition`; section 4.1
 
 | Tool | Purpose | Effect |
 |---|---|---|
-| `standardssage_status` | Installed editions, defaults, baselines, what each edition has generated | reads |
+| `standardssage_status` | Installed editions, defaults, baselines, profiles, what each edition has generated | reads |
 | `standardssage_editions` | What is offered upstream | reads, network |
 | `standardssage_install` | Fetch an edition, or import it from a `file` the user supplies, and generate it; needs `acceptLicence`; reports progress | writes, network |
 | `standardssage_use` | Switch the default edition | writes |
@@ -491,11 +527,14 @@ Every tool answers from a default edition unless given an `edition`; section 4.1
 | `standardssage_find` | The standards that deal with a topic, ranked, with their best-matching clauses; filtered by branch or discipline | reads |
 | `standardssage_verify` | Checks a finished review: cited requirements exist, quotes are verbatim, nothing in scope is missing | reads |
 | `standardssage_applies` | A requirement's status in a project baseline | reads |
-| `standardssage_baseline` | Import a project baseline from a workbook, or remove one (confirm first); `standardssage_status` lists them | writes, deletes |
+| `standardssage_baseline` | Import a project baseline from a workbook, export one to a workbook, or remove one (confirm first); `standardssage_status` lists them | writes, deletes |
+| `standardssage_tailor` | Start a project's tailoring from profiles, and record the user's decisions | writes |
+| `standardssage_tailoring_check` | Checks a tailoring: what is undecided, what lacks a reason or a text, and what does not fit together | reads |
+| `standardssage_profile` | Save a tailoring as a profile, or remove one (confirm first) | writes, deletes |
 | `standardssage_compare` | What changed between two revisions of a standard, or in one revision between two editions | reads |
 | `standardssage_resolve` | What a `standardssage://` address names: a standard, requirement, clause, definition or table | reads |
 
-Each tool declares its effect in the MCP tool annotations (`ReadOnly`, `Idempotent`, `OpenWorld`, `Destructive`), as every Hypha tool does, so a client can decide when to ask the user for permission. Only `standardssage_remove` and `standardssage_baseline` are destructive, and only the two network tools are open-world. A test checks that every registered tool sets all four.
+Each tool declares its effect in the MCP tool annotations (`ReadOnly`, `Idempotent`, `OpenWorld`, `Destructive`), as every Hypha tool does, so a client can decide when to ask the user for permission. Only `standardssage_remove`, `standardssage_baseline` and `standardssage_profile` are destructive, and only the two network tools are open-world. A test checks that every registered tool sets all four.
 
 The edition tools are the counterpart of Hypha's release tools, run under the same operation lock.
 
@@ -524,7 +563,7 @@ The edition tools are the counterpart of Hypha's release tools, run under the sa
 
 **Server instructions** carry the rules for clients that load no skills, as Hypha's do: answer from the tools and not from memory; quote verbatim and mark the quote; always give standard, issue, revision, requirement number and the copyright notice; keep explanation apart from quotation; warn on superseded revisions; never invent a requirement; and the review procedure of section 7.3 in short. A test checks that the instructions name exactly the registered tools.
 
-**Skills** (for clients that load them): `requirement-lookup`, `conformance-review` (which also says to use the modelling tool's own server when one is installed, such as Hypha for SysML v2), `tailoring`, `edition-management`. The review procedure is also an MCP prompt, `conformance-review`, for clients that load prompts but not skills.
+**Skills** (for clients that load them): `requirement-lookup`, `conformance-review` (which also says to use the modelling tool's own server when one is installed, such as Hypha for SysML v2), `tailoring` (making one with the user, and answering from one), `edition-management`. The review procedure is also an MCP prompt, `conformance-review`, for clients that load prompts but not skills.
 
 ## 9. Command line
 
@@ -539,7 +578,9 @@ The edition tools are the counterpart of Hypha's release tools, run under the sa
 | `list` | Installed editions and what each has generated | `standardssage_status` |
 | `use`, `remove` | Switch the default; delete an edition | `standardssage_use`, `standardssage_remove` |
 | `query …` | One verb per `ISageQuery` question, with `--json` | the query tools |
-| `baseline import\|list\|remove` | Project baselines | `standardssage_baseline`, `standardssage_status` |
+| `baseline import\|export\|check\|list\|remove` | Project baselines | `standardssage_baseline`, `standardssage_tailoring_check`, `standardssage_status` |
+| `profile save\|list\|remove` | Reusable tailoring | `standardssage_profile`, `standardssage_status` |
+| `tailor` | Starts a project's tailoring from profiles; the decisions are taken in a client | `standardssage_tailor` |
 | `serve` | The MCP server on standard input and output | |
 
 `install`, `fetch` and `import` need `--accept-licence` for an ECSS edition (section 4.3). The MCP tools and the CLI verbs share the query layer, so the JSON a tool returns is the JSON `standards-sage query --json` prints.
@@ -556,8 +597,8 @@ The Claude Desktop bundle (`.mcpb`) is the "MCP app" form of Sage.
 
 ## 11. Privacy and security
 
-- Standards text and baselines stay on the user's machine. Sage itself sends nothing anywhere.
-- **A quoted requirement does leave the machine**, inside the AI client's conversation with its model provider. That is inherent to the use case and is the user's and their organisation's decision. The README and the security profile say so plainly, because it matters both for the ECSS licence and for project baselines under confidentiality.
+- Standards text, baselines and profiles stay on the user's machine. Sage itself sends nothing anywhere.
+- **A quoted requirement does leave the machine**, inside the AI client's conversation with its model provider. That is inherent to the use case and is the user's and their organisation's decision. The README and the security profile say so plainly, because it matters both for the ECSS licence and for project baselines and profiles under confidentiality.
 - The network is used only for edition discovery and fetching, including the Word files (ecss.nl), for the launcher's download (GitHub), each on request.
 - A security and deployment profile per version, as Hypha publishes, for administrators.
 
@@ -568,6 +609,7 @@ The Claude Desktop bundle (`.mcpb`) is the "MCP app" form of Sage.
 | Can a client find the annex that defines a document from the requirements that refer to it, without titles? | A trial on three or four standards | When titles are read from the Word files |
 | How many review verdicts are lost because a table or figure is missing? | The review trials | How early the Word files come among phases 4 to 6 |
 | Does a project tailor in the EARM's own three columns, or in a format of its own? | A real tailored baseline from a project | The default column mapping of the baseline import |
+| Do the tailorings of two projects of one kind have enough in common for a profile, and per requirement or per clause? | Comparing real tailorings of the same standard in two projects | What a profile holds |
 | Is the IE PUID printed in every standard, and may a citation show it? | Reading a few Word files | The wording of a citation |
 | Has Issue D been published, in what format, and does the Digital Platform expose an API? | ECSS NextGen | Issue D support |
 | How repeatable is a review, and how should its result be presented to users? | Phase 3 trials | Wording of the skill and the README |
@@ -586,6 +628,7 @@ The Claude Desktop bundle (`.mcpb`) is the "MCP app" form of Sage.
 9. Included are the review check tool, the revision guard, deleted and definition records, neighbours and the weak-match warning in search, finding standards by topic, cross-references, one comparison for revisions and for editions, a tool to import a baseline, and the no-standards-text check in CI.
 10. Following the inspection of the EARM: no row is dropped quietly, and the generator reports and checks its counts; revisions are compared on the source identifier; a baseline uses the EARM's own states (applicable, modified, deleted, new); quotations are compared in a stated comparison form.
 11. The short handle is `standardssage` (plugin, MCP server, tool prefix, address scheme), which leaves room for standards outside the space domain. Shared names carry the full name: `StandardsSage` namespaces and package, the `standards-sage` command and home folder (section 3.4).
+12. Sage helps make a tailoring as well as read one. Profiles keep what comes back in every project; Sage records and checks the decisions, and the user takes them. Profiles stay with the user, and Sage ships none.
 
 ## 14. Background and sources
 

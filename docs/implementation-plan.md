@@ -13,14 +13,14 @@ tests along.
 
 The order follows what Sage is for. The review path is built first, because the spike of step 0.2
 showed that it works and because it is the part no other tool offers. Tailoring follows, since
-real projects tailor. Then the trials on real material, before anything is added for convenience
-or packaged for others.
+real projects tailor: Sage reads a project's tailoring, and helps make one. Then the trials on
+real material, before anything is added for convenience or packaged for others.
 
 | Phase | Result | Depends on |
 |---|---|---|
 | 0. Groundwork | Known EARM structure (done, see the appendix), the review spike (done, a go), an empty building solution | nothing |
 | 1. Review slice | Import an ECSS edition from a file; look up, search and outline; the checklist, the review check and the review skill, served over MCP | phase 0 |
-| 2. Tailoring | Project baselines, and reviews against a tailored baseline | phase 1 |
+| 2. Tailoring | Project baselines, reviews against a tailored baseline, and making a tailoring for a project from reusable profiles | phase 1; step 5.3 for a profile from a table of a standard |
 | 3. Trials | A document and a model reviewed on real material, repeatability measured, the decisions on titles and tables taken | phase 1; phase 2 for a tailored trial |
 | 4. Finding things | Search extras, finding standards by topic, comparison of revisions and editions, download and discovery | phase 1 |
 | 5. The Word files | Titles, tables and figures, definitions | phase 1; the decisions of phase 3 for the order |
@@ -286,6 +286,13 @@ Real projects tailor, so a review that ignores the project's baseline answers th
 Before this phase starts, one real tailored baseline is looked at (the open point of step 0.1), to
 confirm that projects fill in the EARM's own three columns.
 
+**Using Sage to make the tailoring is useful too.** Every project goes through the requirements of
+each standard it applies, hundreds in some, and decides for each whether it applies, given the kind
+of product, the phase and what the customer asks. Much of that is the same in the next project of
+that kind. So this phase has two halves: using a tailoring that exists (2.1 and 2.2), and making
+one (2.3 and 2.4). Real tailorings of one standard in two projects show what a profile has to hold;
+they are read on the user's machine and never committed.
+
 **2.1 Baselines.** `IBaselineReader` whose default mapping is the EARM's own three tailoring
 columns (applicability `A`, `M`, `D`, `N`; modified or new text; justification), configurable for
 projects that differ; rows matched on standard and `SourceId`; requirements the project added
@@ -301,12 +308,29 @@ requirements listed in their clause, drifted ones marked. In the review check: t
 modified text as the text to compare, the wrong text judged, drifted items, and baseline
 conflicts. Tests: one per finding.
 
-**2.3 The tailoring skill.** `skills/tailoring`, and the tailored part of the review skill: a
-modified requirement is judged against and quoted from the baseline, and cited as tailored.
+**2.3 Profiles.** `profile.json` and its schema, in the ignored folder `profiles/`: entries for a
+requirement, a clause or a standard, with a mark (`A`, `M`, `D` or `open`) and a reason; the most
+specific entry counts. Saving a finished tailoring as a profile; `standards-sage profile
+save|list|remove`; the tool `standardssage_profile`; profiles listed in `standardssage_status`.
+Where a standard has a table with the applicability per category, a profile made from it on the
+user's machine follows once step 5.3 reads tables. Tests on invented requirements.
+
+**2.4 Making a tailoring.** Starting a project's baseline from one or more profiles, with
+requirements left undecided where no profile speaks or two disagree; recording the user's
+decisions, each with where it came from; the check of design section 6.7; the export to a workbook
+with the EARM's columns. The tools `standardssage_tailor` and `standardssage_tailoring_check`; the
+verbs `tailor`, `baseline check` and `baseline export`. Tests: one per finding of the check, and an
+export that is imported again gives the same baseline.
+
+**2.5 The tailoring skill.** `skills/tailoring`: how to make a tailoring with the user, in which the
+client proposes and the user decides, and how to answer from one. Also the tailored part of the
+review skill: a modified requirement is judged against and quoted from the baseline, and cited as
+tailored.
 
 Done when: a client answers "does this requirement apply to my project, and why not" from an
-imported baseline, and a review against a baseline judges the modified text, lists what the
-project deleted and added, and passes the review check.
+imported baseline; a review against a baseline judges the modified text, lists what the
+project deleted and added, and passes the review check; and a user tailors a standard for a real
+project, starting from a profile, and exports a workbook the check has nothing left to report on.
 
 ## Phase 3: trials
 
@@ -498,6 +522,7 @@ Four things that earlier drafts listed as "later" are not part of this plan.
 | A review skips requirements or differs between runs | Users trust an incomplete result | The checklist's total and the coverage statement; "cannot tell" over a guess; the repeatability check in 3.4; the result is labelled an assessment |
 | A review is too large for one pass | Verdicts get shallow or the review stops early | Scope by clause or annex; the size guidance from 3.3 |
 | Word table extraction is unreliable | Step 5.3 overruns and holds up the release | One standard first; answers say when tables are unavailable |
+| A profile is applied without thought, and a requirement goes that the project needs | An unsafe or rejected tailoring | Nothing is deleted by default; each mark shows whether it came from a profile or a decision; the check reports deleted requirements others depend on; the user decides |
 | The ecss.nl page or links change | Discovery fails | The catalog and `standards-sage import` work without discovery |
 
 ## Effort
@@ -506,7 +531,7 @@ Four things that earlier drafts listed as "later" are not part of this plan.
 |---|---|---|
 | 0. Groundwork | Little | The inspection and the spike are done; about half a day remains |
 | 1. Review slice | 2 to 3 hours | 2 to 3 days |
-| 2. Tailoring | About 1 hour | 1 to 2 days, plus obtaining a real baseline |
+| 2. Tailoring | About 2 hours | 2 to 4 days, plus obtaining one or two real tailorings |
 | 3. Trials | Little | 2 to 3 days, mostly preparing material and checking verdicts by hand |
 | 4. Finding things | 1 to 2 hours | 1 to 2 days |
 | 5. The Word files | 3 to 5 hours | 5 to 8 days; tables are the uncertain part |
