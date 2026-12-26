@@ -63,7 +63,16 @@ namespace StandardsSage.Knowledge.Query
             this.sources = [.. sources];
         }
 
-        /// <inheritdoc/>
+        /// <summary>Lists the standards of an edition.</summary>
+        /// <param name="branch">Only this branch, such as <c>E</c>; <c>null</c> for every one.</param>
+        /// <param name="discipline">Only this discipline, such as <c>E-10</c>; <c>null</c> for every one.</param>
+        /// <param name="status">Only this status; <c>null</c> for the active standards, as in a search.</param>
+        /// <param name="edition">The edition; <c>null</c> for the default one.</param>
+        /// <returns>
+        /// The revisions, by standard and then from old to new. It is a miss when none is of the branch or
+        /// discipline.
+        /// </returns>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
         public QueryResult<IReadOnlyList<StandardRecord>> Standards(
             string? branch = null, string? discipline = null, SearchStatus? status = null, string? edition = null)
         {
@@ -79,12 +88,30 @@ namespace StandardsSage.Knowledge.Query
                 : QueryResult<IReadOnlyList<StandardRecord>>.Found(standards, grounding);
         }
 
-        /// <inheritdoc/>
+        /// <summary>Gives a standard with its outline.</summary>
+        /// <param name="standard">The standard, with or without its issue and revision.</param>
+        /// <param name="issue">The issue, such as <c>C</c>; <c>null</c> to leave it open.</param>
+        /// <param name="revision">The revision, 0 for none; <c>null</c> to leave it open.</param>
+        /// <param name="edition">The edition; <c>null</c> for the default one of the body.</param>
+        /// <returns>The standard.</returns>
+        /// <exception cref="ArgumentException"><paramref name="standard"/> is blank.</exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
         public QueryResult<StandardAnswer> Standard(
             string standard, string? issue = null, int? revision = null, string? edition = null) =>
             this.InStandard(standard, issue, revision, edition, this.Describe);
 
-        /// <inheritdoc/>
+        /// <summary>Gives one requirement.</summary>
+        /// <param name="standard">The standard, with or without its issue and revision.</param>
+        /// <param name="number">
+        /// The number, such as <c>5.2.1a</c>, or the source's own identifier. When a deleted placeholder has the
+        /// same number as a requirement, the requirement answers and a warning mentions the placeholder.
+        /// </param>
+        /// <param name="issue">The issue, such as <c>C</c>; <c>null</c> to leave it open.</param>
+        /// <param name="revision">The revision, 0 for none; <c>null</c> to leave it open.</param>
+        /// <param name="edition">The edition; <c>null</c> for the default one of the body.</param>
+        /// <returns>The requirement.</returns>
+        /// <exception cref="ArgumentException"><paramref name="standard"/> or <paramref name="number"/> is blank.</exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
         public QueryResult<RequirementAnswer> Requirement(
             string standard, string number, string? issue = null, int? revision = null, string? edition = null)
         {
@@ -98,7 +125,11 @@ namespace StandardsSage.Knowledge.Query
                 ?? this.NoRequirement(located, asked));
         }
 
-        /// <inheritdoc/>
+        /// <summary>Gives what a <c>standardssage://</c> address names.</summary>
+        /// <param name="address">The address.</param>
+        /// <returns>What it names. A definition or a table is unavailable: nothing generates those yet.</returns>
+        /// <exception cref="ArgumentException"><paramref name="address"/> is blank.</exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
         public QueryResult<ResolvedAddress> Resolve(string address)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(address);

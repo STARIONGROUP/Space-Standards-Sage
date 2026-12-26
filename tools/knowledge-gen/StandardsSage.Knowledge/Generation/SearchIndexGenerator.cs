@@ -35,13 +35,20 @@ namespace StandardsSage.Knowledge.Generation
             this.layout = layout;
         }
 
-        /// <inheritdoc/>
+        /// <summary>Gets what this generator produces: <see cref="ArtifactName"/>.</summary>
         public string Artifact => ArtifactName;
 
-        /// <inheritdoc/>
+        /// <summary>Gets where this generator sits in a full run: after the requirements, which it reads.</summary>
         public int Order => 40;
 
-        /// <inheritdoc/>
+        /// <summary>Generates the search index of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="cancellationToken">Cancels the generation.</param>
+        /// <returns>
+        /// What was written, or a <see cref="GenerationOutcome.Skipped"/> result when the requirements of the edition are
+        /// not generated.
+        /// </returns>
+        /// <exception cref="GenerationRefusedException">The requirements are there, but cannot be read.</exception>
         public async Task<GenerationResult> GenerateAsync(EditionId edition, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(edition);

@@ -44,7 +44,12 @@ namespace StandardsSage.Knowledge.Editions
             this.wait = options.OperationWait;
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Takes the lock, waiting for it while <see cref="SageKnowledgeOptions.OperationWait"/> lasts.
+        /// </summary>
+        /// <param name="cancellationToken">Cancels the wait.</param>
+        /// <returns>The held lock; disposing it releases the lock. It is not re-entrant.</returns>
+        /// <exception cref="EditionOperationException">Another operation still holds it once the wait is over.</exception>
         public async Task<IDisposable> AcquireAsync(CancellationToken cancellationToken = default)
         {
             var path = Path.Combine(Directory.CreateDirectory(this.layout.Root.FullName).FullName, FileName);

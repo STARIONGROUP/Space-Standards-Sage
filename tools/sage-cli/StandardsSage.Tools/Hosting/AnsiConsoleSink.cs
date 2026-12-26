@@ -24,7 +24,8 @@ namespace StandardsSage.Tools.Hosting
         /// <param name="outputTemplate">The form of a line.</param>
         public AnsiConsoleSink(string outputTemplate) => this.formatter = new MessageTemplateTextFormatter(outputTemplate);
 
-        /// <inheritdoc/>
+        /// <summary>Writes a log line.</summary>
+        /// <param name="logEvent">What is logged.</param>
         public void Emit(LogEvent logEvent)
         {
             using var line = new StringWriter();

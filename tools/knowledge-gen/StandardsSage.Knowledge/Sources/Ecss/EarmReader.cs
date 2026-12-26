@@ -60,7 +60,9 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         private static readonly string[] Headers =
             [Standard, Project, Number, Type, SourceId, Version, ChangeStatus, Text, Notes];
 
-        /// <inheritdoc/>
+        /// <summary>Checks that the workbook has the sheets and columns the reader needs, without reading the data.</summary>
+        /// <param name="workbook">The workbook.</param>
+        /// <exception cref="SourceRefusedException">It is not a workbook, or a sheet or column is missing.</exception>
         public void Check(FileInfo workbook)
         {
             ArgumentNullException.ThrowIfNull(workbook);
@@ -71,7 +73,15 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             FindDataSheets(document, SharedStrings(document));
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Reads every row of the data sheets that holds something, in the order of the workbook.
+        /// </summary>
+        /// <param name="workbook">The workbook.</param>
+        /// <returns>The rows, read while they are enumerated.</returns>
+        /// <exception cref="SourceRefusedException">
+        /// While enumerating: it is not a workbook, a sheet or column is missing, or a row does not say whether
+        /// its standard is current.
+        /// </exception>
         public IEnumerable<EarmRow> Read(FileInfo workbook)
         {
             ArgumentNullException.ThrowIfNull(workbook);

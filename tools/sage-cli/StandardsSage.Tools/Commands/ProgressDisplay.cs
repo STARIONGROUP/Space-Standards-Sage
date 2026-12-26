@@ -63,7 +63,8 @@ namespace StandardsSage.Tools.Commands
                 this.start = context.AddTask("reading").IsIndeterminate();
             }
 
-            /// <inheritdoc/>
+            /// <summary>Moves the bar of an edition, and adds it when it is the first report of that edition.</summary>
+            /// <param name="value">How far the operation is.</param>
             public void Report(KnowledgeProgress value)
             {
                 lock (this.gate)

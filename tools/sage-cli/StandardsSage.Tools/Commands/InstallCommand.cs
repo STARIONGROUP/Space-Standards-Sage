@@ -39,7 +39,11 @@ namespace StandardsSage.Tools.Commands
             this.Options.Add(this.keepDefault);
         }
 
-        /// <inheritdoc/>
+        /// <summary>Installs the edition, and writes what was done.</summary>
+        /// <param name="services">The services, made for this run.</param>
+        /// <param name="parseResult">The command line.</param>
+        /// <param name="cancellationToken">Cancels the run.</param>
+        /// <returns>0, or 1 when generating its knowledge was refused.</returns>
         protected override async Task<int> RunAsync(
             IServiceProvider services, ParseResult parseResult, CancellationToken cancellationToken)
         {

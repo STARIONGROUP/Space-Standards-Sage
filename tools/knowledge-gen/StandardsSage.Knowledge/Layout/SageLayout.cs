@@ -38,10 +38,10 @@ namespace StandardsSage.Knowledge.Layout
             this.Root = root;
         }
 
-        /// <inheritdoc/>
+        /// <summary>Gets the folder that holds <c>sources/</c> and <c>knowledge/</c>.</summary>
         public DirectoryInfo Root { get; }
 
-        /// <inheritdoc/>
+        /// <summary>Gets <c>knowledge/editions.json</c>, the record of what is installed.</summary>
         public FileInfo EditionManifest =>
             new(Path.Combine(this.Root.FullName, KnowledgeFolder, Editions.EditionManifest.FileName));
 
@@ -71,25 +71,38 @@ namespace StandardsSage.Knowledge.Layout
             return null;
         }
 
-        /// <inheritdoc/>
+        /// <summary>Resolves <c>sources/&lt;body&gt;/&lt;edition&gt;</c>: the files an edition is generated from.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The folder, whether or not it exists.</returns>
         public DirectoryInfo Sources(EditionId edition) => this.EditionFolder(SourcesFolder, edition);
 
-        /// <inheritdoc/>
+        /// <summary>Resolves <c>knowledge/&lt;body&gt;/&lt;edition&gt;</c>: what was generated for an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The folder, whether or not it exists.</returns>
         public DirectoryInfo Knowledge(EditionId edition) => this.EditionFolder(KnowledgeFolder, edition);
 
-        /// <inheritdoc/>
+        /// <summary>Resolves an edition's <c>standards.json</c>, the list of its standards.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The file, whether or not it exists.</returns>
         public FileInfo Standards(EditionId edition) =>
             new(Path.Combine(this.Knowledge(edition).FullName, "standards.json"));
 
-        /// <inheritdoc/>
+        /// <summary>Resolves an edition's <c>generation-report.json</c>.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The file, whether or not it exists.</returns>
         public FileInfo GenerationReport(EditionId edition) =>
             new(Path.Combine(this.Knowledge(edition).FullName, "generation-report.json"));
 
-        /// <inheritdoc/>
+        /// <summary>Resolves an edition's <c>search-index.json</c>.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The file, whether or not it exists.</returns>
         public FileInfo SearchIndex(EditionId edition) =>
             new(Path.Combine(this.Knowledge(edition).FullName, "search-index.json"));
 
-        /// <inheritdoc/>
+        /// <summary>Resolves <c>standards/&lt;designation&gt;/requirements.json</c> of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The file, whether or not it exists.</returns>
         public FileInfo Requirements(EditionId edition, StandardDesignation standard)
         {
             ArgumentNullException.ThrowIfNull(standard);

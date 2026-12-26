@@ -43,13 +43,20 @@ namespace StandardsSage.Knowledge.Generation
             this.reader = reader;
         }
 
-        /// <inheritdoc/>
+        /// <summary>Gets what this generator produces: <see cref="ArtifactName"/>.</summary>
         public string Artifact => ArtifactName;
 
-        /// <inheritdoc/>
+        /// <summary>Gets where this generator sits in a full run: first, since the others read what it writes.</summary>
         public int Order => 10;
 
-        /// <inheritdoc/>
+        /// <summary>Generates the requirements of each standard of an edition, the list of the standards and the report.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="cancellationToken">Cancels the generation.</param>
+        /// <returns>
+        /// What was written, or a <see cref="GenerationOutcome.Skipped"/> result when there is no EARM workbook of the
+        /// edition.
+        /// </returns>
+        /// <exception cref="GenerationRefusedException">The workbook is there, but its output would be wrong.</exception>
         public async Task<GenerationResult> GenerateAsync(EditionId edition, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(edition);

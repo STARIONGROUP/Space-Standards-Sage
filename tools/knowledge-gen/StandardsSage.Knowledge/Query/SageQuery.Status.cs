@@ -14,7 +14,9 @@ namespace StandardsSage.Knowledge.Query
     /// </content>
     public sealed partial class SageQuery
     {
-        /// <inheritdoc/>
+        /// <summary>Tells which editions are installed, and what was generated for each.</summary>
+        /// <returns>The editions.</returns>
+        /// <exception cref="KnowledgeUnreadableException">The record of what is installed cannot be read.</exception>
         public StatusAnswer Status()
         {
             var manifest = this.Manifest();
