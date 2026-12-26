@@ -35,7 +35,7 @@ namespace StandardsSage.Tools.Hosting
             ArgumentNullException.ThrowIfNull(parseResult);
             ArgumentNullException.ThrowIfNull(run);
 
-            if (!parseResult.GetValue(GlobalOptions.NoLogo) && !JsonOutput.IsRequested(parseResult))
+            if (!parseResult.GetValue(GlobalOptions.NoLogo) && !JsonOutput.IsRequested(parseResult) && !ServeCommand.Runs(parseResult))
             {
                 AnsiConsole.MarkupLine($"[blue]standards-sage[/] [grey]{Assembly.GetExecutingAssembly().GetName().Version}[/]");
             }
@@ -99,6 +99,13 @@ namespace StandardsSage.Tools.Hosting
             if (JsonOutput.IsRequested(parseResult))
             {
                 await JsonOutput.WriteErrorAsync(hint is null ? sentence : $"{sentence} {hint}");
+
+                return;
+            }
+
+            if (ServeCommand.Runs(parseResult))
+            {
+                await Console.Error.WriteLineAsync(sentence);
 
                 return;
             }

@@ -68,7 +68,7 @@ namespace StandardsSage.Knowledge.Tests
         [Test]
         public void The_standards_of_the_default_edition_are_listed()
         {
-            var result = this.query.Standards();
+            var result = this.query.Standards(status: SearchStatus.Any);
 
             Assert.Multiple(() =>
             {
@@ -85,6 +85,23 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(result.Grounding, Is.EqualTo(new Grounding(
                     GroundingTier.Derived, "ecss-2026-02-03", "knowledge/ecss/ecss-2026-02-03/standards.json")));
                 Assert.That((result.Miss, result.Unavailable), Is.EqualTo(((Miss?)null, (string?)null)));
+            });
+        }
+
+        [Test]
+        public void The_list_can_be_limited_and_holds_the_active_standards_unless_asked_otherwise()
+        {
+            var miss = Missed(this.query.Standards(branch: "Z"), MissReason.Filter);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    this.query.Standards().Value!.Select(standard => standard.Designation),
+                    Is.EqualTo(new[] { Active, "ECSS-X-ST-30C-Rev.1-Corr.1" }));
+                Assert.That(this.query.Standards(status: SearchStatus.Superseded).Value, Has.Count.EqualTo(4));
+                Assert.That(
+                    this.query.Standards(" x ", "x-10").Value!.Select(standard => standard.Designation), Is.EqualTo(new[] { Active }));
+                Assert.That(miss.Suggestions, Is.EqualTo(new[] { "X" }));
             });
         }
 
@@ -478,7 +495,7 @@ namespace StandardsSage.Knowledge.Tests
             {
                 foreach (var miss in new[]
                 {
-                    Missed(this.query.Standards(edition), MissReason.Edition),
+                    Missed(this.query.Standards(edition: edition), MissReason.Edition),
                     Missed(this.query.Standard("ECSS-X-ST-10", edition: edition), MissReason.Edition),
                     Missed(this.query.Requirement("ECSS-X-ST-10", "5.1a", edition: edition), MissReason.Edition),
                 })
@@ -495,7 +512,7 @@ namespace StandardsSage.Knowledge.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(
-                    () => this.query.Standards("ecss-2025-11-01"),
+                    () => this.query.Standards(edition: "ecss-2025-11-01"),
                     Throws.InstanceOf<KnowledgeUnreadableException>().With.Message.Contains("ecss-2025-11-01"));
                 Assert.That(
                     () => this.query.Requirement("ECSS-X-ST-10", "5.1a", edition: "ecss-2025-11-01"),
@@ -522,7 +539,7 @@ namespace StandardsSage.Knowledge.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(Missed(empty.Standards(), MissReason.Edition).Message, Is.EqualTo("No edition is installed. Install one first."));
-                Assert.That(Missed(empty.Standards("ecss-2026-02-03"), MissReason.Edition).Suggestions, Is.Empty);
+                Assert.That(Missed(empty.Standards(edition: "ecss-2026-02-03"), MissReason.Edition).Suggestions, Is.Empty);
                 Assert.That(
                     Missed(empty.Requirement("ECSS-X-ST-10", "5.1a"), MissReason.Edition).Message,
                     Is.EqualTo("No ECSS edition is installed. Install one first."));
@@ -545,7 +562,7 @@ namespace StandardsSage.Knowledge.Tests
                     Missed(both.Requirement("ECSS-X-ST-10", "5.1a", edition: "other-2026-01-01"), MissReason.Edition).Suggestions,
                     Is.EqualTo(new[] { "ecss-2026-02-03" }),
                     "not quietly from the edition of its own body");
-                Assert.That(both.Standards("ecss-2026-02-03").Value, Has.Count.EqualTo(6));
+                Assert.That(both.Standards(status: SearchStatus.Any, edition: "ecss-2026-02-03").Value, Has.Count.EqualTo(6));
                 Assert.That(
                     Missed(both.Standards(), MissReason.Edition).Suggestions,
                     Is.EqualTo(new[] { "ecss-2026-02-03", "other-2026-01-01" }));

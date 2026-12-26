@@ -1,0 +1,386 @@
+// SPDX-FileCopyrightText: 2026 Starion Group S.A.
+// SPDX-License-Identifier: Apache-2.0
+
+namespace StandardsSage.Mcp.Tests
+{
+    using System;
+    using System.Collections.Concurrent;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Text.Json;
+    using System.Threading.Tasks;
+
+    using Microsoft.Extensions.Logging;
+
+    using ModelContextProtocol;
+    using ModelContextProtocol.Protocol;
+
+    using NUnit.Framework;
+
+    using StandardsSage.Knowledge.Query;
+    using StandardsSage.Knowledge.Tests;
+
+    /// <summary>
+    /// Tests each tool as a client calls it: over the protocol, on a made-up workbook the server itself installed.
+    /// </summary>
+    [TestFixture]
+    public class ServerTests
+    {
+        // A date nothing was published on: under a known edition, a file with another hash is refused.
+        private const string Edition = "ecss-2031-01-02";
+        private const string Standard = "ECSS-X-ST-10C-Rev.1";
+
+        private DirectoryInfo workspace = null!;
+        private string workbook = null!;
+        private InMemoryServer server = null!;
+        private RecordedLog log = null!;
+
+        [OneTimeSetUp]
+        public async Task OneTimeSetUp()
+        {
+            this.workspace = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"standards-sage-mcp-{Guid.NewGuid():N}"));
+            this.workbook = new SyntheticEarm()
+                .DataSheet(
+                    "Current DOORS1.0",
+                    SyntheticEarm.Row("ECSS-X-ST-10C Rev.1", "5.1a", "X_01", "The \u201Cgizmo\u201D is blue."),
+                    SyntheticEarm.Row("ECSS-X-ST-10C Rev.1", "5.1b", "X_02", "The wibble is round.", type: "Recommendation"),
+                    SyntheticEarm.Row("ECSS-X-ST-10C Rev.1", "6.1a", "X_03", "The frobnicator is loud."))
+                .DataSheet(
+                    "Superseded DOORS1.0",
+                    SyntheticEarm.Row("ECSS-X-ST-10C", "5.1a", "X_01", "The gizmo is red.", project: "ECSS - Superseded v1.0"))
+                .Save(Path.Combine(this.workspace.FullName, "export.xlsx"))
+                .FullName;
+            this.log = new RecordedLog();
+            this.server = await InMemoryServer.StartAsync(this.workspace.CreateSubdirectory("home"), this.log);
+
+            await this.server.AskAsync("standardssage_install", new { file = this.workbook, acceptLicence = true, edition = Edition });
+        }
+
+        [OneTimeTearDown]
+        public async Task OneTimeTearDown()
+        {
+            await this.server.DisposeAsync();
+            this.log.Dispose();
+            this.workspace.Delete(recursive: true);
+        }
+
+        [SetUp]
+        public void SetUp() => this.log.Lines.Clear();
+
+        [Test]
+        public void The_client_gets_the_name_and_the_instructions()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.server.Client.ServerInfo?.Name, Is.EqualTo("standardssage"));
+                Assert.That(this.server.Client.ServerInstructions, Is.EqualTo(ServerInstructions.Text));
+            });
+        }
+
+        [Test]
+        public async Task The_status_names_what_is_installed()
+        {
+            var edition = (await this.server.AskAsync("standardssage_status", new { })).GetProperty("editions")[0];
+
+            Assert.That(
+                (edition.GetProperty("edition").GetString(), edition.GetProperty("isDefault").GetBoolean()), Is.EqualTo((Edition, true)));
+        }
+
+        [Test]
+        public async Task The_standards_are_listed_or_one_is_described()
+        {
+            var active = await this.server.AskAsync("standardssage_standard", new { });
+            var all = await this.server.AskAsync("standardssage_standard", new { status = "any", branch = "X" });
+            var one = await this.server.AskAsync("standardssage_standard", new { standard = "ECSS-X-ST-10" });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(active.GetProperty("value").GetArrayLength(), Is.EqualTo(1));
+                Assert.That(all.GetProperty("value").GetArrayLength(), Is.EqualTo(2));
+                Assert.That(one.GetProperty("value").GetRawText(), Does.Contain(Standard));
+            });
+        }
+
+        [Test]
+        public async Task A_requirement_is_given_with_its_exact_text_citation_and_grounding()
+        {
+            var answer = await this.server.AskAsync("standardssage_lookup", new { standard = "ECSS-X-ST-10", number = "5.1a" });
+            var value = answer.GetProperty("value");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(value.GetProperty("text").GetString(), Is.EqualTo("The \u201Cgizmo\u201D is blue."));
+                Assert.That(value.GetProperty("citation").GetString(), Is.EqualTo("ECSS-X-ST-10C Rev.1, requirement 5.1a"));
+                Assert.That(answer.GetProperty("grounding").GetProperty("tier").GetString(), Is.EqualTo("NORMATIVE"));
+            });
+        }
+
+        [Test]
+        public async Task A_search_uses_every_filter()
+        {
+            var all = await this.server.AskAsync("standardssage_search", new { text = "gizmo wibble frobnicator" });
+            var one = await this.server.AskAsync("standardssage_search", new { text = "gizmo wibble frobnicator", limit = 1 });
+            var kind = await this.server.AskAsync("standardssage_search", new { text = "gizmo wibble frobnicator", kind = "recommendation" });
+            var old = await this.server.AskAsync("standardssage_search", new { text = "gizmo", status = "superseded" });
+            var named = await this.server.AskAsync("standardssage_search", new { text = "gizmo", standard = "ECSS-X-ST-10C" });
+            var none = await this.server.AskAsync("standardssage_search", new { text = "gizmo", branch = "Q" });
+            var discipline = await this.server.AskAsync("standardssage_search", new { text = "gizmo", discipline = "Q-10" });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Hits(all), Is.EquivalentTo(new[] { "5.1a", "5.1b", "6.1a" }));
+                Assert.That(Hits(one), Has.Count.EqualTo(1));
+                Assert.That(Hits(kind), Is.EqualTo(new[] { "5.1b" }));
+                Assert.That(old.GetRawText(), Does.Contain("The gizmo is red"));
+                Assert.That(named.GetRawText(), Does.Contain("gizmo"));
+                Assert.That(none.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("filter"));
+                Assert.That(discipline.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("filter"));
+            });
+        }
+
+        [Test]
+        public async Task A_checklist_comes_in_pages_and_a_review_is_checked_against_it()
+        {
+            var scope = new { standard = "ECSS-X-ST-10", clauses = new[] { "5" }, limit = 1 };
+            var first = (await this.server.AskAsync("standardssage_checklist", scope)).GetProperty("value");
+            var second = (await this.server.AskAsync(
+                "standardssage_checklist",
+                new { scope.standard, scope.clauses, scope.limit, cursor = first.GetProperty("nextCursor").GetString() })).GetProperty("value");
+            var kinds = (await this.server.AskAsync(
+                "standardssage_checklist", new { scope.standard, kinds = new[] { "recommendation" } })).GetProperty("value");
+            var check = (await this.server.AskAsync(
+                "standardssage_verify",
+                new
+                {
+                    scope.standard,
+                    scope.clauses,
+                    items = new object[]
+                    {
+                        new { requirement = "5.1a", verdict = "partly-met", quote = "The \u201Cgizmo\u201D is blue." },
+                        new { requirement = "5.1b", verdict = "cannot-tell", quote = "The wibble is square." },
+                    },
+                })).GetProperty("value");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.GetProperty("total").GetInt32(), Is.EqualTo(2));
+                Assert.That(Numbers(first).Concat(Numbers(second)), Is.EqualTo(new[] { "5.1a", "5.1b" }));
+                Assert.That(second.GetProperty("nextCursor").ValueKind, Is.EqualTo(JsonValueKind.Null));
+                Assert.That(Numbers(kinds), Is.EqualTo(new[] { "5.1b" }));
+                Assert.That(check.GetProperty("findings").GetArrayLength(), Is.EqualTo(1), "only the changed quotation");
+                Assert.That(check.GetProperty("tally").GetProperty("partly-met").GetInt32(), Is.EqualTo(1));
+            });
+        }
+
+        [Test]
+        public async Task Every_answer_that_carries_text_carries_the_copyright_notice()
+        {
+            var answers = new[]
+            {
+                await this.server.AskAsync("standardssage_lookup", new { standard = "ECSS-X-ST-10", number = "5.1a" }),
+                await this.server.AskAsync("standardssage_search", new { text = "gizmo" }),
+                await this.server.AskAsync("standardssage_checklist", new { standard = "ECSS-X-ST-10" }),
+                await this.server.AskAsync("standardssage_verify", new { standard = "ECSS-X-ST-10", items = Array.Empty<object>() }),
+            };
+
+            Assert.That(
+                answers.Select(answer => answer.GetProperty("value").GetProperty("copyright").GetString()),
+                Has.All.Contains("European Space Agency"));
+        }
+
+        [Test]
+        public async Task The_issue_the_revision_and_the_edition_are_used()
+        {
+            var old = await this.server.AskAsync("standardssage_lookup", new { standard = "ECSS-X-ST-10", number = "5.1a", issue = "C", revision = 0, edition = Edition });
+            var described = await this.server.AskAsync("standardssage_standard", new { standard = "ECSS-X-ST-10", issue = "C", revision = 0, edition = Edition });
+            var list = await this.server.AskAsync("standardssage_checklist", new { standard = "ECSS-X-ST-10", issue = "C", revision = 0, edition = Edition });
+            var check = await this.server.AskAsync(
+                "standardssage_verify",
+                new { standard = "ECSS-X-ST-10", issue = "C", revision = 0, kinds = new[] { "requirement" }, edition = Edition, items = Array.Empty<object>() });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(old.GetProperty("value").GetProperty("text").GetString(), Is.EqualTo("The gizmo is red."));
+                Assert.That(old.GetProperty("value").GetProperty("warnings").GetArrayLength(), Is.EqualTo(1));
+                Assert.That(described.GetProperty("value").GetRawText(), Does.Contain("\"superseded\""));
+                Assert.That(
+                    new[] { list, check }.Select(answer => answer.GetProperty("value").GetProperty("standard").GetString()),
+                    Has.All.EqualTo("ECSS-X-ST-10C"));
+            });
+        }
+
+        [Test]
+        public async Task What_is_not_found_is_an_answer_that_says_what_is_near()
+        {
+            var answer = await this.server.AskAsync("standardssage_lookup", new { standard = "ECSS-X-ST-10", number = "9.9z" });
+
+            Assert.That(answer.GetProperty("miss").GetProperty("message").GetString(), Does.Contain("no requirement 9.9z"));
+        }
+
+        [Test]
+        public async Task Without_the_edition_every_tool_says_how_to_install_one()
+        {
+            await using var empty = await InMemoryServer.StartAsync(this.workspace.CreateSubdirectory("empty"));
+            var standard = "ECSS-X-ST-10";
+            var calls = new[]
+            {
+                await empty.CallAsync("standardssage_standard", new { }),
+                await empty.CallAsync("standardssage_standard", new { standard }),
+                await empty.CallAsync("standardssage_lookup", new { standard, number = "5.1a" }),
+                await empty.CallAsync("standardssage_search", new { text = "gizmo" }),
+                await empty.CallAsync("standardssage_checklist", new { standard }),
+                await empty.CallAsync("standardssage_verify", new { standard, items = Array.Empty<object>() }),
+                await this.server.CallAsync("standardssage_search", new { text = "gizmo", edition = "ecss-1999-01-01" }),
+            };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(calls.Select(call => call.IsError), Has.All.True);
+                Assert.That(calls.Select(call => call.Text), Has.All.Contains("standardssage_install").And.All.Contains("https://ecss.nl/earm/"));
+            });
+        }
+
+        [Test]
+        public async Task An_install_needs_the_licence_a_full_path_and_an_edition()
+        {
+            var calls = new[]
+            {
+                await this.server.CallAsync("standardssage_install", new { file = this.workbook, acceptLicence = false, edition = Edition }),
+                await this.server.CallAsync("standardssage_install", new { file = "export.xlsx", acceptLicence = true }),
+                await this.server.CallAsync("standardssage_install", new { file = this.workbook, acceptLicence = true, edition = "today" }),
+                await this.server.CallAsync("standardssage_install", new { file = this.workbook + "x", acceptLicence = true, edition = Edition }),
+            };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(calls.Select(call => call.IsError), Has.All.True);
+                Assert.That(calls[0].Text, Does.Contain("licence"));
+                Assert.That(calls[1].Text, Does.Contain("not a full path"));
+                Assert.That(calls[2].Text, Does.Contain("today").And.Not.Contain("Parameter"));
+                Assert.That(calls[3].Text, Does.Contain("export.xlsxx"));
+            });
+        }
+
+        [Test]
+        public async Task An_install_reports_progress_and_can_leave_the_default_alone()
+        {
+            const string other = "ecss-2032-01-02";
+            var reported = new ConcurrentQueue<float>();
+            await using var second = await InMemoryServer.StartAsync(this.workspace.CreateSubdirectory("second"));
+            await second.AskAsync("standardssage_install", new { file = this.workbook, acceptLicence = true, edition = Edition });
+
+            // For the whole connection: the client can handle the last notification after the answer.
+            await using var listening = second.Client.RegisterNotificationHandler(
+                NotificationMethods.ProgressNotification,
+                (notification, _) =>
+                {
+                    reported.Enqueue(notification.Params!["progress"]!.GetValue<float>());
+
+                    return ValueTask.CompletedTask;
+                });
+
+            var (isError, text) = await second.CallAsync(
+                "standardssage_install",
+                new { file = this.workbook, acceptLicence = true, edition = other, makeDefault = false },
+                new Progress<ProgressNotificationValue>());
+            var answer = JsonDocument.Parse(text).RootElement;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(isError, Is.False);
+                Assert.That(answer.GetProperty("edition").GetProperty("edition").GetString(), Is.EqualTo(other));
+                Assert.That(answer.GetProperty("isDefault").GetBoolean(), Is.False);
+            });
+            Assert.That(() => reported, Is.EquivalentTo(new[] { 0f, 1f, 2f }).After(10).Seconds.PollEvery(20).MilliSeconds);
+        }
+
+        [Test]
+        public async Task A_wrong_argument_is_explained()
+        {
+            var calls = new[]
+            {
+                await this.server.CallAsync("standardssage_search", new { text = "gizmo", limit = 1000 }),
+                await this.server.CallAsync("standardssage_search", new { text = "gizmo", kind = "wish" }),
+                await this.server.CallAsync(
+                    "standardssage_verify",
+                    new { standard = "ECSS-X-ST-10", items = new[] { new { requirement = "5.1a", verdict = "fine", quote = "x" } } }),
+                await this.server.CallAsync("standardssage_lookup", new { standard = "ECSS-X-ST-10" }),
+                await this.server.CallAsync("standardssage_lookup", new { standard = " ", number = "5.1a" }),
+            };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(calls.Select(call => call.IsError), Has.All.True);
+                Assert.That(calls.Select(call => call.Text), Has.None.Contains("An error occurred invoking"));
+                Assert.That(calls[0].Text, Does.Contain("50"));
+                Assert.That(calls[3].Text, Does.Contain("number"));
+            });
+        }
+
+        [Test]
+        public async Task A_refusal_is_logged_as_one_and_a_damaged_file_as_a_failure()
+        {
+            var home = this.workspace.CreateSubdirectory("damaged");
+            var knowledge = home.CreateSubdirectory("knowledge");
+            await File.WriteAllTextAsync(Path.Combine(knowledge.FullName, "editions.json"), "{");
+            using var recorded = new RecordedLog();
+            await using var damaged = await InMemoryServer.StartAsync(home, recorded);
+
+            var failure = await damaged.CallAsync("standardssage_status", new { });
+            await this.server.CallAsync("standardssage_search", new { text = "gizmo", edition = "ecss-1999-01-01" });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(failure.IsError, Is.True);
+                Assert.That(failure.Text, Does.Contain("editions.json"));
+                Assert.That(recorded.Lines.Select(line => line.Level).Max(), Is.EqualTo(LogLevel.Warning));
+                Assert.That(this.log.Lines.Select(line => line.Level).Max(), Is.EqualTo(LogLevel.Information));
+            });
+        }
+
+        [Test]
+        public async Task The_review_prompt_holds_what_was_asked_and_refuses_without_a_standard()
+        {
+            var prompt = await this.server.Client.GetPromptAsync(
+                "conformance-review",
+                new Dictionary<string, object?> { ["standard"] = "ECSS-X-ST-10", ["clauses"] = "5.1, A", ["subject"] = "plan.docx" });
+            var text = ((TextContentBlock)prompt.Messages.Single().Content).Text;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(text, Does.Contain("ECSS-X-ST-10: plan.docx").And.Contain("5.1, A").And.Contain("nextCursor"));
+                Assert.That(
+                    async () => await this.server.Client.GetPromptAsync("conformance-review"),
+                    Throws.InstanceOf<McpException>().With.Message.Contains("standard"));
+            });
+        }
+
+        private static List<string?> Hits(JsonElement answer) =>
+            [.. answer.GetProperty("value").GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("number").GetString())];
+
+        private static List<string?> Numbers(JsonElement page) =>
+            [.. page.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("number").GetString())];
+
+        private sealed class RecordedLog : ILoggerProvider, ILogger
+        {
+            public ConcurrentQueue<(LogLevel Level, string Message)> Lines { get; } = [];
+
+            public ILogger CreateLogger(string categoryName) => this;
+
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+                this.Lines.Enqueue((logLevel, formatter(state, exception)));
+
+            public void Dispose()
+            {
+                // There is nothing to release.
+            }
+        }
+    }
+}

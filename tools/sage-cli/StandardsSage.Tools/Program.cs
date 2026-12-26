@@ -58,6 +58,7 @@ namespace StandardsSage.Tools
             new UseCommand(),
             new RemoveCommand(),
             new QueryCommand(),
+            new ServeCommand(),
         };
     }
 }

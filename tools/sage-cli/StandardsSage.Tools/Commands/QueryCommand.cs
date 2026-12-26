@@ -34,9 +34,17 @@ namespace StandardsSage.Tools.Commands
         /// <returns>The command.</returns>
         private static QueryVerb<IReadOnlyList<StandardRecord>> Standards()
         {
+            var branch = new Option<string?>("--branch") { Description = "Only this branch, such as E." };
+            var discipline = new Option<string?>("--discipline") { Description = "Only this discipline, such as E-10." };
+            var status = ChoiceOptions.One<SearchStatus>("--status", "The standards to list. The active ones when omitted.");
             var edition = Edition();
 
-            return new("standards", "The standards of an edition", (query, line) => query.Standards(line.GetValue(edition)), edition);
+            return new(
+                "standards",
+                "The standards of an edition",
+                (query, line) => query.Standards(
+                    line.GetValue(branch), line.GetValue(discipline), line.GetValue(status), line.GetValue(edition)),
+                branch, discipline, status, edition);
         }
 
         /// <summary>Makes the command that describes a standard.</summary>

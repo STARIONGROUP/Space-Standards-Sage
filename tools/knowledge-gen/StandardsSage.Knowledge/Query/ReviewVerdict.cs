@@ -8,6 +8,7 @@ namespace StandardsSage.Knowledge.Query
     /// <summary>
     /// What a review says of one requirement.
     /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<ReviewVerdict>))]
     public enum ReviewVerdict
     {
         /// <summary>The evidence shows that it is met.</summary>

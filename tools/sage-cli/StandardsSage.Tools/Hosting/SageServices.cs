@@ -16,6 +16,7 @@ namespace StandardsSage.Tools.Hosting
     using Spectre.Console;
 
     using StandardsSage.Knowledge;
+    using StandardsSage.Mcp;
     using StandardsSage.Tools.Commands;
 
     /// <summary>
@@ -33,15 +34,26 @@ namespace StandardsSage.Tools.Hosting
         {
             ArgumentNullException.ThrowIfNull(parseResult);
 
-            return new ServiceCollection()
-                .AddSageKnowledge(options => options.RepositoryRoot = parseResult.GetValue(GlobalOptions.RepositoryRoot))
+            var serves = ServeCommand.Runs(parseResult);
+            var services = new ServiceCollection()
+                .AddSageKnowledge(options =>
+                {
+                    options.RepositoryRoot = parseResult.GetValue(GlobalOptions.RepositoryRoot);
+                    options.OperationWait = serves ? ServeCommand.OperationWait : TimeSpan.Zero;
+                })
                 .AddLogging(builder =>
                 {
                     builder.ClearProviders();
                     builder.AddProvider(new SerilogLoggerProvider(Logger(parseResult), dispose: true));
                     builder.SetMinimumLevel(LogLevel.Trace);
-                })
-                .BuildServiceProvider();
+                });
+
+            if (serves)
+            {
+                services.AddSageMcp().WithStdioServerTransport();
+            }
+
+            return services.BuildServiceProvider();
         }
 
         /// <summary>Makes the log.</summary>
@@ -49,10 +61,17 @@ namespace StandardsSage.Tools.Hosting
         /// <returns>The log.</returns>
         private static Serilog.Core.Logger Logger(ParseResult parseResult)
         {
-            var configuration = new LoggerConfiguration().MinimumLevel.Is(parseResult.GetValue(GlobalOptions.LogLevel));
+            var level = parseResult.GetValue(GlobalOptions.LogLevel);
+            var configuration = new LoggerConfiguration().MinimumLevel.Is(level);
 
-            // With --json, standard output holds the document and nothing else.
-            if (JsonOutput.IsRequested(parseResult))
+            // The SDK writes a line for each message. A client shows them all to the user.
+            if (level == LogEventLevel.Information)
+            {
+                configuration.MinimumLevel.Override("ModelContextProtocol", LogEventLevel.Warning);
+            }
+
+            // Standard output holds the JSON document, or the messages of the protocol, and nothing else.
+            if (JsonOutput.IsRequested(parseResult) || ServeCommand.Runs(parseResult))
             {
                 configuration.WriteTo.Console(outputTemplate: OutputTemplate, standardErrorFromLevel: LogEventLevel.Verbose);
             }

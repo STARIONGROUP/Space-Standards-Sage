@@ -64,15 +64,19 @@ namespace StandardsSage.Knowledge.Query
         }
 
         /// <inheritdoc/>
-        public QueryResult<IReadOnlyList<StandardRecord>> Standards(string? edition = null)
+        public QueryResult<IReadOnlyList<StandardRecord>> Standards(
+            string? branch = null, string? discipline = null, SearchStatus? status = null, string? edition = null)
         {
             if (!TryEdition(this.Manifest(), edition, null, out var id, out var miss))
             {
                 return QueryResult<IReadOnlyList<StandardRecord>>.Missed(miss, null);
             }
 
-            return QueryResult<IReadOnlyList<StandardRecord>>.Found(
-                this.StandardsOf(id).Standards, this.Ground(GroundingTier.Derived, id, this.layout.Standards(id)));
+            var grounding = this.Ground(GroundingTier.Derived, id, this.layout.Standards(id));
+
+            return Limit(this.StandardsOf(id).Standards, branch, discipline, status, out var standards) is { } filtered
+                ? QueryResult<IReadOnlyList<StandardRecord>>.Missed(filtered, grounding)
+                : QueryResult<IReadOnlyList<StandardRecord>>.Found(standards, grounding);
         }
 
         /// <inheritdoc/>
