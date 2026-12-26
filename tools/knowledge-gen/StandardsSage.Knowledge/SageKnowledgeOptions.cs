@@ -22,5 +22,11 @@ namespace StandardsSage.Knowledge
         /// refuses at once.
         /// </summary>
         public TimeSpan OperationWait { get; set; }
+
+        /// <summary>
+        /// Gets or sets how long converting one Word file from the older format can take. A file of a standard takes
+        /// about a second.
+        /// </summary>
+        public TimeSpan ConversionLimit { get; set; } = TimeSpan.FromMinutes(1);
     }
 }

@@ -53,14 +53,22 @@ namespace StandardsSage.Tools.Commands
         /// <param name="parseResult">The command line.</param>
         /// <param name="edition">The option that names the edition.</param>
         /// <returns>The import.</returns>
-        public static ImportRequest Request(ParseResult parseResult, Option<EditionId?> edition)
+        public static ImportRequest Request(ParseResult parseResult, Option<EditionId?> edition) => Request(parseResult, File, edition);
+
+        /// <summary>Makes an import of what was typed.</summary>
+        /// <param name="parseResult">The command line.</param>
+        /// <param name="file">The option that names the file.</param>
+        /// <param name="edition">The option that names the edition.</param>
+        /// <returns>The import.</returns>
+        public static ImportRequest Request(ParseResult parseResult, Option<FileInfo> file, Option<EditionId?> edition)
         {
             ArgumentNullException.ThrowIfNull(parseResult);
+            ArgumentNullException.ThrowIfNull(file);
             ArgumentNullException.ThrowIfNull(edition);
 
             return new ImportRequest
             {
-                File = parseResult.GetRequiredValue(File),
+                File = parseResult.GetRequiredValue(file),
                 Edition = parseResult.GetValue(edition),
                 LicenceAccepted = parseResult.GetValue(AcceptLicence),
             };

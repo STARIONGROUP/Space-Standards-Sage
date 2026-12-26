@@ -53,5 +53,16 @@ namespace StandardsSage.Knowledge.Layout
         /// <param name="standard">The standard.</param>
         /// <returns>The file, whether or not it exists.</returns>
         FileInfo Requirements(EditionId edition, StandardDesignation standard);
+
+        /// <summary>Resolves <c>word/&lt;designation&gt;</c> in the sources of an edition: the Word files of a standard.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The folder, whether or not it exists.</returns>
+        DirectoryInfo Word(EditionId edition, StandardDesignation standard);
+
+        /// <summary>Resolves an edition's <c>word-report.json</c>.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The file, whether or not it exists.</returns>
+        FileInfo WordReport(EditionId edition);
     }
 }

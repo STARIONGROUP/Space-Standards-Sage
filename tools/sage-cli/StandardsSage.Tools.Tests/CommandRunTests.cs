@@ -5,6 +5,7 @@ namespace StandardsSage.Tools.Tests
 {
     using System;
     using System.IO;
+    using System.IO.Compression;
     using System.Linq;
     using System.Text.Json;
     using System.Threading.Tasks;
@@ -117,9 +118,81 @@ namespace StandardsSage.Tools.Tests
             {
                 Assert.That((import.ExitCode, early.ExitCode, generate.ExitCode, query.ExitCode), Is.EqualTo((0, 1, 0, 0)));
                 Assert.That(import.Output, Does.Contain($"generate --edition {Edition}"));
-                Assert.That(listed.Output, Does.Contain("not requirements, search-index"));
+                Assert.That(listed.Output, Does.Contain("not requirements, word-report, search-index"));
                 Assert.That(generate.Output, Does.Contain("generated requirements").And.Contain("generated search-index"));
             });
+        }
+
+        [Test]
+        public async Task Word_files_are_imported_and_what_does_not_fit_is_said()
+        {
+            await this.Install(Edition);
+            var file = new SyntheticWord()
+                .Paragraph("require:level1", "The \u201Cgizmo\u201D is blue.")
+                .Save(Path.Combine(this.workspace.FullName, "ECSS-X-ST-10C_Rev.1(1January2031).docx"));
+            var other = new SyntheticWord().Paragraph("Normal", "A frobnicator.").Save(Path.Combine(this.workspace.FullName, "notes.docx"));
+
+            var refused = await this.Run("import-word", "--file", file.FullName);
+            var unknown = await this.Run("import-word", "--file", other.FullName, "--accept-licence");
+            var run = await this.Run("import-word", "--file", file.FullName, "--accept-licence");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((refused.ExitCode, unknown.ExitCode, run.ExitCode), Is.EqualTo((1, 1, 0)), run.Output);
+                Assert.That(refused.Output, Does.Contain("--accept-licence"));
+                Assert.That(unknown.Output, Does.Contain("'notes.docx' is not named after a standard"));
+                Assert.That(run.Output, Does.Contain($"Imported 1 Word file into {Edition}"));
+                Assert.That(run.Output, Does.Contain("1 of 2 requirements not found: 5.1b"));
+            });
+        }
+
+        [Test]
+        public async Task Of_a_package_the_files_that_are_not_imported_are_said_and_a_long_list_is_cut()
+        {
+            var earm = new SyntheticEarm()
+                .DataSheet(
+                    "Current DOORS1.0",
+                    [
+                        .. "abcdefgh".Select(letter => SyntheticEarm.Row("ECSS-X-ST-10C", $"5.1{letter}", $"X_{letter}", $"The gizmo {letter}{letter}{letter} is blue.")),
+                        SyntheticEarm.Row("ECSS-X-ST-20C", "5.1a", "Y_01", "The wibble is red."),
+                    ])
+                .DataSheet("Superseded DOORS1.0")
+                .Save(Path.Combine(this.workspace.FullName, "long.xlsx"));
+            await this.Run("install", "--file", earm.FullName, "--edition", Edition, "--accept-licence");
+            var package = Path.Combine(this.workspace.FullName, "package.zip");
+
+            await using (var archive = await ZipFile.OpenAsync(package, ZipArchiveMode.Create))
+            {
+                foreach (var (name, text) in new[]
+                {
+                    ("ECSS-X-ST-10C.docx", "The gizmo aaa is blue."), ("ECSS-X-ST-20C.docx", "The wibble is red."), ("notes.docx", "A frobnicator."),
+                })
+                {
+                    var file = new SyntheticWord().Paragraph("Normal", text).Save(Path.Combine(this.workspace.FullName, name));
+                    await archive.CreateEntryFromFileAsync(file.FullName, name);
+                }
+            }
+
+            var run = await this.Run("import-word", "--file", package, "--accept-licence");
+            await File.WriteAllTextAsync(
+                Directory.GetFiles(this.home.FullName, "ECSS-X-ST-10C.docx", SearchOption.AllDirectories).Single(), "damaged");
+            await File.WriteAllTextAsync(
+                Path.Combine(Path.GetDirectoryName(Directory.GetFiles(this.home.FullName, "ECSS-X-ST-20C.docx", SearchOption.AllDirectories).Single())!, "X Annex A.docx"),
+                "damaged");
+            var damaged = await this.Run("import-word", "--file", Path.Combine(this.workspace.FullName, "ECSS-X-ST-20C.docx"), "--accept-licence");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((run.ExitCode, damaged.ExitCode), Is.EqualTo((0, 0)), run.Output);
+                Assert.That(Flat(run.Output), Does.Contain($"Imported 2 Word files into {Edition}."));
+                Assert.That(Flat(run.Output), Does.Contain("Not imported: 'notes.docx' is not named after a standard"));
+                Assert.That(Flat(run.Output), Does.Contain("ECSS-X-ST-10C: 7 of 8 requirements not found: 5.1b, 5.1c, 5.1d, 5.1e, 5.1f and 2 more"));
+                Assert.That(Flat(run.Output), Does.Contain("In the 2 standards with a Word file, 2 of 9 requirements are found. 0 current standards"));
+                Assert.That(Flat(damaged.Output), Does.Contain("ECSS-X-ST-20C: 'X Annex A.docx' cannot be read"));
+                Assert.That(Flat(damaged.Output), Does.Not.Contain("ECSS-X-ST-10C:"), "only what was imported now is told");
+            });
+
+            static string Flat(string output) => string.Join(' ', output.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         }
 
         [Test]
@@ -151,7 +224,7 @@ namespace StandardsSage.Tools.Tests
                 Assert.That(
                     editions.Select(edition => (edition.GetProperty("edition").GetString(), edition.GetProperty("isDefault").GetBoolean())),
                     Is.EqualTo(new[] { (Edition, true), (Older, false) }));
-                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, true }));
+                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, true, true }));
                 Assert.That(editions[0].GetProperty("totals").GetProperty("recordsWritten").GetInt32(), Is.EqualTo(2));
                 Assert.That(editions[0].GetProperty("source").GetProperty("verified").GetBoolean(), Is.False);
             });

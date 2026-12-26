@@ -38,6 +38,7 @@ Out of scope, by design:
 | PDF text (only if a body that publishes PDFs is added; not planned) | Python `spec-extract` run through a provisioned `uv` | Yes |
 | Excel and Word input | `DocumentFormat.OpenXml` (MIT, Microsoft) | **New** |
 | Word stems for the search | `libstemmer.net` (MIT), the Snowball stemmer | **New** |
+| Word files in the older `.doc` format | `Quillwright.Doc` (Apache-2.0), which converts them to `.docx` | **New** |
 
 Those are the only new dependencies. `DocumentFormat.OpenXml` reads both the EARM workbook and the Word versions of the standards, so one library covers both ECSS sources.
 
@@ -190,7 +191,7 @@ The workbook itself was inspected on 21 December 2026; the full findings are in 
 
 Discovery has no API to ask, unlike GitHub. `EcssCatalog` therefore carries the known editions (URL, file name, SHA-256) in code, and `DiscoverAsync` also reads the EARM page for links newer than the catalog. A newer link is offered as unverified, since there is no pinned hash for it. `standards-sage import` always works without the network, for a locked-down machine or a copy the user already has.
 
-**ECSS, second source: the Word versions**, for the titles, tables, figures and definitions the EARM leaves out. They are read with the same OpenXml library into files of their own, and tied to the requirement records by requirement number (section 5.2).
+**ECSS, second source: the Word versions**, for the titles, tables, figures and definitions the EARM leaves out. They are read with the same OpenXml library into files of their own, and tied to the requirement records by the source identifier when the file prints it, and otherwise by the text and the order, which are the same in both. The requirement number is of no use for that: Word counts it while it shows the document. About half of the current standards are published only in the older `.doc` format; `standards-sage import-word` converts those on the way in. It takes one file or the package of ECSS, and `word-report.json` says which requirements were not found.
 
 **Other bodies are not planned for now.** The interface keeps room for them. NASA and CCSDS both publish PDFs, so they would reuse Hypha's `spec-extract` chain through `uv`. Their documents are clause-based rather than requirement-based; section 5 allows for that.
 
@@ -221,6 +222,7 @@ STANDARDS_SAGE_HOME/
 │       ├── standards/<designation>/definitions.json     from the Word file
 │       ├── standards/<designation>/tables.json          from the Word file
 │       ├── standards/<designation>/index.md
+│       ├── word-report.json            how well the Word files fit the requirements (section 5.3)
 │       └── search-index.json           tokenised text index (section 6.2)
 ├── baselines/<project>/baseline.json   project tailoring, imported or made here (sections 6.3 and 6.7)
 ├── profiles/<name>/profile.json        reusable tailoring of the user (section 6.7)
@@ -275,6 +277,7 @@ Each artifact is an `ISageGenerator` (`Artifact`, `Order`, `GenerateAsync(editio
 | Order | Artifact | Reads | Writes |
 |---|---|---|---|
 | 10 | `requirements` | the EARM workbook | `standards.json`, `standards/*/requirements.json` |
+| 15 | `word-report` | the Word files and the JSON above | `word-report.json`: how well the Word files fit the requirements |
 | 20 | `tables` | the Word files | `standards/*/tables.json` |
 | 25 | `definitions` | the Word files | `standards/*/definitions.json` |
 | 30 | `pages` | the JSON above | `standards/*/index.md` |
@@ -575,6 +578,7 @@ The edition tools are the counterpart of Hypha's release tools, run under the sa
 | `check` | Compares the installed editions with those offered | `standardssage_editions`, which returns both |
 | `install` | Fetch or import, generate, make default | `standardssage_install` |
 | `fetch`, `import`, `generate` | The steps of `install`, one at a time | none |
+| `import-word` | Import the Word files of standards into an installed edition, and compare them with its requirements | none |
 | `list` | Installed editions and what each has generated | `standardssage_status` |
 | `use`, `remove` | Switch the default; delete an edition | `standardssage_use`, `standardssage_remove` |
 | `query …` | One verb per `ISageQuery` question, with `--json` | the query tools |
@@ -583,7 +587,7 @@ The edition tools are the counterpart of Hypha's release tools, run under the sa
 | `tailor` | Starts a project's tailoring from profiles; the decisions are taken in a client | `standardssage_tailor` |
 | `serve` | The MCP server on standard input and output | |
 
-`install`, `fetch` and `import` need `--accept-licence` for an ECSS edition (section 4.3). The MCP tools and the CLI verbs share the query layer, so the JSON a tool returns is the JSON `standards-sage query --json` prints.
+`install`, `fetch`, `import` and `import-word` need `--accept-licence` for an ECSS edition (section 4.3). The MCP tools and the CLI verbs share the query layer, so the JSON a tool returns is the JSON `standards-sage query --json` prints.
 
 ## 10. Packaging and distribution
 
