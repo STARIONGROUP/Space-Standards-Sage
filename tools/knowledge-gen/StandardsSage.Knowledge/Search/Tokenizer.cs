@@ -28,8 +28,8 @@ namespace StandardsSage.Knowledge.Search
 
         /// <summary>
         /// Parts of words that have two spellings, and the one that is indexed. The standards mix them, and a
-        /// question can have either. Left out are pairs that can differ in meaning: "program" and "programme",
-        /// "meter" and "metre", "gray" and "grey".
+        /// question can have either. Left out are pairs that can differ in meaning, such as "program" and "programme",
+        /// "meter" and "metre", "gray" and "grey", "draft" and "draught", "fuse" and "fuze", "mat" and "matte".
         /// </summary>
         /// <remarks>
         /// They are replaced in this order, wherever they are in a word. That can give a form that is no word, such
@@ -39,24 +39,52 @@ namespace StandardsSage.Knowledge.Search
         [
             ("iz", "is"), ("analyz", "analys"), ("catalyz", "catalys"),
             ("behavior", "behaviour"), ("color", "colour"), ("favor", "favour"), ("labor", "labour"),
-            ("neighbor", "neighbour"), ("vapor", "vapour"),
+            ("neighbor", "neighbour"), ("odor", "odour"), ("rigor", "rigour"), ("vapor", "vapour"),
             ("centered", "centred"), ("centering", "centring"), ("center", "centre"), ("fiber", "fibre"),
             ("kilometer", "kilometre"), ("centimeter", "centimetre"), ("millimeter", "millimetre"), ("nanometer", "nanometre"),
-            ("maneuver", "manoeuvre"), ("aluminum", "aluminium"), ("cesium", "caesium"), ("sulfur", "sulphur"),
-            ("defense", "defence"), ("license", "licence"),
+            ("maneuver", "manoeuvre"), ("manoeuver", "manoeuvre"), ("aluminum", "aluminium"), ("cesium", "caesium"),
+            ("sulf", "sulph"), ("chlorethylene", "chloroethylene"), ("fluorethylene", "fluoroethylene"),
+            ("defense", "defence"), ("licens", "licenc"), ("practis", "practic"),
             ("judgment", "judgement"), ("acknowledgment", "acknowledgement"),
-            ("analogue", "analog"), ("catalogue", "catalog"), ("dialogue", "dialog"),
+            ("analogue", "analog"), ("cataloguing", "cataloging"), ("catalogue", "catalog"), ("dialogue", "dialog"),
             ("cancell", "cancel"), ("channell", "channel"), ("fuell", "fuel"), ("labell", "label"), ("levell", "level"),
-            ("modell", "model"), ("signall", "signal"), ("travell", "travel"),
+            ("metalis", "metallis"), ("modell", "model"), ("signall", "signal"), ("travell", "travel"),
+            ("biass", "bias"), ("focuss", "focus"),
+            ("adaptor", "adapter"), ("convertor", "converter"), ("multiplexor", "multiplexer"),
+            ("moveabl", "movabl"), ("useabl", "usabl"), ("glueing", "gluing"), ("queued", "queue"), ("queuing", "queueing"),
+            ("artifact", "artefact"), ("aesthet", "esthet"), ("aeroplane", "airplane"), ("ambiance", "ambience"),
+            ("connexion", "connection"), ("inflexion", "inflection"), ("despatch", "dispatch"), ("enquir", "inquir"),
+            ("imbedd", "embedd"), ("mold", "mould"), ("mustache", "moustache"), ("synthetis", "synthesis"),
         ];
 
-        /// <summary>Whole words that have two spellings. As a part of a word they would change other words.</summary>
+        /// <summary>
+        /// Whole words, in the singular, that have two spellings. As a part of a word they would change other words.
+        /// </summary>
+        /// <remarks>
+        /// "Buse" and "buss" are what is left of "buses" and "busses" without the plural ending.
+        /// </remarks>
         private static readonly FrozenDictionary<string, string> WholeWords = new Dictionary<string, string>
         {
             ["aging"] = "ageing",
+            ["amongst"] = "among",
+            ["buse"] = "bus",
+            ["buss"] = "bus",
             ["disk"] = "disc",
+            ["fecal"] = "faecal",
+            ["fece"] = "faece",
+            ["feedthru"] = "feedthrough",
             ["gage"] = "gauge",
+            ["gramme"] = "gram",
+            ["imbed"] = "embed",
+            ["kilogramme"] = "kilogram",
+            ["learnt"] = "learned",
             ["liter"] = "litre",
+            ["milligramme"] = "milligram",
+            ["nett"] = "net",
+            ["picogramme"] = "picogram",
+            ["spilt"] = "spilled",
+            ["synch"] = "sync",
+            ["thru"] = "through",
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
         /// <summary>Takes the endings off a word. It keeps the word it works on, so each thread has its own.</summary>
