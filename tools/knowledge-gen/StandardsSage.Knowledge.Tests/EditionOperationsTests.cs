@@ -387,7 +387,7 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(installed.Documents, Is.EqualTo(new[] { Document("one.docx") }));
                 Assert.That(
                     this.builder.Invocations.Where(call => call.Method.Name == nameof(ISageBuilder.BuildAsync)).Select(call => call.Arguments[1]).Last(),
-                    Is.EqualTo("word-report"), "nothing else is generated again");
+                    Is.Null, "the titles are in every artifact");
             });
         }
 
@@ -413,6 +413,21 @@ namespace StandardsSage.Knowledge.Tests
                     this.manifests.Read().Editions.Single().Documents,
                     Is.EqualTo(new[] { Document("first.xlsx") }), "the file is imported, so it stays recorded");
             });
+        }
+
+        [Test]
+        public async Task Documents_are_not_reported_on_when_the_knowledge_stayed_as_it_was()
+        {
+            await this.operations.InstallAsync(Request(New));
+            this.layout.Knowledge(New).Create();
+            await File.WriteAllTextAsync(
+                this.layout.WordReport(New).FullName, """{"schemaVersion":"1.0.0","edition":"ecss-2026-02-03","standards":[],"missing":[]}""");
+            this.build = edition => Task.FromResult(
+                new SageBuild(edition, [new ArtifactBuild("requirements", GenerationResult.Skipped("there is no workbook"))], null));
+
+            Assert.That(
+                () => this.operations.ImportDocumentsAsync(Request(New)),
+                Throws.InstanceOf<EditionOperationException>().With.Message.Contains("there is no workbook"));
         }
 
         [Test]

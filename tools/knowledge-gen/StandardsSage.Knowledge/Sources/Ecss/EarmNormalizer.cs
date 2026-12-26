@@ -63,6 +63,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 {
                     Edition = edition.ToString(),
                     Designation = standard.Designation.ToString(),
+                    Clauses = [],
                     Requirements = standard.Records(references),
                 });
             }

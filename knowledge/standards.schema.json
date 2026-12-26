@@ -29,7 +29,7 @@
         "issue": { "type": "string" },
         "revision": { "description": "0 when there is none.", "type": "integer", "minimum": 0 },
         "corrigendum": { "description": "0 when there is none.", "type": "integer", "minimum": 0 },
-        "title": { "description": "null until the Word file is read.", "type": ["string", "null"] },
+        "title": { "description": "From the Word file of the standard; null when that is not imported.", "type": ["string", "null"] },
         "branch": { "description": "Such as E; null for a body without branches.", "type": ["string", "null"] },
         "discipline": { "description": "Such as E-10; null for a body without disciplines.", "type": ["string", "null"] },
         "status": { "enum": ["active", "superseded"] },

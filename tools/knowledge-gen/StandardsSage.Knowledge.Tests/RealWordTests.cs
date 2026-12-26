@@ -24,10 +24,10 @@ namespace StandardsSage.Knowledge.Tests
     {
         private static readonly EditionId Edition = EditionId.Parse("ecss-2026-02-03");
 
-        [TestCase("ECSS-E-ST-10-02C-Rev.1", WordMatchKind.Text, 192, TestName = "A file without identifiers")]
-        [TestCase("ECSS-E-ST-40C-Rev.1", WordMatchKind.Identifier, 782, TestName = "A file with identifiers")]
-        [TestCase("ECSS-E-ST-34C", WordMatchKind.Text, 229, TestName = "A file that was converted")]
-        public void Every_requirement_of_a_standard_is_found(string designation, WordMatchKind kind, int count)
+        [TestCase("ECSS-E-ST-10-02C-Rev.1", WordMatchKind.Text, 192, 0, TestName = "A file without identifiers")]
+        [TestCase("ECSS-E-ST-40C-Rev.1", WordMatchKind.Identifier, 782, 0, TestName = "A file with identifiers")]
+        [TestCase("ECSS-E-ST-34C", WordMatchKind.Text, 229, 12, TestName = "A file that was converted")]
+        public void Every_requirement_of_a_standard_is_found(string designation, WordMatchKind kind, int count, int withoutTitle)
         {
             var standard = StandardDesignation.Parse(designation);
             var layout = SageLayout.FindCheckout() is { } checkout ? new SageLayout(checkout) : null;
@@ -38,14 +38,18 @@ namespace StandardsSage.Knowledge.Tests
             }
 
             var requirements = GeneratedFiles.Requirements(layout, Edition, standard).Requirements;
-            var matches = WordMatcher.Match(requirements, new WordReader().Read(layout.Word(Edition, standard).GetFiles("*.docx").Single()));
-            var missing = requirements.Where(requirement => requirement.Kind != RequirementKind.Deleted)
-                .Except(matches.Select(match => match.Requirement)).Select(requirement => requirement.Number);
+            var paragraphs = new WordReader().Read(layout.Word(Edition, standard).GetFiles("*.docx").Single());
+            var matches = WordMatcher.Match(requirements, paragraphs);
+            var titles = WordTitles.OfClauses(requirements, paragraphs, matches).Select(clause => clause.Number);
+            var live = requirements.Where(requirement => requirement.Kind != RequirementKind.Deleted).ToList();
+            var missing = live.Except(matches.Select(match => match.Requirement)).Select(requirement => requirement.Number);
 
             Assert.Multiple(() =>
             {
                 Assert.That(missing, Is.Empty);
                 Assert.That(matches.Count(match => match.Kind == kind), Is.EqualTo(count));
+                Assert.That(WordTitles.OfStandard(paragraphs), Is.Not.Null);
+                Assert.That(RequirementNumber.ClausesOf(live).Except(titles).Count(), Is.EqualTo(withoutTitle));
             });
         }
     }

@@ -4,6 +4,7 @@
 namespace StandardsSage.Knowledge.Records
 {
     using System;
+    using System.Collections.Generic;
     using System.Text.RegularExpressions;
 
     /// <summary>
@@ -28,6 +29,26 @@ namespace StandardsSage.Knowledge.Records
             ArgumentNullException.ThrowIfNull(clause);
 
             return clause.LastIndexOf('.') is > 0 and var dot ? clause[..dot] : null;
+        }
+
+        /// <summary>The clauses and annexes that hold requirements, and those above them.</summary>
+        /// <param name="requirements">The requirements of a standard, with the placeholders of deleted ones.</param>
+        /// <returns>Their numbers, in the order of the standard.</returns>
+        public static IReadOnlyList<string> ClausesOf(IEnumerable<RequirementRecord> requirements)
+        {
+            ArgumentNullException.ThrowIfNull(requirements);
+
+            var clauses = new SortedSet<string>(NumberOrder.Instance);
+
+            foreach (var requirement in requirements)
+            {
+                for (var clause = requirement.Clause; clause is not null && clauses.Add(clause); clause = ParentOf(clause))
+                {
+                    // Adding it is all there is to do. One that is there already has those above it too.
+                }
+            }
+
+            return [.. clauses];
         }
 
         /// <summary>Whether a clause is another one or a part of it. A clause always includes its subclauses.</summary>

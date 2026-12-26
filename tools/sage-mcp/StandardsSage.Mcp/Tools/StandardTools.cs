@@ -42,8 +42,9 @@ namespace StandardsSage.Mcp.Tools
         [McpServerTool(Name = "standardssage_standard", Title = "Standards", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
         [Description(
             "With 'standard': that standard, whether it is in force and what supersedes it, and its clauses and annexes with the "
-            + "number of requirements in each. Without it: the list of standards, limited by 'branch', 'discipline' and 'status'. "
-            + "The source gives no titles, so find a standard by topic with standardssage_search.")]
+            + "title and the number of requirements of each. An annex often has the name of the document it defines. Without it: the "
+            + "list of standards, limited by 'branch', 'discipline' and 'status'. A title is null when it is not known, such as when "
+            + "the Word files are not imported; then find a standard by topic with standardssage_search.")]
         public string Standard(
             [Description(Describe.Standard + " Leave it out for the list.")] string? standard = null,
             [Description(Describe.Issue)] string? issue = null,
@@ -89,7 +90,8 @@ namespace StandardsSage.Mcp.Tools
         [McpServerTool(Name = "standardssage_search", Title = "Search requirements", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
         [Description(
             "Finds requirements by topic, best first. It matches words, not meaning: use the terms a standard would use, and search "
-            + "again with synonyms before you conclude that there is nothing. 'coverage' says when the hits are weak or there are "
+            + "again with synonyms before you conclude that there is nothing. The titles above a requirement count too, so the name of "
+            + "a document finds the annex that defines it. 'coverage' says when the hits are weak or there are "
             + "none, and 'unmatched' which abbreviations and standards were not found. The hits are not a complete list; for that "
             + "use standardssage_checklist. An excerpt can be shortened: read the requirement with standardssage_lookup before you "
             + "quote it.")]

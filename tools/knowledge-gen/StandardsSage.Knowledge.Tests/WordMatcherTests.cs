@@ -28,6 +28,27 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public void An_identifier_with_the_text_of_another_requirement_is_not_believed()
+        {
+            var found = Match(
+                [Requirement("X_01", "The gizmo is blue."), Requirement("X_02", "Every wibble has a long handle.")],
+                Id("X_02"),
+                Required("The gizmo is blue."),
+                Id("X_01"),
+                Required("Every wibble has a long handle."));
+
+            Assert.That(found, Is.EqualTo(new[] { ("X_01", 1, WordMatchKind.Text), ("X_02", 3, WordMatchKind.Text) }));
+        }
+
+        [Test]
+        public void An_identifier_with_a_text_that_no_requirement_has_is_believed()
+        {
+            var found = Match([Requirement("X_01", "The gizmo is blue.")], Id("X_01"), Required("Something that was written again."));
+
+            Assert.That(found, Is.EqualTo(new[] { ("X_01", 1, WordMatchKind.Identifier) }));
+        }
+
+        [Test]
         public void Without_identifiers_the_text_and_the_order_decide()
         {
             var found = Match(
@@ -176,23 +197,6 @@ namespace StandardsSage.Knowledge.Tests
             IReadOnlyList<RequirementRecord> requirements, params WordParagraph[] paragraphs) =>
             [.. WordMatcher.Match(requirements, paragraphs).Select(match => (match.Requirement.SourceId, match.Paragraph, match.Kind))];
 
-        private static RequirementRecord Requirement(string id, string text) => new()
-        {
-            Standard = "ECSS-X-ST-10",
-            Issue = "C",
-            Revision = 0,
-            Corrigendum = 0,
-            Number = null,
-            SourceId = id,
-            Kind = RequirementKind.Requirement,
-            Text = text,
-            TextHash = string.Empty,
-            Clause = null,
-            Status = StandardStatus.Active,
-            Change = null,
-            Flags = [],
-            Notes = [],
-            References = [],
-        };
+        private static RequirementRecord Requirement(string id, string text) => SyntheticRecord.Of(id, text);
     }
 }

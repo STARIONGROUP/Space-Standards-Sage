@@ -22,16 +22,19 @@ namespace StandardsSage.Knowledge.Query
 
         /// <summary>Initializes a new instance of the <see cref="Outline"/> class.</summary>
         /// <param name="standard">The standard.</param>
-        /// <param name="requirements">Its requirements.</param>
-        public Outline(StandardDesignation standard, IReadOnlyList<RequirementRecord> requirements)
+        /// <param name="document">Its requirements, with the titles of its clauses.</param>
+        public Outline(StandardDesignation standard, RequirementsDocument document)
         {
+            var requirements = document.Requirements;
+            var titles = document.Clauses.ToDictionary(clause => clause.Number, clause => clause.Title, StringComparer.Ordinal);
+
             foreach (var requirement in requirements)
             {
                 var deleted = requirement.Kind == RequirementKind.Deleted;
 
                 for (var clause = requirement.Clause; clause is not null; clause = RequirementNumber.ParentOf(clause))
                 {
-                    var counted = this.clauses.GetValueOrDefault(clause, new OutlineClause(clause, 0, 0));
+                    var counted = this.clauses.GetValueOrDefault(clause, new OutlineClause(clause, titles.GetValueOrDefault(clause), 0, 0));
 
                     this.clauses[clause] = deleted
                         ? counted with { Deleted = counted.Deleted + 1 }
@@ -65,6 +68,7 @@ namespace StandardsSage.Knowledge.Query
                 .Where(clause => IsAnnex(clause.Number) && RequirementNumber.ParentOf(clause.Number) is null)
                 .Select(annex => new OutlineAnnex(
                     annex.Number,
+                    annex.Title,
                     annex.Requirements,
                     annex.Deleted,
                     [.. this.references[annex.Number]],

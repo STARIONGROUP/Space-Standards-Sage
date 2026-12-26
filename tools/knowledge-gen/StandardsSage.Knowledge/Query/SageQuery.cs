@@ -351,6 +351,13 @@ namespace StandardsSage.Knowledge.Query
         private static RequirementRecord? Preferred(IEnumerable<RequirementRecord> records) =>
             records.OrderBy(record => record.Kind == RequirementKind.Deleted).FirstOrDefault();
 
+        /// <summary>Gives the titles that say what a clause is about.</summary>
+        /// <param name="document">The standard, with the titles of its clauses.</param>
+        /// <param name="clause">The clause, if there is one.</param>
+        /// <returns>Those of the clause and of the clauses above it, from the top, as far as they are known.</returns>
+        private static IReadOnlyList<ClauseTitle> TitlesOf(RequirementsDocument document, string? clause) =>
+            [.. document.Clauses.Where(title => RequirementNumber.IsWithin(clause, title.Number))];
+
         /// <summary>The designation of a standard as it is printed.</summary>
         /// <param name="standard">The standard.</param>
         /// <returns>The text for a citation.</returns>
@@ -445,8 +452,9 @@ namespace StandardsSage.Knowledge.Query
         /// <returns>The answer.</returns>
         private QueryResult<StandardAnswer> Describe(Located located)
         {
-            var requirements = this.RequirementsOf(located);
-            var outline = new Outline(located.Designation, requirements);
+            var document = this.DocumentOf(located.Edition, located.Designation);
+            var requirements = document.Requirements;
+            var outline = new Outline(located.Designation, document);
 
             return QueryResult<StandardAnswer>.Found(
                 new StandardAnswer
@@ -488,6 +496,7 @@ namespace StandardsSage.Knowledge.Query
                     Text = record.Text,
                     Notes = record.Notes,
                     Clause = record.Clause,
+                    Titles = TitlesOf(this.DocumentOf(located.Edition, located.Designation), record.Clause),
                     Change = record.Change,
                     Status = record.Status,
                     SupersededBy = located.Standard.SupersededBy,
@@ -534,7 +543,7 @@ namespace StandardsSage.Knowledge.Query
                 }
                 else
                 {
-                    var main = new Outline(located.Designation, records).Numbers
+                    var main = new Outline(located.Designation, this.DocumentOf(located.Edition, located.Designation)).Numbers
                         .Where(clause => RequirementNumber.ParentOf(clause) is null);
 
                     message += $" Its main clauses and annexes with requirements: {string.Join(", ", main)}.";
@@ -566,6 +575,7 @@ namespace StandardsSage.Knowledge.Query
                         Address = SageAddress.Clause(located.Edition, located.Designation, number),
                         Standard = located.Standard.Designation,
                         Number = number,
+                        Titles = TitlesOf(this.DocumentOf(located.Edition, located.Designation), number),
                         Warnings = [.. Supersession(located)],
                         Requirements =
                         [
@@ -582,7 +592,7 @@ namespace StandardsSage.Knowledge.Query
         private Miss NoClause(Located located, string number) => new(
             MissReason.Clause,
             $"{located.Designation.ToCitation()} has no clause or annex {number} with requirements.",
-            NearMatches.Clauses(new Outline(located.Designation, this.RequirementsOf(located)).Numbers, number));
+            NearMatches.Clauses(new Outline(located.Designation, this.DocumentOf(located.Edition, located.Designation)).Numbers, number));
 
         /// <summary>Says that no source knows a standard.</summary>
         /// <param name="manifest">What is installed.</param>
@@ -637,10 +647,17 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="edition">The edition.</param>
         /// <param name="standard">The standard.</param>
         /// <returns>The requirements, in the order of the standard.</returns>
-        private IReadOnlyList<RequirementRecord> RequirementsOf(EditionId edition, StandardDesignation standard) => this.documents.Get(
+        private IReadOnlyList<RequirementRecord> RequirementsOf(EditionId edition, StandardDesignation standard) =>
+            this.DocumentOf(edition, standard).Requirements;
+
+        /// <summary>Reads the requirements of a standard with the titles of its clauses.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The document.</returns>
+        private RequirementsDocument DocumentOf(EditionId edition, StandardDesignation standard) => this.documents.Get(
             this.layout.Requirements(edition, standard),
             RecordsJsonContext.Default.RequirementsDocument,
-            GeneratedFiles.IsCurrent).Requirements;
+            GeneratedFiles.IsCurrent);
 
         /// <summary>Says that an answer comes from the requirements of a standard.</summary>
         /// <param name="tier">The tier.</param>

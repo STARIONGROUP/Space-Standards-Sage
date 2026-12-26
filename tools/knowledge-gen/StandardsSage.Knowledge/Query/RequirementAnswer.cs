@@ -40,6 +40,12 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets the clause or annex the requirement sits in.</summary>
         public required string? Clause { get; init; }
 
+        /// <summary>
+        /// Gets the titles of the clause and of those above it, from the top: they tell what it is about. A title that is
+        /// not known is left out.
+        /// </summary>
+        public required IReadOnlyList<ClauseTitle> Titles { get; init; }
+
         /// <summary>Gets what the source says this revision did to the requirement.</summary>
         public required RequirementChange? Change { get; init; }
 

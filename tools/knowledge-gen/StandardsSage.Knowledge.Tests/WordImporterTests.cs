@@ -216,7 +216,7 @@ namespace StandardsSage.Knowledge.Tests
             File.WriteAllText(this.PathOf("ECSS-X-ST-20C.pdf"), "a pdf");
             File.WriteAllText(this.PathOf("damaged.zip"), "damaged");
             this.Word("other.docx");
-            new SyntheticWord().Save(this.PathOf("ECSS-X-ST-20C.docx"));
+            new SyntheticWord().Paragraph("heading 1", string.Empty).Save(this.PathOf("ECSS-X-ST-20C.docx"));
 
             Assert.Multiple(() =>
             {

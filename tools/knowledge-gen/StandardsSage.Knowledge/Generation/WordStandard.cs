@@ -36,6 +36,12 @@ namespace StandardsSage.Knowledge.Generation
         /// <summary>Gets how many paragraphs look like a requirement and are none of the edition.</summary>
         public required int Unknown { get; init; }
 
+        /// <summary>
+        /// Gets the clauses and annexes with requirements, and those above them, whose title was not found or is not
+        /// certain.
+        /// </summary>
+        public required IReadOnlyList<string> WithoutTitle { get; init; }
+
         /// <summary>Gets why the files could not be read; <c>null</c> when they could.</summary>
         public required string? Problem { get; init; }
     }

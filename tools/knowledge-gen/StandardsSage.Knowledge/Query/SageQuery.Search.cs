@@ -213,12 +213,15 @@ namespace StandardsSage.Knowledge.Query
         private SearchHit Hit(EditionId edition, StandardRecord standard, string sourceId, SearchQuestion asked)
         {
             var designation = StandardDesignation.Parse(standard.Designation);
-            var requirements = this.RequirementsOf(edition, designation);
+            var document = this.DocumentOf(edition, designation);
+            var requirements = document.Requirements;
             var record = requirements.FirstOrDefault(record => record.SourceId == sourceId)
                 ?? throw new KnowledgeUnreadableException(
                     $"The search index of {edition} does not belong to its requirements. {GeneratedFiles.Remedy}");
             var texts = record.Notes.Prepend(record.Text).ToList();
-            var terms = texts.SelectMany(Tokenizer.Terms).Select(term => term.Value)
+            var titles = TitlesOf(document, record.Clause);
+            var terms = texts.Concat(titles.Select(title => title.Title)).Append(standard.Title ?? string.Empty)
+                .SelectMany(Tokenizer.Terms).Select(term => term.Value)
                 .Append(record.Standard.ToLowerInvariant())
                 .ToHashSet(StringComparer.Ordinal);
 
@@ -226,10 +229,12 @@ namespace StandardsSage.Knowledge.Query
             {
                 Address = AddressOf(edition, designation, record, requirements),
                 Standard = standard.Designation,
+                StandardTitle = standard.Title,
                 Status = standard.Status,
                 Number = record.Number,
                 SourceId = record.SourceId,
                 Clause = record.Clause,
+                Titles = titles,
                 Kind = record.Kind,
                 Excerpt = Excerpt.Of(texts, asked.Weights.Keys.ToHashSet(StringComparer.Ordinal)),
                 Matched = [.. asked.MatchedBy(terms).Select(term => term.Text)],

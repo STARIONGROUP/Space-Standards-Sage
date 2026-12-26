@@ -35,7 +35,7 @@ namespace StandardsSage.Knowledge.Tests
         {
             this.home = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"standards-sage-generate-{Guid.NewGuid():N}"));
             this.layout = new SageLayout(this.home);
-            this.generator = new RequirementsGenerator(this.layout, new EarmReader());
+            this.generator = new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(this.layout, new WordReader()));
         }
 
         [TearDown]
@@ -62,6 +62,7 @@ namespace StandardsSage.Knowledge.Tests
                         "standards/ECSS-X-ST-10C-Rev.1/requirements.json",
                         "standards/ECSS-X-ST-20C-Rev.1-Corr.1/requirements.json",
                         "generation-report.json",
+                        "word-report.json",
                         "standards.json",
                     }));
                 Assert.That(result.Written.Select(file => File.Exists(file.FullName)), Is.All.True);
@@ -114,6 +115,7 @@ namespace StandardsSage.Knowledge.Tests
             Assert.Multiple(() =>
             {
                 SchemaCheck.Matches("standards.schema.json", this.layout.Standards(Edition));
+                SchemaCheck.Matches("word-report.schema.json", this.layout.WordReport(Edition));
 
                 foreach (var file in result.Written.Where(file => file.Name == SageLayout.RequirementsFileName))
                 {

@@ -18,6 +18,9 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets the designation of the standard.</summary>
         public required string Standard { get; init; }
 
+        /// <summary>Gets the title of the standard; <c>null</c> when it is not known.</summary>
+        public required string? StandardTitle { get; init; }
+
         /// <summary>Gets the status of the standard.</summary>
         public required StandardStatus Status { get; init; }
 
@@ -30,6 +33,12 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets the clause or annex, which can be the scope of a review.</summary>
         public required string? Clause { get; init; }
 
+        /// <summary>
+        /// Gets the titles of the clause and of those above it, from the top: they tell what it is about. A title that is
+        /// not known is left out.
+        /// </summary>
+        public required IReadOnlyList<ClauseTitle> Titles { get; init; }
+
         /// <summary>Gets what the requirement is.</summary>
         public required RequirementKind Kind { get; init; }
 
@@ -39,7 +48,7 @@ namespace StandardsSage.Knowledge.Query
         /// </summary>
         public required string Excerpt { get; init; }
 
-        /// <summary>Gets the words of the question that are in the requirement.</summary>
+        /// <summary>Gets the words of the question that are in the requirement or in the titles above it.</summary>
         public required IReadOnlyList<string> Matched { get; init; }
     }
 }
