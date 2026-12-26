@@ -105,6 +105,59 @@ namespace StandardsSage.Knowledge.Tests
             Assert.That((hit.Number, string.Join(' ', hit.Matched)), Is.EqualTo(("5.1a", "frobnicator color")));
         }
 
+        [TestCase("crates that were accepted", "accepted crates")]
+        [TestCase("accepting a crate", "accepting crate")]
+        public void Another_form_of_a_word_finds_the_same(string question, string matched)
+        {
+            var hit = this.query.Search(question).Value!.Hits.First();
+
+            Assert.That((hit.Number, string.Join(' ', hit.Matched.Order())), Is.EqualTo(("8.1a", matched)));
+        }
+
+        [Test]
+        public void The_long_form_finds_the_abbreviation()
+        {
+            var hits = this.query.Search("cradle test meetings").Value!.Hits;
+            var abbreviated = hits.Single(hit => hit.Number == "8.3a");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(abbreviated.Matched, Is.EqualTo(new[] { "cradle", "test", "meetings" }), "as they were asked");
+                Assert.That(hits.Select(hit => hit.Number), Is.EquivalentTo(new[] { "8.2a", "8.3a", "8.4a" }));
+            });
+        }
+
+        [TestCase("CTM")]
+        [TestCase("CTMs")]
+        public void The_abbreviation_finds_the_long_form(string question)
+        {
+            var answer = this.query.Search(question).Value!;
+            var inFull = answer.Hits.Single(hit => hit.Number == "8.4a");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inFull.Matched, Is.EqualTo(new[] { question }));
+                Assert.That(answer.Hits.Select(hit => hit.Number), Has.Some.EqualTo("8.3a"));
+                Assert.That((answer.Coverage, answer.Unmatched.Count), Is.EqualTo(((SearchCoverage?)null, 0)));
+            });
+        }
+
+        [Test]
+        public void A_part_of_a_long_form_does_not_stand_for_the_abbreviation()
+        {
+            Assert.That(this.query.Search("cradle meeting").Value!.Hits.Select(hit => hit.Number), Is.EquivalentTo(new[] { "8.2a", "8.4a" }));
+        }
+
+        [Test]
+        public void What_a_clause_is_about_counts_for_each_requirement_in_it()
+        {
+            var hits = this.query.Search("cellar paint").Value!.Hits.Select(hit => hit.Number);
+
+            // 9.2b says the same as 9.1a, and comes first since its clause is about the cellar. The door of that
+            // clause has none of the words, so it is no hit.
+            Assert.That(hits, Is.EqualTo(new[] { "9.2a", "9.2b", "9.1a" }));
+        }
+
         [Test]
         public void Only_as_many_hits_are_given_as_asked_for_and_all_are_counted()
         {
@@ -307,6 +360,14 @@ namespace StandardsSage.Knowledge.Tests
                         Row("6.5a", "X_51", "The wibble is closed.", "NOTE With a bolt."),
                         Row("6.6a", "X_61", "The gizmo is best kept dry.", type: "Recommendation"),
                         Row("6.7a", "X_71", "The wibble is as in ECSS-Y-ST-20."),
+                        Row("8.1a", "X_81", "The acceptance of the crate."),
+                        Row("8.2a", "X_82", "The cradle test meeting (CTM) is short."),
+                        Row("8.3a", "X_83", "The CTM is long."),
+                        Row("8.4a", "X_84", "A cradle test meeting is dull."),
+                        Row("9.1a", "X_91", "The paint is blue."),
+                        Row("9.2a", "X_92", "The cellar is dark."),
+                        Row("9.2b", "X_93", "The paint is blue."),
+                        Row("9.2c", "X_94", "The door is open."),
                         .. Enumerable.Range(1, 12).Select(number => Row($"7.{number}a", $"X_7_{number}", $"The gizmo has step {number}.")),
                         SyntheticEarm.Row("ECSS-Y-ST-20C", "5.1a", "Y_01", "The gizmo is square."),
                     ])

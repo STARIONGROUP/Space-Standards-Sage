@@ -19,9 +19,6 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>The most hits a search gives.</summary>
         public const int MaximumHits = 50;
 
-        /// <summary>How long an abbreviation is at most. A longer word in capitals is a word.</summary>
-        private const int MaximumAbbreviation = 6;
-
         /// <inheritdoc/>
         public QueryResult<SearchAnswer> Search(string question, SearchFilter? filter = null, int limit = 10, string? edition = null)
         {
@@ -55,12 +52,6 @@ namespace StandardsSage.Knowledge.Query
             return this.Search(
                 question, filter with { Status = filter.Status ?? SearchStatus.Active }, limit, id, source.Copyright, this.StandardsOf(id).Standards, []);
         }
-
-        /// <summary>Whether a word is an abbreviation, such as <c>FMEA</c>, or its plural.</summary>
-        /// <param name="word">The word, as it was typed.</param>
-        /// <returns><c>true</c> when it is short and has two capitals or more.</returns>
-        private static bool IsAbbreviation(string word) =>
-            word.Length <= MaximumAbbreviation && word.Count(char.IsUpper) > 1;
 
         /// <summary>Says what is known to be wrong with the hits.</summary>
         /// <param name="hits">How many hits there are.</param>
@@ -168,9 +159,9 @@ namespace StandardsSage.Knowledge.Query
                 SearchIndexJsonContext.Default.SearchIndexDocument,
                 document => document.SchemaVersion == SearchIndexDocument.CurrentSchemaVersion);
             var searched = standards.ToDictionary(standard => standard.Designation, StringComparer.Ordinal);
-            var asked = Tokenizer.Terms(question).DistinctBy(term => term.Value).ToList();
+            var asked = new SearchQuestion(question, index.Abbreviations);
             var ranked = index.Rank(
-                asked.Select(term => term.Value),
+                asked.Weights,
                 (standard, document) => searched.ContainsKey(standard.Designation)
                     && (filter.Kind is null || document.Kind == filter.Kind));
             var hits = ranked
@@ -178,8 +169,8 @@ namespace StandardsSage.Knowledge.Query
                 .Select(found => this.Hit(edition, searched[found.Standard.Designation], found.Document.Id, asked))
                 .ToList();
             var matched = hits.SelectMany(hit => hit.Matched).ToHashSet(StringComparer.Ordinal);
-            var unmatched = asked
-                .Where(term => (term.IsDesignation || IsAbbreviation(term.Text)) && !matched.Contains(term.Text))
+            var unmatched = asked.Terms
+                .Where(term => (term.IsDesignation || SearchQuestion.IsAbbreviation(term)) && !matched.Contains(term.Text))
                 .Select(term => term.Text)
                 .ToList();
 
@@ -200,10 +191,10 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="edition">The edition.</param>
         /// <param name="standard">The standard.</param>
         /// <param name="sourceId">The identifier of the requirement.</param>
-        /// <param name="asked">The terms of the question.</param>
+        /// <param name="asked">What the question looks for.</param>
         /// <returns>The hit.</returns>
         /// <exception cref="KnowledgeUnreadableException">The index names a requirement that is not there.</exception>
-        private SearchHit Hit(EditionId edition, StandardRecord standard, string sourceId, IReadOnlyList<SearchTerm> asked)
+        private SearchHit Hit(EditionId edition, StandardRecord standard, string sourceId, SearchQuestion asked)
         {
             var designation = StandardDesignation.Parse(standard.Designation);
             var requirements = this.RequirementsOf(edition, designation);
@@ -224,8 +215,8 @@ namespace StandardsSage.Knowledge.Query
                 SourceId = record.SourceId,
                 Clause = record.Clause,
                 Kind = record.Kind,
-                Excerpt = Excerpt.Of(texts, asked.Select(term => term.Value).ToHashSet(StringComparer.Ordinal)),
-                Matched = [.. asked.Where(term => terms.Contains(term.Value)).Select(term => term.Text)],
+                Excerpt = Excerpt.Of(texts, asked.Weights.Keys.ToHashSet(StringComparer.Ordinal)),
+                Matched = [.. asked.MatchedBy(terms).Select(term => term.Text)],
             };
         }
     }

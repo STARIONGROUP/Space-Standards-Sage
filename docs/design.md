@@ -37,8 +37,9 @@ Out of scope, by design:
 | VS Code extension | TypeScript, registers the bundled CLI as an MCP server for Copilot | Yes |
 | PDF text (only if a body that publishes PDFs is added; not planned) | Python `spec-extract` run through a provisioned `uv` | Yes |
 | Excel and Word input | `DocumentFormat.OpenXml` (MIT, Microsoft) | **New** |
+| Word stems for the search | `libstemmer.net` (MIT), the Snowball stemmer | **New** |
 
-That is the only new dependency. `DocumentFormat.OpenXml` reads both the EARM workbook and the Word versions of the standards, so one library covers both ECSS sources.
+Those are the only new dependencies. `DocumentFormat.OpenXml` reads both the EARM workbook and the Word versions of the standards, so one library covers both ECSS sources.
 
 Hypha's conventions carry over unchanged: block-scoped namespaces with `using` inside, one public type per file, SPDX headers and REUSE, deterministic output, no dashes as punctuation in prose, and the `GH<issue>` branch workflow into `development`.
 
@@ -303,6 +304,8 @@ A review verdict, or an observation such as "this requirement is ambiguous", has
 ### 6.2 Search
 
 A tokenised inverted index with BM25 ranking, built at generation time and loaded on first use. It is deterministic, needs no native library and no model, and the corpus is small enough to hold in memory: the inspected export has about 51,000 rows and 9.5 million characters of text. The AI client rephrases a topic into terms; Sage does not embed text or call a model. Superseded standards are left out unless asked for.
+
+The search matches words, not meaning, but it allows for how the standards write. The forms of a word are one term (accept, acceptance). An abbreviation and its long form find each other, for the abbreviations the edition itself explains, as in "work breakdown structure (WBS)". And the clause of a requirement counts a little, since a requirement often leaves out what its clause is about.
 
 Filters, the same list wherever search is described: standard, branch, discipline, kind, status. Branch and discipline are ECSS notions read from the identifier: in `ECSS-E-ST-10-02` the branch is `E` and the discipline is `E-10`. The normaliser stores both as fields on the standard in `standards.json`, so nothing parses identifiers at query time. The discipline filter takes the number (`E-10`); the EARM gives no discipline titles, so none is shown. The branch letters are read from the data, not listed in code. For a body without an equivalent, the fields stay empty.
 

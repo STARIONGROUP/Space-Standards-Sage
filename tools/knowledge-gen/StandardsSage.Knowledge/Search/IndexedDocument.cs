@@ -9,5 +9,6 @@ namespace StandardsSage.Knowledge.Search
     /// <param name="Id">The source's own identifier.</param>
     /// <param name="Kind">What it is.</param>
     /// <param name="Length">How many terms its text and notes have.</param>
-    internal sealed record IndexedDocument(string Id, RequirementKind Kind, int Length);
+    /// <param name="Clause">Its clause, counted through all standards from 0.</param>
+    internal sealed record IndexedDocument(string Id, RequirementKind Kind, int Length, int Clause);
 }
