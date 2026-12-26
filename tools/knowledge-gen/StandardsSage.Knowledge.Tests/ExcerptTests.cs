@@ -16,7 +16,7 @@ namespace StandardsSage.Knowledge.Tests
     [TestFixture]
     public class ExcerptTests
     {
-        private static readonly IReadOnlySet<string> Terms = new HashSet<string> { "gismo", "wibble" };
+        private static readonly IReadOnlySet<string> Terms = Tokenizer.Terms("gizmo wibble").Select(term => term.Value).ToHashSet();
 
         [Test]
         public void A_short_text_is_given_whole()

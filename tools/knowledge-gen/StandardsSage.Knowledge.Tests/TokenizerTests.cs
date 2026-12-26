@@ -15,12 +15,12 @@ namespace StandardsSage.Knowledge.Tests
     [TestFixture]
     public class TokenizerTests
     {
-        [TestCase("The lever, and a WIBBLE!", "lever wibble", Description = "case, punctuation and common words")]
-        [TestCase("levers batteries analyses processes boxes switches", "lever battery analysis process box switch")]
-        [TestCase("mass apparatus analysis gas bus", "mass apparatus analysis gas bus", Description = "a singular that ends in s")]
-        [TestCase("organization organisation gizmo", "organisation organisation gismo", Description = "both spellings give one term")]
+        [TestCase("The lever, and a WIDGET!", "lever widget", Description = "case, punctuation and common words")]
+        [TestCase("levers batteries analyses processes boxes switches", "lever batteri analysi process box switch")]
+        [TestCase("mass apparatus analysis gas bus", "mass apparatus analysi gas bus", Description = "a singular that ends in s")]
+        [TestCase("organization organisation gizmo", "organis organis gismo", Description = "both spellings give one term")]
         [TestCase("on-board on\u2011board onboard", "board onboard board onboard onboard")]
-        [TestCase("clause 5.2.1a, or 5.2.1.", "clause 5.2.1a 5.2.1")]
+        [TestCase("item 5.2.1a, or 5.2.1.", "item 5.2.1a 5.2.1")]
         [TestCase("\u00B5m caf\u00E9", "\u03BCm caf\u00E9", Description = "letters outside ASCII")]
         [TestCase("- , . \u2014", "")]
         public void A_text_gives_its_terms(string text, string expected)
@@ -54,10 +54,42 @@ namespace StandardsSage.Knowledge.Tests
             Assert.That(Terms(one), Is.Not.EqualTo(Terms(other)));
         }
 
-        [TestCase("packaging engagement literal diskette parameter program", "packaging engagement literal diskette parameter program")]
-        public void A_word_that_only_looks_like_one_with_two_spellings_is_left_alone(string text, string expected)
+        [TestCase("engagement", "engaugement")]
+        [TestCase("literal", "litreal")]
+        [TestCase("diskette", "discette")]
+        [TestCase("parameter", "parametre")]
+        public void A_word_that_only_looks_like_one_with_two_spellings_is_left_alone(string word, string changed)
         {
-            Assert.That(Terms(text), Is.EqualTo(expected));
+            Assert.That(Terms(word), Is.Not.EqualTo(Terms(changed)));
+        }
+
+        [TestCase("accept accepts accepted accepting acceptance")]
+        [TestCase("metal metals metallic")]
+        [TestCase("verify verifies verified verifying")]
+        [TestCase("organise organised organisation organization")]
+        public void The_forms_of_a_word_give_one_term(string forms)
+        {
+            Assert.That(Terms(forms).Split(' ').Distinct().Count(), Is.EqualTo(1));
+        }
+
+        [TestCase("accept", "except")]
+        [TestCase("test", "text")]
+        [TestCase("contract", "contact")]
+        [TestCase("verify", "version")]
+        public void Other_words_stay_apart(string one, string other)
+        {
+            Assert.That(Terms(one), Is.Not.EqualTo(Terms(other)));
+        }
+
+        [Test]
+        public void Texts_split_at_the_same_time_give_their_own_terms()
+        {
+            string[] words = ["accepted", "gizmos", "organisation", "verified", "levers"];
+            var expected = words.Select(Terms).ToList();
+
+            Assert.That(
+                Enumerable.Range(0, 20000).AsParallel().All(index => Terms(words[index % words.Length]) == expected[index % words.Length]),
+                Is.True);
         }
 
         [TestCase("ECSS-X-ST-10-02")]
@@ -74,7 +106,7 @@ namespace StandardsSage.Knowledge.Tests
         [Test]
         public void A_term_says_where_and_how_it_is_written()
         {
-            Assert.That(Tokenizer.Terms("The Wibbles").Single(), Is.EqualTo(new SearchTerm("wibble", "Wibbles", 4, false)));
+            Assert.That(Tokenizer.Terms("The Levers").Single(), Is.EqualTo(new SearchTerm("lever", "Levers", 4, false)));
         }
 
         private static string Terms(string text) => string.Join(' ', Tokenizer.Terms(text).Select(term => term.Value));

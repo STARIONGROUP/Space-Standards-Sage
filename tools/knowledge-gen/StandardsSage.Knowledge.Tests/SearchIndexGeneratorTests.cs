@@ -66,12 +66,12 @@ namespace StandardsSage.Knowledge.Tests
             {
                 Assert.That(result.Written.Single().FullName, Is.EqualTo(this.layout.SearchIndex(Edition).FullName));
                 Assert.That(File.ReadAllText(result.Written.Single().FullName), Is.EqualTo(
-                    "{\"schemaVersion\":\"1.0.0\",\"edition\":\"ecss-2026-02-03\",\"standards\":["
-                    + "{\"designation\":\"ECSS-X-ST-10C\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":1}]},"
-                    + "{\"designation\":\"ECSS-X-ST-10C-Rev.1\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":5},"
-                    + "{\"id\":\"X_04\",\"kind\":\"recommendation\",\"length\":2}]}],"
+                    "{\"schemaVersion\":\"2.0.0\",\"edition\":\"ecss-2026-02-03\",\"standards\":["
+                    + "{\"designation\":\"ECSS-X-ST-10C\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":1,\"clause\":0}]},"
+                    + "{\"designation\":\"ECSS-X-ST-10C-Rev.1\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":5,\"clause\":1},"
+                    + "{\"id\":\"X_04\",\"kind\":\"recommendation\",\"length\":2,\"clause\":1}]}],\"abbreviations\":{},"
                     + "\"terms\":{\"ecss-x-st-10\":[0,1,1,1,1,1],\"ecss-x-st-20\":[2,1],\"gismo\":[0,1,1,2],\"note\":[1,1],\"one\":[1,1],"
-                    + "\"wibble\":[1,1,1,1]}}\n"));
+                    + "\"wibbl\":[1,1,1,1]}}\n"));
             });
         }
 

@@ -8,6 +8,9 @@ namespace StandardsSage.Knowledge.Search
     using System.Collections.Generic;
     using System.Linq;
     using System.Text.RegularExpressions;
+    using System.Threading;
+
+    using Snowball;
 
     /// <summary>
     /// Splits a text into the terms that are indexed. A question is split in the same way, so what matters is
@@ -55,6 +58,9 @@ namespace StandardsSage.Knowledge.Search
             ["gage"] = "gauge",
             ["liter"] = "litre",
         }.ToFrozenDictionary(StringComparer.Ordinal);
+
+        /// <summary>Takes the endings off a word. It keeps the word it works on, so each thread has its own.</summary>
+        private static readonly ThreadLocal<EnglishStemmer> Stemmer = new(() => new EnglishStemmer());
 
         /// <summary>Gives the terms of a text, in order.</summary>
         /// <param name="text">The text.</param>
@@ -106,7 +112,7 @@ namespace StandardsSage.Knowledge.Search
             var term = Singular(Spellings.Aggregate(
                 lower, (spelled, pair) => spelled.Replace(pair.From, pair.To, StringComparison.Ordinal)));
 
-            return WholeWords.GetValueOrDefault(term, term);
+            return Stem(WholeWords.GetValueOrDefault(term, term));
         }
 
         /// <summary>Turns a plural into its singular, in the regular cases.</summary>
@@ -133,6 +139,14 @@ namespace StandardsSage.Knowledge.Search
 
             return Ends("sses") || Ends("xes") || Ends("ches") || Ends("shes") ? word[..^2] : word[..^1];
         }
+
+        /// <summary>
+        /// Gives the stem of a word, so that "accept", "accepted" and "acceptance" are one term. A stem need not
+        /// be a word.
+        /// </summary>
+        /// <param name="word">The word, in lower case.</param>
+        /// <returns>The stem, or the word itself when it has anything but the letters of English.</returns>
+        private static string Stem(string word) => word.All(char.IsAsciiLetterLower) ? Stemmer.Value!.Stem(word) : word;
 
         /// <summary>
         /// The name of a standard, with at least two hyphens and a number, or a word. A number keeps its dots, so
