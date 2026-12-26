@@ -66,7 +66,7 @@ namespace StandardsSage.Knowledge.Tests
             {
                 Assert.That(result.Written.Single().FullName, Is.EqualTo(this.layout.SearchIndex(Edition).FullName));
                 Assert.That(File.ReadAllText(result.Written.Single().FullName), Is.EqualTo(
-                    "{\"schemaVersion\":\"2.0.0\",\"edition\":\"ecss-2026-02-03\",\"standards\":["
+                    "{\"schemaVersion\":\"1.0.0\",\"edition\":\"ecss-2026-02-03\",\"standards\":["
                     + "{\"designation\":\"ECSS-X-ST-10C\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":1,\"clause\":0}]},"
                     + "{\"designation\":\"ECSS-X-ST-10C-Rev.1\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":5,\"clause\":1},"
                     + "{\"id\":\"X_04\",\"kind\":\"recommendation\",\"length\":2,\"clause\":1}]}],\"abbreviations\":{},"

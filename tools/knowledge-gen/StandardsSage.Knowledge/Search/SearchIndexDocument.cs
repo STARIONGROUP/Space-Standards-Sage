@@ -19,7 +19,7 @@ namespace StandardsSage.Knowledge.Search
     internal sealed record SearchIndexDocument
     {
         /// <summary>The version of the document's shape, and of how a text is split into terms.</summary>
-        public const string CurrentSchemaVersion = "2.0.0";
+        public const string CurrentSchemaVersion = "1.0.0";
 
         /// <summary>Gets the version of the document's shape.</summary>
         public string SchemaVersion { get; init; } = CurrentSchemaVersion;
