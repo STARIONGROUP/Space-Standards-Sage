@@ -39,7 +39,7 @@ namespace StandardsSage.Knowledge.Tests
             var read = this.Read(new SyntheticWord()
                 .Paragraph("ECSS_IEPUID", " ECSS-X-ST-10_01 ")
                 .Paragraph("require:level1", Run("The gizmo"), new Run(new Break()), new Run(new TabChar()), Run("is"), new Run(new NoBreakHyphen()), Run("blue."))
-                .Paragraph("heading 2", "  ")
+                .Paragraph("a", "  ")
                 .Add(new Paragraph(new ParagraphProperties(new ParagraphStyleId { Val = "NOTE1" }), Run("Without a name.")))
                 .Add(new Paragraph(Run("Without a style."))));
 
@@ -50,6 +50,23 @@ namespace StandardsSage.Knowledge.Tests
                 new WordParagraph("note1", "Without a name.", false),
                 new WordParagraph(string.Empty, "Without a style.", false),
             }));
+        }
+
+        [Test]
+        public void A_numbered_heading_without_text_is_kept_because_word_counts_it()
+        {
+            var deleted = new SyntheticWord();
+            var read = this.Read(deleted
+                .Paragraph("heading 2", "  ")
+                .Paragraph("Annex1", string.Empty)
+                .Paragraph("heading 0", string.Empty)
+                .Paragraph("a", string.Empty)
+                .Add(WithDeletedEnd(deleted.Make("heading 3"))));
+
+            Assert.That(
+                read.Select(paragraph => (paragraph.Style, paragraph.Text)),
+                Is.EqualTo(new[] { ("heading2", string.Empty), ("annex1", string.Empty) }),
+                "one whose end was deleted too is gone");
         }
 
         [Test]
@@ -174,6 +191,20 @@ namespace StandardsSage.Knowledge.Tests
                 document.AddMainDocumentPart();
             }
 
+            var bodiless = new FileInfo(System.IO.Path.Combine(this.folder.FullName, "bodiless.docx"));
+
+            using (var document = WordprocessingDocument.Create(bodiless.FullName, WordprocessingDocumentType.Document))
+            {
+                document.AddMainDocumentPart().Document = new Document();
+            }
+
+            var partless = new SyntheticWord().Paragraph("a", "The gizmo is blue.").Save(System.IO.Path.Combine(this.folder.FullName, "partless.docx"));
+
+            using (var archive = ZipFile.Open(partless.FullName, ZipArchiveMode.Update))
+            {
+                archive.GetEntry("word/document.xml")!.Delete();
+            }
+
             var cut = new SyntheticWord().Paragraph("a", "The gizmo is blue.").Save(System.IO.Path.Combine(this.folder.FullName, "cut.docx"));
 
             using (var archive = ZipFile.Open(cut.FullName, ZipArchiveMode.Update))
@@ -187,6 +218,8 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(() => new WordReader().Read(cut), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("'cut.docx'"));
                 Assert.That(() => new WordReader().Read(text), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("'text.docx'"));
                 Assert.That(() => new WordReader().Read(empty), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("'empty.docx'"));
+                Assert.That(() => new WordReader().Read(bodiless), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("'bodiless.docx' holds no document"));
+                Assert.That(() => new WordReader().Read(partless), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("'partless.docx'"));
             });
         }
 

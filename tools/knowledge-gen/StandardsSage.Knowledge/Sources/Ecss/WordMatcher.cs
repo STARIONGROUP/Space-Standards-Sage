@@ -40,7 +40,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             var others = Enumerable.Range(0, paragraphs.Count)
                 .Where(index => !IsRequirement(paragraphs[index]) && !paragraphs[index].IsInTable).ToList();
 
-            var found = ByIdentifier(requirements, paragraphs, styled);
+            var found = ByIdentifier(requirements, paragraphs, styled, wanted, there);
 
             Fill(found, wanted, there, styled, WordMatchKind.Text, (one, other) => one.IsSame(other) ? 1 : 0);
 
@@ -65,13 +65,22 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             return paragraph.Style == RequirementStyle;
         }
 
-        /// <summary>Finds the requirements that have their identifier printed.</summary>
+        /// <summary>
+        /// Finds the requirements that have their identifier printed. A file can print the identifier of one requirement
+        /// with the text of another, and then the text is right: that is what the EARM has too.
+        /// </summary>
         /// <param name="requirements">The requirements.</param>
         /// <param name="paragraphs">The paragraphs.</param>
         /// <param name="styled">The places of the paragraphs that are a requirement.</param>
+        /// <param name="wanted">The wording of each requirement.</param>
+        /// <param name="there">The wording of each paragraph.</param>
         /// <returns>For the place of each requirement found, the place of its paragraph.</returns>
         private static Dictionary<int, (int Place, WordMatchKind Kind)> ByIdentifier(
-            IReadOnlyList<RequirementRecord> requirements, IReadOnlyList<WordParagraph> paragraphs, List<int> styled)
+            IReadOnlyList<RequirementRecord> requirements,
+            IReadOnlyList<WordParagraph> paragraphs,
+            List<int> styled,
+            List<Wording> wanted,
+            List<Wording> there)
         {
             var places = new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -86,7 +95,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             {
                 var before = place - 1;
 
-                if (before >= 0 && paragraphs[before].Style == IdentifierStyle && places.TryGetValue(paragraphs[before].Text, out var index))
+                if (before >= 0 && paragraphs[before].Style == IdentifierStyle && places.TryGetValue(paragraphs[before].Text, out var index)
+                    && (wanted[index].Likeness(there[place]) >= Alike || !wanted.Exists(there[place].IsSame)))
                 {
                     found.TryAdd(index, (place, WordMatchKind.Identifier));
                 }

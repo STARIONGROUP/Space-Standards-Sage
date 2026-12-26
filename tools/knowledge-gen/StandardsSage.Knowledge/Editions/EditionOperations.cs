@@ -158,8 +158,8 @@ namespace StandardsSage.Knowledge.Editions
         }
 
         /// <summary>
-        /// Imports documents of standards into an installed edition, such as the Word files of ECSS, and reports how well
-        /// they fit its requirements.
+        /// Imports documents of standards into an installed edition, such as the Word files of ECSS, generates its
+        /// knowledge with them, and reports how well they fit its requirements.
         /// </summary>
         /// <param name="request">
         /// The file or package, the licence acceptance, and the edition; <c>null</c> for the default one.
@@ -169,7 +169,7 @@ namespace StandardsSage.Knowledge.Editions
         /// <returns>What was imported, and how well every document of the edition fits.</returns>
         /// <exception cref="SourceRefusedException">Nothing can be imported.</exception>
         /// <exception cref="EditionOperationException">
-        /// The edition is not installed, the report cannot be made, or another operation is under way.
+        /// The edition is not installed, its knowledge cannot be generated, or another operation is under way.
         /// </exception>
         public async Task<DocumentsSetup> ImportDocumentsAsync(
             ImportRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -188,11 +188,18 @@ namespace StandardsSage.Knowledge.Editions
             this.manifests.Write(manifest.WithEdition(
                 manifest.Editions.Single(installed => installed.Edition == edition.ToString()).WithDocuments(import.Imported)));
 
-            var build = await this.builder.BuildAsync(edition, WordReportGenerator.ArtifactName, cancellationToken: cancellationToken);
+            var build = await this.builder.BuildAsync(edition, artifact: null, progress, cancellationToken);
 
             if (build.Refusal is { } refusal)
             {
-                throw new EditionOperationException($"the documents are imported, but they could not be compared: {refusal.Reason}");
+                throw new EditionOperationException($"the documents are imported, but the knowledge could not be generated with them: {refusal.Reason}");
+            }
+
+            // What there is then is from before the import.
+            if (build.Artifacts.FirstOrDefault(each => each.Result.Outcome == GenerationOutcome.Skipped) is { } skipped)
+            {
+                throw new EditionOperationException(
+                    $"the documents are imported, but the knowledge could not be generated with them: {skipped.Result.Reason}");
             }
 
             return new DocumentsSetup(edition, import, GeneratedFiles.Read(

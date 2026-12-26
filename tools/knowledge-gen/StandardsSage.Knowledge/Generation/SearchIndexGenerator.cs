@@ -68,7 +68,7 @@ namespace StandardsSage.Knowledge.Generation
                     {
                         cancellationToken.ThrowIfCancellationRequested();
 
-                        return GeneratedFiles.Requirements(this.layout, edition, StandardDesignation.Parse(standard.Designation));
+                        return (standard.Title, GeneratedFiles.Requirements(this.layout, edition, StandardDesignation.Parse(standard.Designation)));
                     }));
             }
             catch (KnowledgeUnreadableException exception)

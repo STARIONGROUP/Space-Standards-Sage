@@ -118,7 +118,7 @@ namespace StandardsSage.Tools.Tests
             {
                 Assert.That((import.ExitCode, early.ExitCode, generate.ExitCode, query.ExitCode), Is.EqualTo((0, 1, 0, 0)));
                 Assert.That(import.Output, Does.Contain($"generate --edition {Edition}"));
-                Assert.That(listed.Output, Does.Contain("not requirements, word-report, search-index"));
+                Assert.That(listed.Output, Does.Contain("not requirements, search-index"));
                 Assert.That(generate.Output, Does.Contain("generated requirements").And.Contain("generated search-index"));
             });
         }
@@ -188,6 +188,7 @@ namespace StandardsSage.Tools.Tests
                 Assert.That(Flat(run.Output), Does.Contain("Not imported: 'notes.docx' is not named after a standard"));
                 Assert.That(Flat(run.Output), Does.Contain("ECSS-X-ST-10C: 7 of 8 requirements not found: 5.1b, 5.1c, 5.1d, 5.1e, 5.1f and 2 more"));
                 Assert.That(Flat(run.Output), Does.Contain("In the 2 standards with a Word file, 2 of 9 requirements are found. 0 current standards"));
+                Assert.That(Flat(run.Output), Does.Contain("4 of their clauses have no title that is certain."), "5 and 5.1 in both");
                 Assert.That(Flat(damaged.Output), Does.Contain("ECSS-X-ST-20C: 'X Annex A.docx' cannot be read"));
                 Assert.That(Flat(damaged.Output), Does.Not.Contain("ECSS-X-ST-10C:"), "only what was imported now is told");
             });
@@ -224,7 +225,7 @@ namespace StandardsSage.Tools.Tests
                 Assert.That(
                     editions.Select(edition => (edition.GetProperty("edition").GetString(), edition.GetProperty("isDefault").GetBoolean())),
                     Is.EqualTo(new[] { (Edition, true), (Older, false) }));
-                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, true, true }));
+                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, true }));
                 Assert.That(editions[0].GetProperty("totals").GetProperty("recordsWritten").GetInt32(), Is.EqualTo(2));
                 Assert.That(editions[0].GetProperty("source").GetProperty("verified").GetBoolean(), Is.False);
             });

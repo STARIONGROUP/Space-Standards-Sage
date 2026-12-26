@@ -22,6 +22,12 @@ namespace StandardsSage.Knowledge.Records
         /// <summary>Gets the designation of the standard.</summary>
         public required string Designation { get; init; }
 
+        /// <summary>
+        /// Gets the titles of the clauses and annexes that hold requirements, and of those above them, in the order of the
+        /// standard. A title that is not known is not in it, so it is empty until the Word file is read.
+        /// </summary>
+        public required IReadOnlyList<ClauseTitle> Clauses { get; init; }
+
         /// <summary>Gets the requirements, in the order of the standard.</summary>
         public required IReadOnlyList<RequirementRecord> Requirements { get; init; }
     }

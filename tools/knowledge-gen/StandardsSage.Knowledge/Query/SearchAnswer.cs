@@ -13,7 +13,7 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets the best hits, best first. They are not a complete list of what treats the topic.</summary>
         public required IReadOnlyList<SearchHit> Hits { get; init; }
 
-        /// <summary>Gets how many requirements hold any word of the question.</summary>
+        /// <summary>Gets how many requirements hold any word of the question, or have one in the titles above them.</summary>
         public required int Total { get; init; }
 
         /// <summary>

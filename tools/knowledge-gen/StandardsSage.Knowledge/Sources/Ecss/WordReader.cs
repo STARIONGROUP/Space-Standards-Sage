@@ -24,7 +24,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <summary>Reads the paragraphs, in the order of the document.</summary>
         /// <param name="file">The file, in the newer format of Word (<c>.docx</c>).</param>
         /// <returns>
-        /// The paragraphs that hold text, with every tracked change accepted. A cross-reference gives the text it
+        /// The paragraphs that hold text, and the numbered headings without any, with every tracked change accepted. A cross-reference gives the text it
         /// shows.
         /// </returns>
         /// <exception cref="SourceRefusedException">It is not a Word file, or it is damaged.</exception>
@@ -37,24 +37,64 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var document = WordprocessingDocument.Open(stream, isEditable: false);
 
-                var main = document.MainDocumentPart;
-
-                if (main?.Document?.Body is not { } body)
+                if (document.MainDocumentPart is not { } main)
                 {
                     throw new SourceRefusedException($"'{file.Name}' holds no document");
                 }
 
                 var walk = new Walk(StyleNames(main));
-                walk.Visit(body, isInTable: false);
+
+                foreach (var block in Blocks(main, file.Name))
+                {
+                    walk.Visit(block, isInTable: false);
+                }
+
                 walk.End();
 
                 return walk.Paragraphs;
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or XmlException
-                or OpenXmlPackageException or UnauthorizedAccessException or FormatException)
+                or OpenXmlPackageException or UnauthorizedAccessException or FormatException or InvalidOperationException)
             {
                 throw new SourceRefusedException($"'{file.Name}' cannot be read as a Word file: {exception.Message}", exception);
             }
+        }
+
+        /// <summary>
+        /// Reads the parts of the body one by one. A standard is large, and the tree of a whole one is mostly work for the
+        /// memory.
+        /// </summary>
+        /// <param name="main">The document.</param>
+        /// <param name="name">The name of the file.</param>
+        /// <returns>The paragraphs, the tables and what else is directly in the body.</returns>
+        /// <exception cref="SourceRefusedException">It has no body.</exception>
+        private static IEnumerable<OpenXmlElement> Blocks(MainDocumentPart main, string name)
+        {
+            using var reader = OpenXmlReader.Create(main);
+
+            do
+            {
+                // What comes before the body is not text.
+                if (!reader.Read())
+                {
+                    throw new SourceRefusedException($"'{name}' holds no document");
+                }
+            }
+            while (reader.ElementType != typeof(Body));
+
+            if (!reader.ReadFirstChild())
+            {
+                yield break;
+            }
+
+            do
+            {
+                if (reader.LoadCurrentElement() is { } block)
+                {
+                    yield return block;
+                }
+            }
+            while (reader.ReadNextSibling());
         }
 
         /// <summary>Reads the names of the styles.</summary>
@@ -148,7 +188,11 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 if (this.carried is { } alone)
                 {
                     this.carried = null;
-                    this.Keep(alone);
+
+                    if (!string.IsNullOrWhiteSpace(alone.Text))
+                    {
+                        this.Keep(alone);
+                    }
                 }
             }
 
@@ -187,11 +231,13 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 this.carried = around;
             }
 
-            /// <summary>Keeps a paragraph, if it holds text.</summary>
+            /// <summary>Keeps a paragraph if it holds text, or if it is a heading: Word numbers one without text too.</summary>
             /// <param name="paragraph">The paragraph, with its text as it is in the file.</param>
             private void Keep(WordParagraph paragraph)
             {
-                if (TextForm.Stored(paragraph.Text) is { Length: > 0 } stored)
+                var stored = TextForm.Stored(paragraph.Text);
+
+                if (stored.Length > 0 || WordHeading.Of(paragraph.Style) is not null)
                 {
                     this.Paragraphs.Add(paragraph with { Text = stored });
                 }

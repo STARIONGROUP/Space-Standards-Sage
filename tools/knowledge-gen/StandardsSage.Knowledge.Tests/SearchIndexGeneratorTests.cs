@@ -51,7 +51,7 @@ namespace StandardsSage.Knowledge.Tests
                     SyntheticEarm.Row("ECSS-X-ST-10C", "5.1a", "X_01", "The gizmo.", project: "ECSS - Superseded v1.0"))
                 .Save(Path.Combine(sources.FullName, EcssSource.WorkbookFileName));
 
-            await new RequirementsGenerator(this.layout, new EarmReader()).GenerateAsync(Edition);
+            await new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(this.layout, new WordReader())).GenerateAsync(Edition);
         }
 
         [TearDown]
@@ -71,8 +71,31 @@ namespace StandardsSage.Knowledge.Tests
                     + "{\"designation\":\"ECSS-X-ST-10C-Rev.1\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":5,\"clause\":1},"
                     + "{\"id\":\"X_04\",\"kind\":\"recommendation\",\"length\":2,\"clause\":1}]}],\"abbreviations\":{},"
                     + "\"terms\":{\"ecss-x-st-10\":[0,1,1,1,1,1],\"ecss-x-st-20\":[2,1],\"gismo\":[0,1,1,2],\"note\":[1,1],\"one\":[1,1],"
-                    + "\"wibbl\":[1,1,1,1]}}\n"));
+                    + "\"wibbl\":[1,1,1,1]},\"titleTerms\":{},\"titleLengths\":[0,0]}\n"));
             });
+        }
+
+        [Test]
+        public async Task The_index_holds_the_titles_above_each_clause()
+        {
+            var word = this.layout.Word(Edition, StandardDesignation.Parse("ECSS-X-ST-10C-Rev.1"));
+            word.Create();
+            new SyntheticWord()
+                .Paragraph("Subtitle", "Gizmo care")
+                .Paragraph("heading 1", "Scope")
+                .Paragraph("heading 1", "References")
+                .Paragraph("heading 1", "Terms")
+                .Paragraph("heading 1", "Symbols")
+                .Paragraph("heading 1", "Wibbles")
+                .Paragraph("heading 2", "A gizmo")
+                .Paragraph("require:level1", "The gizmo and the gizmo.")
+                .Save(Path.Combine(word.FullName, "a.docx"));
+            await new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(this.layout, new WordReader())).GenerateAsync(Edition);
+
+            var result = await this.generator.GenerateAsync(Edition);
+
+            Assert.That(await File.ReadAllTextAsync(result.Written.Single().FullName), Does.EndWith(
+                "\"titleTerms\":{\"care\":[1,1],\"gismo\":[1,2],\"wibbl\":[1,1]},\"titleLengths\":[0,4]}\n"));
         }
 
         [Test]

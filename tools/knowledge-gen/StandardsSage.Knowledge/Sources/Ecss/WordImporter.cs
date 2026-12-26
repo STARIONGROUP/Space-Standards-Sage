@@ -285,7 +285,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 await CopyAsync(file, prepared, cancellationToken);
             }
 
-            if (this.reader.Read(prepared).Count == 0)
+            if (this.reader.Read(prepared).All(paragraph => paragraph.Text.Length == 0))
             {
                 throw new SourceRefusedException($"'{file.Name}' holds no text");
             }

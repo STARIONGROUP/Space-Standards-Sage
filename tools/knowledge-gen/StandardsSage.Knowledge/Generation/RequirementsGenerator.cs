@@ -17,8 +17,9 @@ namespace StandardsSage.Knowledge.Generation
     using StandardsSage.Knowledge.Sources.Ecss;
 
     /// <summary>
-    /// Generates the requirements of an ECSS edition from its EARM workbook: <c>standards.json</c>, a
-    /// <c>requirements.json</c> per standard, and <c>generation-report.json</c>.
+    /// Generates the requirements of an ECSS edition from its EARM workbook, with the titles of the Word files that were
+    /// imported: <c>standards.json</c>, a <c>requirements.json</c> per standard, <c>generation-report.json</c> and
+    /// <c>word-report.json</c>.
     /// </summary>
     public sealed class RequirementsGenerator : ISageGenerator
     {
@@ -31,16 +32,22 @@ namespace StandardsSage.Knowledge.Generation
         /// <summary>Reads the workbook.</summary>
         private readonly IEarmReader reader;
 
+        /// <summary>Adds what the Word files have.</summary>
+        private readonly WordEnrichment wordFiles;
+
         /// <summary>Initializes a new instance of the <see cref="RequirementsGenerator"/> class.</summary>
         /// <param name="layout">Says where the files are.</param>
         /// <param name="reader">Reads the workbook.</param>
-        public RequirementsGenerator(ISageLayout layout, IEarmReader reader)
+        /// <param name="wordFiles">Adds what the Word files have.</param>
+        public RequirementsGenerator(ISageLayout layout, IEarmReader reader, WordEnrichment wordFiles)
         {
             ArgumentNullException.ThrowIfNull(layout);
             ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(wordFiles);
 
             this.layout = layout;
             this.reader = reader;
+            this.wordFiles = wordFiles;
         }
 
         /// <summary>Gets what this generator produces: <see cref="ArtifactName"/>.</summary>
@@ -49,7 +56,7 @@ namespace StandardsSage.Knowledge.Generation
         /// <summary>Gets where this generator sits in a full run: first, since the others read what it writes.</summary>
         public int Order => 10;
 
-        /// <summary>Generates the requirements of each standard of an edition, the list of the standards and the report.</summary>
+        /// <summary>Generates the requirements of each standard of an edition, the list of the standards and the reports.</summary>
         /// <param name="edition">The edition.</param>
         /// <param name="cancellationToken">Cancels the generation.</param>
         /// <returns>
@@ -79,6 +86,8 @@ namespace StandardsSage.Knowledge.Generation
                 throw new GenerationRefusedException(exception.Message, exception);
             }
 
+            (earm, var report) = this.wordFiles.Enrich(edition, earm, cancellationToken);
+
             var json = RecordsJsonContext.Readable;
             var written = new List<FileInfo>();
 
@@ -96,6 +105,10 @@ namespace StandardsSage.Knowledge.Generation
             written.Add(await WriteAsync(
                 this.layout.GenerationReport(edition),
                 RecordsJsonContext.Render(earm.Report, json.GenerationReport),
+                cancellationToken));
+            written.Add(await WriteAsync(
+                this.layout.WordReport(edition),
+                RecordsJsonContext.Render(report, json.WordReport),
                 cancellationToken));
             written.Add(await WriteAsync(
                 this.layout.Standards(edition),

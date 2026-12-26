@@ -14,8 +14,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <summary>Reads the paragraphs, in the order of the document.</summary>
         /// <param name="file">The file, in the newer format of Word (<c>.docx</c>).</param>
         /// <returns>
-        /// The paragraphs that hold text, with every tracked change accepted. A cross-reference gives the text it
-        /// shows.
+        /// The paragraphs that hold text, and the numbered headings without any, with every tracked change accepted. A
+        /// cross-reference gives the text it shows.
         /// </returns>
         /// <exception cref="SourceRefusedException">It is not a Word file, or it is damaged.</exception>
         IReadOnlyList<WordParagraph> Read(FileInfo file);

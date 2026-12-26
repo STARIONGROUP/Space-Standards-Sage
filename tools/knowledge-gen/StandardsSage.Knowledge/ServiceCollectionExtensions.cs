@@ -47,13 +47,13 @@ namespace StandardsSage.Knowledge
             services.AddSingleton<IWordReader, WordReader>();
             services.AddSingleton<ILegacyWordConverter, LegacyWordConverter>();
             services.AddSingleton<WordImporter>();
+            services.AddSingleton<WordEnrichment>();
 
             // Registered as a collection: one source per body.
             services.AddSingleton<IStandardsSource, EcssSource>();
 
             // Registered as a collection: one generator per artifact.
             services.AddSingleton<ISageGenerator, RequirementsGenerator>();
-            services.AddSingleton<ISageGenerator, WordReportGenerator>();
             services.AddSingleton<ISageGenerator, SearchIndexGenerator>();
             services.AddSingleton<ISageBuilder, SageBuilder>();
 

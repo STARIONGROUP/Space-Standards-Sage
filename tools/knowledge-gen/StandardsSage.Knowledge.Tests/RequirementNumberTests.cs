@@ -3,6 +3,8 @@
 
 namespace StandardsSage.Knowledge.Tests
 {
+    using System.Linq;
+
     using NUnit.Framework;
 
     using StandardsSage.Knowledge.Records;
@@ -45,5 +47,13 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase(null, "5.2", false)]
         public void A_clause_includes_its_subclauses(string? clause, string other, bool within) =>
             Assert.That(RequirementNumber.IsWithin(clause, other), Is.EqualTo(within));
+
+        [Test]
+        public void The_clauses_are_those_with_requirements_and_those_above_them()
+        {
+            var requirements = new[] { "5.10.1", "A.2.1", "5.2", null, "5.2" }.Select(clause => SyntheticRecord.Of("X_01", "The gizmo.", clause));
+
+            Assert.That(RequirementNumber.ClausesOf(requirements), Is.EqualTo(new[] { "5", "5.2", "5.10", "5.10.1", "A", "A.2", "A.2.1" }));
+        }
     }
 }

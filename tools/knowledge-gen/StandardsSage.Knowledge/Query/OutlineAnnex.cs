@@ -7,6 +7,7 @@ namespace StandardsSage.Knowledge.Query
 
     /// <summary>An annex in an outline.</summary>
     /// <param name="Number">The letter.</param>
+    /// <param name="Title">The title, which often is the document it defines; <c>null</c> when it is not known.</param>
     /// <param name="Requirements">How many requirements, recommendations and permissions it holds.</param>
     /// <param name="Deleted">How many placeholders of deleted requirements it holds besides those.</param>
     /// <param name="ReferredToBy">
@@ -16,6 +17,7 @@ namespace StandardsSage.Knowledge.Query
     /// <param name="Clauses">The clauses of the annex.</param>
     public sealed record OutlineAnnex(
         string Number,
+        string? Title,
         int Requirements,
         int Deleted,
         IReadOnlyList<string> ReferredToBy,

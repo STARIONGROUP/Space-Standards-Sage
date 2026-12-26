@@ -356,16 +356,16 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(answer.Warnings, Is.Empty);
                 Assert.That(answer.Clauses.Where(clause => !clause.Number.StartsWith("6.")), Is.EqualTo(new[]
                 {
-                    new OutlineClause("4", 3, 0),
-                    new OutlineClause("4.1", 3, 0),
-                    new OutlineClause("5", 18, 2),
-                    new OutlineClause("5.1", 5, 2),
-                    new OutlineClause("5.2", 13, 0),
-                    new OutlineClause("5.2.1", 12, 0),
-                    new OutlineClause("5.2.10", 1, 0),
-                    new OutlineClause("6", 60, 0),
-                    new OutlineClause("7", 0, 1),
-                    new OutlineClause("7.1", 0, 1),
+                    new OutlineClause("4", null, 3, 0),
+                    new OutlineClause("4.1", null, 3, 0),
+                    new OutlineClause("5", null, 18, 2),
+                    new OutlineClause("5.1", null, 5, 2),
+                    new OutlineClause("5.2", null, 13, 0),
+                    new OutlineClause("5.2.1", null, 12, 0),
+                    new OutlineClause("5.2.10", null, 1, 0),
+                    new OutlineClause("6", null, 60, 0),
+                    new OutlineClause("7", null, 0, 1),
+                    new OutlineClause("7.1", null, 0, 1),
                 }));
                 Assert.That(answer.WithoutNumber, Is.EqualTo(new[] { "X_07" }));
                 Assert.That(
@@ -386,7 +386,7 @@ namespace StandardsSage.Knowledge.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(annexes.Select(annex => (annex.Number, annex.Requirements, annex.Deleted)), Is.EqualTo(new[] { ("A", 1, 1), ("B", 1, 0) }));
-                Assert.That(annexes[0].Clauses, Is.EqualTo(new[] { new OutlineClause("A.2", 1, 1), new OutlineClause("A.2.1", 1, 1) }));
+                Assert.That(annexes[0].Clauses, Is.EqualTo(new[] { new OutlineClause("A.2", null, 1, 1), new OutlineClause("A.2.1", null, 1, 1) }));
 
                 // Not the annex that refers to itself or to another one, nor a deleted requirement, nor a
                 // reference to an annex of another standard.

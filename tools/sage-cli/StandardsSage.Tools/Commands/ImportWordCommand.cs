@@ -39,7 +39,7 @@ namespace StandardsSage.Tools.Commands
 
         /// <summary>Initializes a new instance of the <see cref="ImportWordCommand"/> class.</summary>
         public ImportWordCommand()
-            : base("import-word", "Import the Word files of standards into an installed edition, and compare them with its requirements")
+            : base("import-word", "Import the Word files of standards into an installed edition, for the titles, and compare them with its requirements")
         {
             this.Options.Add(this.file);
             this.Options.Add(this.edition);
@@ -80,6 +80,7 @@ namespace StandardsSage.Tools.Commands
             AnsiConsole.MarkupLine(
                 $"In the {Count(all.Count)} standards with a Word file, {Count(wanted - all.Sum(standard => standard.NotFound.Count))} of "
                 + $"{Count(wanted)} requirements are found. {Count(setup.Report.Missing.Count)} current standards have no Word file.");
+            AnsiConsole.MarkupLine($"{Count(all.Sum(standard => standard.WithoutTitle.Count))} of their clauses have no title that is certain.");
 
             return 0;
         }

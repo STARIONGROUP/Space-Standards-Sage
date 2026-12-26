@@ -41,23 +41,33 @@ namespace StandardsSage.Knowledge.Search
         /// </summary>
         public required IReadOnlyDictionary<string, int[]> Terms { get; init; }
 
+        /// <summary>
+        /// Gets the terms of the titles, in the same pairs, but of clauses. The titles of a clause are its own, those of
+        /// the clauses above it, and that of the standard.
+        /// </summary>
+        public required IReadOnlyDictionary<string, int[]> TitleTerms { get; init; }
+
+        /// <summary>Gets how many terms the titles of each clause have, by the number of the clause.</summary>
+        public required IReadOnlyList<int> TitleLengths { get; init; }
+
         /// <summary>Makes the index of an edition.</summary>
         /// <param name="edition">The edition.</param>
-        /// <param name="documents">The requirements of each standard.</param>
+        /// <param name="documents">The title of each standard, if it has one, and its requirements.</param>
         /// <returns>The index.</returns>
-        public static SearchIndexDocument Build(string edition, IEnumerable<RequirementsDocument> documents)
+        public static SearchIndexDocument Build(string edition, IEnumerable<(string? Title, RequirementsDocument Requirements)> documents)
         {
             ArgumentNullException.ThrowIfNull(documents);
 
             var standards = new List<IndexedStandard>();
-            var postings = new SortedDictionary<string, List<int>>(StringComparer.Ordinal);
-            var last = new Dictionary<string, int>(StringComparer.Ordinal);
+            var postings = new Postings();
+            var titlePostings = new Postings();
+            var titleLengths = new List<int>();
             var abbreviations = new Abbreviations();
             var number = 0;
-            var clauses = 0;
 
-            foreach (var document in documents)
+            foreach (var (title, document) in documents)
             {
+                var titles = document.Clauses.ToDictionary(clause => clause.Number, clause => clause.Title, StringComparer.Ordinal);
                 var indexed = new List<IndexedDocument>();
                 var clauseNumbers = new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -75,24 +85,18 @@ namespace StandardsSage.Knowledge.Search
 
                     // Its own standard is a term of a requirement, so naming one in a question brings up its
                     // requirements, beside those that refer to it.
-                    foreach (var (term, count) in terms.Append(record.Standard.ToLowerInvariant()).CountBy(term => term))
-                    {
-                        if (!postings.TryGetValue(term, out var posting))
-                        {
-                            postings[term] = posting = [];
-                        }
-
-                        posting.Add(number - last.GetValueOrDefault(term));
-                        posting.Add(count);
-                        last[term] = number;
-                    }
+                    postings.Add(number, terms.Append(record.Standard.ToLowerInvariant()));
 
                     // A requirement without a clause is on its own.
                     var clause = record.Clause ?? $"without clause: {record.SourceId}";
 
                     if (!clauseNumbers.TryGetValue(clause, out var clauseNumber))
                     {
-                        clauseNumbers[clause] = clauseNumber = clauses++;
+                        clauseNumbers[clause] = clauseNumber = titleLengths.Count;
+
+                        var titleTerms = TitlesOf(title, titles, record.Clause).SelectMany(Tokenizer.Terms).Select(term => term.Value).ToList();
+                        titlePostings.Add(clauseNumber, titleTerms);
+                        titleLengths.Add(titleTerms.Count);
                     }
 
                     indexed.Add(new IndexedDocument(record.SourceId, record.Kind, terms.Count, clauseNumber));
@@ -107,16 +111,38 @@ namespace StandardsSage.Knowledge.Search
                 Edition = edition,
                 Standards = standards,
                 Abbreviations = abbreviations.ToDictionary(),
-                Terms = new SortedDictionary<string, int[]>(
-                    postings.ToDictionary(entry => entry.Key, entry => entry.Value.ToArray()), StringComparer.Ordinal),
+                Terms = postings.ToDictionary(),
+                TitleTerms = titlePostings.ToDictionary(),
+                TitleLengths = titleLengths,
             };
+        }
+
+        /// <summary>Gives the titles that say what the requirements of a clause are about.</summary>
+        /// <param name="standard">The title of the standard, if it has one.</param>
+        /// <param name="titles">The titles of its clauses, by number.</param>
+        /// <param name="clause">The clause, if there is one.</param>
+        /// <returns>The titles there are: of the standard, and of the clause and those above it.</returns>
+        public static IEnumerable<string> TitlesOf(string? standard, IReadOnlyDictionary<string, string> titles, string? clause)
+        {
+            if (standard is not null)
+            {
+                yield return standard;
+            }
+
+            for (var number = clause; number is not null; number = RequirementNumber.ParentOf(number))
+            {
+                if (titles.TryGetValue(number, out var title))
+                {
+                    yield return title;
+                }
+            }
         }
 
         /// <summary>
         /// Ranks the requirements that hold any of the terms with BM25: a rare term counts for more than a common
         /// one, a repeated one for a little more, and one in a long text for less. The clause a requirement is in
         /// is ranked in the same way, and counts for a part: a requirement often leaves out what its clause is
-        /// about.
+        /// about. So do the titles above it, which can bring up a requirement that holds none of the terms itself.
         /// </summary>
         /// <param name="weights">The terms, and how much each counts.</param>
         /// <param name="isSearched">Whether a requirement is searched.</param>
@@ -126,6 +152,9 @@ namespace StandardsSage.Knowledge.Search
         {
             // How much the clause counts beside the requirement itself.
             const double ClauseWeight = 0.3;
+
+            // How much the titles count beside it.
+            const double TitleWeight = 0.5;
 
             var all = this.Standards.SelectMany(standard => standard.Documents.Select(document => (Standard: standard, Document: document))).ToArray();
             var clauseLengths = new int[all.Length == 0 ? 0 : all.Max(entry => entry.Document.Clause) + 1];
@@ -137,10 +166,16 @@ namespace StandardsSage.Knowledge.Search
 
             var scores = new Dictionary<int, double>();
             var clauseScores = new Dictionary<int, double>();
+            var titleScores = new Dictionary<int, double>();
             var lengths = Array.ConvertAll(all, entry => entry.Document.Length);
 
             foreach (var (term, weight) in weights)
             {
+                if (this.TitleTerms.TryGetValue(term, out var titlePosting))
+                {
+                    Add(titleScores, CountsOf(titlePosting), this.TitleLengths, weight);
+                }
+
                 if (!this.Terms.TryGetValue(term, out var posting))
                 {
                     continue;
@@ -161,9 +196,12 @@ namespace StandardsSage.Knowledge.Search
 
             return
             [
-                .. scores
-                    .Where(score => isSearched(all[score.Key].Standard, all[score.Key].Document))
-                    .Select(score => (Number: score.Key, Score: score.Value + (ClauseWeight * clauseScores[all[score.Key].Document.Clause])))
+                .. all.Index()
+                    .Where(entry => scores.ContainsKey(entry.Index) || titleScores.ContainsKey(entry.Item.Document.Clause))
+                    .Where(entry => isSearched(entry.Item.Standard, entry.Item.Document))
+                    .Select(entry => (Number: entry.Index, Score: scores.GetValueOrDefault(entry.Index)
+                        + (ClauseWeight * clauseScores.GetValueOrDefault(entry.Item.Document.Clause))
+                        + (TitleWeight * titleScores.GetValueOrDefault(entry.Item.Document.Clause))))
                     .OrderByDescending(found => found.Score)
                     .ThenBy(found => found.Number)
                     .Select(found => all[found.Number]),
@@ -190,16 +228,17 @@ namespace StandardsSage.Knowledge.Search
         /// <summary>Adds what one term counts for to the scores of the texts that hold it.</summary>
         /// <param name="scores">The scores.</param>
         /// <param name="counts">How often the term is in each text that holds it.</param>
-        /// <param name="lengths">How many terms each text has.</param>
+        /// <param name="lengths">How many terms each text has; none for one that is not there.</param>
         /// <param name="weight">How much the term counts.</param>
-        private static void Add(Dictionary<int, double> scores, Dictionary<int, int> counts, int[] lengths, double weight)
+        private static void Add(Dictionary<int, double> scores, Dictionary<int, int> counts, IReadOnlyList<int> lengths, double weight)
         {
             // The usual values: how soon repetition stops counting, and how much the length matters.
             const double Saturation = 1.2;
             const double LengthWeight = 0.75;
 
-            var average = lengths.Average();
-            var rarity = Math.Log(1 + ((lengths.Length - counts.Count + 0.5) / (counts.Count + 0.5)));
+            // Clauses without a title would make every title look long, and so count for little.
+            var average = lengths.Where(length => length > 0).Average();
+            var rarity = Math.Log(1 + ((lengths.Count - counts.Count + 0.5) / (counts.Count + 0.5)));
 
             foreach (var (number, count) in counts)
             {

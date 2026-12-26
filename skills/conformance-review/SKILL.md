@@ -17,9 +17,10 @@ here without the prefix a client adds.
   answers. When it is superseded, or is another revision than the material refers to, ask which one to
   use.
 - The **clauses or annexes**: a document is usually reviewed against the annex that defines its content,
-  not against the whole standard. The outline has no titles, but each annex lists in `referredToBy` the
-  requirements that refer to it: the one that asks for a document names the annex that defines it. Read
-  those with `standardssage_lookup`, or look for the subject with `standardssage_search`. Propose a scope and
+  not against the whole standard. The title of an annex in the outline often is the name of the document
+  it defines. When there are no titles, each annex lists in `referredToBy` the requirements that refer to
+  it: the one that asks for a document names the annex that defines it. Read those with
+  `standardssage_lookup`, or look for the subject with `standardssage_search`. Propose a scope and
   let the user confirm it. Say how many
   requirements it holds.
 
