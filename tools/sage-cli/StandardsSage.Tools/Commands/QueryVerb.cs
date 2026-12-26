@@ -42,7 +42,11 @@ namespace StandardsSage.Tools.Commands
             this.Options.Add(JsonOutput.CreateOption());
         }
 
-        /// <inheritdoc/>
+        /// <summary>Asks the question, and writes the answer or why there is none.</summary>
+        /// <param name="services">The services, made for this run.</param>
+        /// <param name="parseResult">The command line.</param>
+        /// <param name="cancellationToken">Cancels the run.</param>
+        /// <returns>0, or 1 when there is no answer.</returns>
         protected override async Task<int> RunAsync(
             IServiceProvider services, ParseResult parseResult, CancellationToken cancellationToken)
         {

@@ -70,13 +70,15 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             this.logger = logger;
         }
 
-        /// <inheritdoc/>
+        /// <summary>Gets the body: <see cref="BodyName"/>.</summary>
         public string Body => BodyName;
 
-        /// <inheritdoc/>
+        /// <summary>Gets the copyright notice that goes with every text of ECSS.</summary>
         public string Copyright => "Copyright \u00A9 European Space Agency for the members of ECSS";
 
-        /// <inheritdoc/>
+        /// <summary>Tells whether a standard's identifier is one of ECSS: it starts with <c>ECSS-</c>.</summary>
+        /// <param name="standardIdentifier">The identifier, such as <c>ECSS-E-ST-10-02</c>.</param>
+        /// <returns><c>true</c> when it is.</returns>
         public bool Owns(string standardIdentifier)
         {
             ArgumentNullException.ThrowIfNull(standardIdentifier);
@@ -84,18 +86,30 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             return standardIdentifier.StartsWith("ECSS-", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <inheritdoc/>
+        /// <summary>Asks ECSS which editions it offers. This is not built yet.</summary>
+        /// <param name="cancellationToken">Cancels the request.</param>
+        /// <returns>Nothing: it always throws.</returns>
         /// <exception cref="NotSupportedException">Always: discovery is not built yet.</exception>
         public Task<IReadOnlyList<EditionOffer>> DiscoverAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException("looking for ECSS editions online is not available yet");
 
-        /// <inheritdoc/>
+        /// <summary>Downloads an edition into its sources folder. This is not built yet.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="licenceAccepted">Whether the user accepted the ECSS licence for this download.</param>
+        /// <param name="cancellationToken">Cancels the download.</param>
+        /// <returns>Nothing: it always throws.</returns>
         /// <exception cref="NotSupportedException">Always: downloading is not built yet.</exception>
         public Task<InstalledEdition> FetchAsync(
             EditionId edition, bool licenceAccepted, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException("downloading an ECSS edition is not available yet; import a copy of the EARM");
 
-        /// <inheritdoc/>
+        /// <summary>Copies a file the user already has into the edition's sources folder, replacing an earlier copy.</summary>
+        /// <param name="request">The file, its edition and the licence acceptance.</param>
+        /// <param name="cancellationToken">Cancels the import, leaving an earlier copy as it was.</param>
+        /// <returns>What to record in the manifest.</returns>
+        /// <exception cref="SourceRefusedException">
+        /// The licence was not accepted, or the file is missing, unreadable or not what it is said to be.
+        /// </exception>
         public async Task<InstalledEdition> ImportAsync(ImportRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);

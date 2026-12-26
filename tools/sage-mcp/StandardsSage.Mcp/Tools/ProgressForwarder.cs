@@ -49,7 +49,8 @@ namespace StandardsSage.Mcp.Tools
             this.sending = SendAsync(this.queue.Reader, send);
         }
 
-        /// <inheritdoc/>
+        /// <summary>Puts a report in the queue, unless it does not move its step forward.</summary>
+        /// <param name="value">How far the operation is.</param>
         public void Report(KnowledgeProgress value)
         {
             lock (this.gate)
@@ -72,7 +73,8 @@ namespace StandardsSage.Mcp.Tools
             }
         }
 
-        /// <inheritdoc/>
+        /// <summary>Takes no more reports, and waits until the last one is sent.</summary>
+        /// <returns>A task that ends when nothing is left to send.</returns>
         public async ValueTask DisposeAsync()
         {
             this.queue.Writer.TryComplete();

@@ -41,7 +41,11 @@ namespace StandardsSage.Tools.Commands
             return parseResult.CommandResult.Command is ServeCommand;
         }
 
-        /// <inheritdoc/>
+        /// <summary>Answers a client until it goes away.</summary>
+        /// <param name="services">The services, made for this run.</param>
+        /// <param name="parseResult">The command line.</param>
+        /// <param name="cancellationToken">Cancels the run.</param>
+        /// <returns>0</returns>
         protected override async Task<int> RunAsync(
             IServiceProvider services, ParseResult parseResult, CancellationToken cancellationToken)
         {

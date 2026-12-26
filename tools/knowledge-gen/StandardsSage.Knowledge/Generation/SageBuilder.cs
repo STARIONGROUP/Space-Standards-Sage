@@ -52,10 +52,18 @@ namespace StandardsSage.Knowledge.Generation
             this.logger = logger;
         }
 
-        /// <inheritdoc/>
+        /// <summary>Gets every artifact the generators produce, in the order they run.</summary>
         public IReadOnlyList<string> Artifacts => [.. this.generators.Select(generator => generator.Artifact)];
 
-        /// <inheritdoc/>
+        /// <summary>Generates the artifacts of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="artifact">Only this one of <see cref="Artifacts"/>; <c>null</c> or blank for every one.</param>
+        /// <param name="progress">Told of each artifact as it finishes, written or skipped.</param>
+        /// <param name="cancellationToken">Cancels the run, between and within artifacts.</param>
+        /// <returns>
+        /// What each artifact did. When a generator refused, the run stops there and the result says why.
+        /// </returns>
+        /// <exception cref="ArgumentException"><paramref name="artifact"/> is not one of <see cref="Artifacts"/>.</exception>
         public async Task<SageBuild> BuildAsync(
             EditionId edition,
             string? artifact = null,

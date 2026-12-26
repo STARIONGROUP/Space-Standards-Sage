@@ -26,7 +26,11 @@ namespace StandardsSage.Knowledge.Editions
             this.layout = layout;
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Reads the manifest. It is read afresh on every call, since another process can have changed it.
+        /// </summary>
+        /// <returns>The manifest; <see cref="EditionManifest.Empty"/> when there is no file yet.</returns>
+        /// <exception cref="InvalidDataException">The file is not a valid manifest.</exception>
         public EditionManifest Read()
         {
             var path = this.layout.EditionManifest.FullName;
@@ -51,7 +55,11 @@ namespace StandardsSage.Knowledge.Editions
             }
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Writes the manifest, creating the folder when needed. A reader in another process sees the old
+        /// manifest or the new one, never part of one.
+        /// </summary>
+        /// <param name="manifest">The manifest.</param>
         public void Write(EditionManifest manifest)
         {
             ArgumentNullException.ThrowIfNull(manifest);

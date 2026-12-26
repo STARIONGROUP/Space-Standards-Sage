@@ -61,6 +61,7 @@ The ignored folders appear in the working tree when the repository root is used 
 
 - **Git workflow:** never work directly on `development` or `main`. Branch `GH<issue-number>` off `development`, and open the pull request back into `development` (see `.github/CONTRIBUTING.md`). Ask before committing or pushing. Commit subject: `[Verb] <summary>; fixes #<n>`.
 - **C#:** block-scoped namespaces with `using`s *inside* the namespace, one public type per file, NUnit, the `standards-sage.slnx` solution. Package versions are central, in `Directory.Packages.props`.
+- **XML docs:** every member has its documentation written out, also one that implements an interface or overrides a member. No `<inheritdoc/>`: say what this implementation does, where that is more than the interface says.
 - **Dependencies and DI:** prefer a maintained NuGet package over hand-rolled infrastructure. Services are registered through `Microsoft.Extensions.DependencyInjection` and resolved rather than constructed; constructors are injectable and free of hidden statics. Anything a caller might want to watch goes through `ILogger`, not `Console`.
 - **The CLI generates, the tests verify:** no test writes into `knowledge/` or `sources/`, and a test that changes the working tree is a bug. A test that needs the network is `[Explicit]`, category `Live`, and never runs in CI.
 - **Determinism:** generated output is byte-stable: ordinal sorting, LF line endings, and no timestamps, machine paths or culture-sensitive formatting.

@@ -22,7 +22,15 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>The documents, by full path.</summary>
         private readonly ConcurrentDictionary<string, Entry> entries = new(StringComparer.Ordinal);
 
-        /// <inheritdoc/>
+        /// <summary>Gives a document, reading it when it is not held or its file has changed.</summary>
+        /// <typeparam name="T">The type of the document.</typeparam>
+        /// <param name="file">The file.</param>
+        /// <param name="contract">The contract to read it with.</param>
+        /// <param name="isCurrent">Whether a document has the shape this version reads.</param>
+        /// <returns>The document.</returns>
+        /// <exception cref="KnowledgeUnreadableException">
+        /// The file does not exist, cannot be read, or is not a document of this type and version.
+        /// </exception>
         public T Get<T>(FileInfo file, JsonTypeInfo<T> contract, Func<T, bool> isCurrent)
             where T : class
         {

@@ -28,7 +28,7 @@ namespace StandardsSage.Tools.Hosting
             }
         }
 
-        /// <inheritdoc/>
+        /// <summary>Puts the encoding back that the console had before.</summary>
         public void Dispose()
         {
             if (this.previous is not null)

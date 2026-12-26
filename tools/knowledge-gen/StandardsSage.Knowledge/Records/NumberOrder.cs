@@ -22,7 +22,13 @@ namespace StandardsSage.Knowledge.Records
         {
         }
 
-        /// <inheritdoc/>
+        /// <summary>Compares two numbers.</summary>
+        /// <param name="x">The one.</param>
+        /// <param name="y">The other.</param>
+        /// <returns>
+        /// Less than zero when <paramref name="x"/> comes first, more than zero when <paramref name="y"/> does, and zero when
+        /// they are the same.
+        /// </returns>
         public int Compare(string? x, string? y)
         {
             var parts = Parts(x).Zip(Parts(y), ComparePart).FirstOrDefault(result => result != 0);
