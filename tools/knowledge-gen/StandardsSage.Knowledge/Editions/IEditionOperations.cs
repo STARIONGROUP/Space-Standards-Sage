@@ -49,6 +49,23 @@ namespace StandardsSage.Knowledge.Editions
         /// <exception cref="EditionOperationException">Another operation is under way.</exception>
         Task<InstalledEdition> ImportAsync(ImportRequest request, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Imports documents of standards into an installed edition, such as the Word files of ECSS, and reports how well
+        /// they fit its requirements.
+        /// </summary>
+        /// <param name="request">
+        /// The file or package, the licence acceptance, and the edition; <c>null</c> for the default one.
+        /// </param>
+        /// <param name="progress">Told of each file.</param>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>What was imported, and how well every document of the edition fits.</returns>
+        /// <exception cref="SourceRefusedException">Nothing can be imported.</exception>
+        /// <exception cref="EditionOperationException">
+        /// The edition is not installed, the report cannot be made, or another operation is under way.
+        /// </exception>
+        Task<DocumentsSetup> ImportDocumentsAsync(
+            ImportRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default);
+
         /// <summary>Generates the knowledge of installed editions.</summary>
         /// <param name="edition">The edition; <c>null</c> for every installed one.</param>
         /// <param name="artifact">Only this artifact; <c>null</c> for every one.</param>

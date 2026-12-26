@@ -16,5 +16,8 @@ namespace StandardsSage.Knowledge.Progress
     {
         /// <summary>The <see cref="Operation"/> of generating the knowledge of an edition.</summary>
         public const string Generate = "generate";
+
+        /// <summary>The <see cref="Operation"/> of importing the documents of an edition.</summary>
+        public const string Import = "import";
     }
 }

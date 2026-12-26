@@ -15,6 +15,8 @@ namespace StandardsSage.Knowledge.Editions
     using StandardsSage.Knowledge.Generation;
     using StandardsSage.Knowledge.Layout;
     using StandardsSage.Knowledge.Progress;
+    using StandardsSage.Knowledge.Query;
+    using StandardsSage.Knowledge.Records;
     using StandardsSage.Knowledge.Sources;
 
     /// <summary>
@@ -153,6 +155,50 @@ namespace StandardsSage.Knowledge.Editions
             this.Record(installed);
 
             return installed;
+        }
+
+        /// <summary>
+        /// Imports documents of standards into an installed edition, such as the Word files of ECSS, and reports how well
+        /// they fit its requirements.
+        /// </summary>
+        /// <param name="request">
+        /// The file or package, the licence acceptance, and the edition; <c>null</c> for the default one.
+        /// </param>
+        /// <param name="progress">Told of each file.</param>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>What was imported, and how well every document of the edition fits.</returns>
+        /// <exception cref="SourceRefusedException">Nothing can be imported.</exception>
+        /// <exception cref="EditionOperationException">
+        /// The edition is not installed, the report cannot be made, or another operation is under way.
+        /// </exception>
+        public async Task<DocumentsSetup> ImportDocumentsAsync(
+            ImportRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            using var held = await this.operationLock.AcquireAsync(cancellationToken);
+
+            var source = this.SourceOf(request);
+            var edition = request.Edition ?? this.manifests.Read().DefaultOf(source.Body)
+                ?? throw new EditionOperationException("no edition is installed, so there is nothing to add documents to; install one first");
+            this.RequireInstalled(edition);
+
+            var import = await source.ImportDocumentsAsync(request with { Edition = edition }, progress, cancellationToken);
+            var manifest = this.manifests.Read();
+            this.manifests.Write(manifest.WithEdition(
+                manifest.Editions.Single(installed => installed.Edition == edition.ToString()).WithDocuments(import.Imported)));
+
+            var build = await this.builder.BuildAsync(edition, WordReportGenerator.ArtifactName, cancellationToken: cancellationToken);
+
+            if (build.Refusal is { } refusal)
+            {
+                throw new EditionOperationException($"the documents are imported, but they could not be compared: {refusal.Reason}");
+            }
+
+            return new DocumentsSetup(edition, import, GeneratedFiles.Read(
+                this.layout.WordReport(edition),
+                RecordsJsonContext.Default.WordReport,
+                report => report.SchemaVersion == WordReport.CurrentSchemaVersion));
         }
 
         /// <summary>Generates the knowledge of installed editions.</summary>
@@ -319,7 +365,11 @@ namespace StandardsSage.Knowledge.Editions
         /// <param name="edition">The edition.</param>
         private void Record(InstalledEdition edition)
         {
-            this.manifests.Write(this.manifests.Read().WithEdition(edition));
+            var manifest = this.manifests.Read();
+            var earlier = manifest.Editions.FirstOrDefault(installed => installed.Edition == edition.Edition);
+
+            // Its documents are still there when its source is imported again.
+            this.manifests.Write(manifest.WithEdition(edition with { Documents = earlier?.Documents }));
             RecordedMessage(this.logger, edition.Edition, edition.Source.FileName, null);
         }
 

@@ -24,6 +24,7 @@ namespace StandardsSage.Knowledge.Records
     [JsonSerializable(typeof(RequirementsDocument))]
     [JsonSerializable(typeof(StandardsDocument))]
     [JsonSerializable(typeof(GenerationReport))]
+    [JsonSerializable(typeof(WordReport))]
     internal sealed partial class RecordsJsonContext : JsonSerializerContext
     {
         /// <summary>Made on first use, from the options in the attribute above.</summary>

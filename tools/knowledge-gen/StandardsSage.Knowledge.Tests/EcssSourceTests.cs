@@ -49,6 +49,26 @@ namespace StandardsSage.Knowledge.Tests
         public void TearDown() => this.workspace.Delete(recursive: true);
 
         [Test]
+        public async Task Word_files_are_only_imported_with_the_licence_into_an_edition_with_requirements()
+        {
+            await this.source.ImportAsync(this.Request());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    () => this.source.ImportDocumentsAsync(this.Request(Known) with { LicenceAccepted = false }),
+                    Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("licence"));
+                Assert.That(
+                    () => this.source.ImportDocumentsAsync(this.Request()),
+                    Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("name the edition"));
+                Assert.That(
+                    () => this.source.ImportDocumentsAsync(this.Request(Known)),
+                    Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("not generated"));
+                Assert.That(this.Sources(), Is.EqualTo(new[] { "ecss-2026-02-03/earm.xlsx" }));
+            });
+        }
+
+        [Test]
         public async Task A_known_export_is_recognised_copied_and_verified()
         {
             var installed = await this.source.ImportAsync(this.Request());
@@ -202,8 +222,10 @@ namespace StandardsSage.Knowledge.Tests
             clock.Setup(time => time.GetUtcNow()).Returns(new DateTimeOffset(2026, 12, 23, 12, 0, 0, TimeSpan.Zero));
             clock.Setup(time => time.LocalTimeZone).Returns(TimeZoneInfo.Utc);
 
-            return new EcssSource(this.layout, new EcssCatalog(entries), reader, clock.Object, NullLogger<EcssSource>.Instance);
+            return new EcssSource(this.layout, new EcssCatalog(entries), reader, this.WordFiles(), clock.Object, NullLogger<EcssSource>.Instance);
         }
+
+        private WordImporter WordFiles() => new(this.layout, new LegacyWordConverter(new SageKnowledgeOptions()), new WordReader());
 
         private void Refused(EcssSource refusing, ImportRequest request, string reason)
         {

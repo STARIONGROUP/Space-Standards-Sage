@@ -36,6 +36,7 @@ namespace StandardsSage.Knowledge.Query
                         Artifacts =
                         [
                             new ArtifactStatus(RequirementsGenerator.ArtifactName, this.layout.Standards(edition).Exists),
+                            new ArtifactStatus(WordReportGenerator.ArtifactName, this.layout.WordReport(edition).Exists),
                             new ArtifactStatus(SearchIndexGenerator.ArtifactName, this.layout.SearchIndex(edition).Exists),
                         ],
                         Totals = this.TotalsOf(this.layout.GenerationReport(edition)),

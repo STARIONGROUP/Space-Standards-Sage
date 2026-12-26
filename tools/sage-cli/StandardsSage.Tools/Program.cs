@@ -53,6 +53,7 @@ namespace StandardsSage.Tools
             GlobalOptions.NoLogo,
             new InstallCommand(),
             new ImportCommand(),
+            new ImportWordCommand(),
             new GenerateCommand(),
             new ListCommand(),
             new UseCommand(),
