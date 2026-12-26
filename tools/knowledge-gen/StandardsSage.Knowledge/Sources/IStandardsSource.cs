@@ -3,11 +3,13 @@
 
 namespace StandardsSage.Knowledge.Sources
 {
+    using System;
     using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
 
     using StandardsSage.Knowledge.Editions;
+    using StandardsSage.Knowledge.Progress;
 
     /// <summary>
     /// Where the standards of one body come from.
@@ -51,5 +53,19 @@ namespace StandardsSage.Knowledge.Sources
         /// The licence was not accepted, or the file is missing, unreadable or not what it is said to be.
         /// </exception>
         Task<InstalledEdition> ImportAsync(ImportRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Imports documents of standards beside the source of an installed edition: one file, or a package with files.
+        /// They add what the source of the edition does not have.
+        /// </summary>
+        /// <param name="request">The file, the edition it is for and the licence acceptance.</param>
+        /// <param name="progress">Told of each file.</param>
+        /// <param name="cancellationToken">Cancels the import, leaving earlier documents as they were.</param>
+        /// <returns>What was imported, and what was not and why.</returns>
+        /// <exception cref="SourceRefusedException">
+        /// The licence was not accepted, no edition is named, its knowledge is not generated, or nothing can be imported.
+        /// </exception>
+        Task<DocumentsImport> ImportDocumentsAsync(
+            ImportRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default);
     }
 }

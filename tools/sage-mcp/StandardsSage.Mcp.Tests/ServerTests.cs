@@ -292,7 +292,7 @@ namespace StandardsSage.Mcp.Tests
                 Assert.That(answer.GetProperty("edition").GetProperty("edition").GetString(), Is.EqualTo(other));
                 Assert.That(answer.GetProperty("isDefault").GetBoolean(), Is.False);
             });
-            Assert.That(() => reported, Is.EquivalentTo(new[] { 0f, 1f, 2f }).After(10).Seconds.PollEvery(20).MilliSeconds);
+            Assert.That(() => reported, Is.EquivalentTo(new[] { 0f, 1f, 2f, 3f }).After(10).Seconds.PollEvery(20).MilliSeconds);
         }
 
         [Test]

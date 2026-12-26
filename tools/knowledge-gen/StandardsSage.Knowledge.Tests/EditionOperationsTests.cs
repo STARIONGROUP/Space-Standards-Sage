@@ -60,6 +60,10 @@ namespace StandardsSage.Knowledge.Tests
             source
                 .Setup(each => each.ImportAsync(It.IsAny<ImportRequest>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((ImportRequest request, CancellationToken _) => this.Import(request));
+            source
+                .Setup(each => each.ImportDocumentsAsync(
+                    It.IsAny<ImportRequest>(), It.IsAny<IProgress<KnowledgeProgress>?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((ImportRequest request, IProgress<KnowledgeProgress>? _, CancellationToken _) => new DocumentsImport([Document(request.File.Name)], []));
 
             this.operations = new EditionOperations(
                 new EditionOperationLock(this.layout, new SageKnowledgeOptions()),
@@ -342,6 +346,7 @@ namespace StandardsSage.Knowledge.Tests
             {
                 Assert.That(() => this.operations.InstallAsync(Request(New)), IsBusy());
                 Assert.That(() => this.operations.ImportAsync(Request(New)), IsBusy());
+                Assert.That(() => this.operations.ImportDocumentsAsync(Request(Old)), IsBusy());
                 Assert.That(() => this.operations.GenerateAsync(), IsBusy());
                 Assert.That(() => this.operations.UseAsync(Old), IsBusy());
                 Assert.That(() => this.operations.RemoveAsync(Old, force: true), IsBusy());
@@ -355,6 +360,92 @@ namespace StandardsSage.Knowledge.Tests
             static NUnit.Framework.Constraints.IResolveConstraint IsBusy() =>
                 Throws.InstanceOf<EditionOperationException>().With.Message.Contains("another Standards Sage");
         }
+
+        [Test]
+        public async Task Documents_go_to_the_default_edition_and_stay_when_its_source_is_imported_again()
+        {
+            await this.operations.InstallAsync(Request(New));
+            this.build = async edition =>
+            {
+                this.layout.Knowledge(edition).Create();
+                await File.WriteAllTextAsync(
+                    this.layout.WordReport(edition).FullName,
+                    """{"schemaVersion":"1.0.0","edition":"ecss-2026-02-03","standards":[],"missing":["ECSS-X-ST-10C"]}""");
+
+                return new SageBuild(edition, [], null);
+            };
+
+            var setup = await this.operations.ImportDocumentsAsync(Request(New, "one.docx") with { Edition = null });
+            await this.operations.ImportAsync(Request(New, "second.xlsx"));
+            var installed = this.manifests.Read().Editions.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(setup.Edition, Is.EqualTo(New));
+                Assert.That(setup.Report.Missing, Is.EqualTo(new[] { "ECSS-X-ST-10C" }));
+                Assert.That(installed.Source.FileName, Is.EqualTo("second.xlsx"));
+                Assert.That(installed.Documents, Is.EqualTo(new[] { Document("one.docx") }));
+                Assert.That(
+                    this.builder.Invocations.Where(call => call.Method.Name == nameof(ISageBuilder.BuildAsync)).Select(call => call.Arguments[1]).Last(),
+                    Is.EqualTo("word-report"), "nothing else is generated again");
+            });
+        }
+
+        [Test]
+        public async Task Documents_need_an_installed_edition_and_a_report_that_can_be_made()
+        {
+            Assert.That(
+                () => this.operations.ImportDocumentsAsync(Request(New) with { Edition = null }),
+                Throws.InstanceOf<EditionOperationException>().With.Message.Contains("no edition is installed"));
+
+            await this.operations.InstallAsync(Request(New));
+            this.build = edition => Task.FromResult(Refused(edition));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    () => this.operations.ImportDocumentsAsync(Request(Old)),
+                    Throws.InstanceOf<EditionOperationException>().With.Message.Contains(Old.ToString()));
+                Assert.That(
+                    () => this.operations.ImportDocumentsAsync(Request(New)),
+                    Throws.InstanceOf<EditionOperationException>().With.Message.Contains("a row would be lost"));
+                Assert.That(
+                    this.manifests.Read().Editions.Single().Documents,
+                    Is.EqualTo(new[] { Document("first.xlsx") }), "the file is imported, so it stays recorded");
+            });
+        }
+
+        [Test]
+        public void A_document_leaves_those_of_other_standards_alone()
+        {
+            var installed = this.Import(Request(New)).WithDocuments([Document("b.docx", standard: "ECSS-X-ST-20C"), Document("one.docx")])
+                .WithDocuments([Document("two.docx")]);
+
+            Assert.That(
+                installed.Documents!.Select(document => (document.Standard, document.FileName)),
+                Is.EqualTo(new[] { ("ECSS-X-ST-10C", "two.docx"), ("ECSS-X-ST-20C", "b.docx") }));
+        }
+
+        [Test]
+        public void An_annex_takes_the_place_of_the_same_annex_in_another_format()
+        {
+            var installed = this.Import(Request(New)).WithDocuments([Document("Annex A.doc", isAnnex: true), Document("Annex B.doc", isAnnex: true)])
+                .WithDocuments([Document("Annex A.docx", isAnnex: true)]);
+
+            Assert.That(installed.Documents!.Select(document => document.FileName), Is.EqualTo(new[] { "Annex A.docx", "Annex B.doc" }));
+        }
+
+        [Test]
+        public void A_document_takes_the_place_of_the_one_before_it_and_an_annex_stands_beside_it()
+        {
+            var installed = this.Import(Request(New)).WithDocuments([Document("one.doc"), Document("b.docx", isAnnex: true)])
+                .WithDocuments([Document("two.docx"), Document("a.docx", isAnnex: true)]);
+
+            Assert.That(installed.Documents!.Select(document => document.FileName), Is.EqualTo(new[] { "two.docx", "a.docx", "b.docx" }));
+        }
+
+        private static EditionDocument Document(string fileName, bool isAnnex = false, string standard = "ECSS-X-ST-10C") =>
+            new() { Standard = standard, FileName = fileName, Sha256 = "00", IsAnnex = isAnnex };
 
         private static ImportRequest Request(EditionId edition, string file = "first.xlsx") =>
             new() { File = new FileInfo(file), Edition = edition, LicenceAccepted = true };

@@ -120,7 +120,7 @@ namespace StandardsSage.Knowledge.Tests
         {
             using var provider = new ServiceCollection().AddSageKnowledge().BuildServiceProvider();
 
-            Assert.That(provider.GetRequiredService<ISageBuilder>().Artifacts, Is.EqualTo(new[] { "requirements", "search-index" }));
+            Assert.That(provider.GetRequiredService<ISageBuilder>().Artifacts, Is.EqualTo(new[] { "requirements", "word-report", "search-index" }));
         }
 
         private static SageBuilder Builder(params ISageGenerator[] generators) => new(generators, NullLogger<SageBuilder>.Instance);

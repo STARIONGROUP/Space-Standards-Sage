@@ -6,6 +6,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Security.Cryptography;
     using System.Threading;
     using System.Threading.Tasks;
@@ -14,6 +15,9 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
     using StandardsSage.Knowledge.Editions;
     using StandardsSage.Knowledge.Layout;
+    using StandardsSage.Knowledge.Progress;
+    using StandardsSage.Knowledge.Query;
+    using StandardsSage.Knowledge.Records;
 
     /// <summary>
     /// The ECSS standards, from the EARM: the workbook with every requirement that ECSS publishes.
@@ -42,6 +46,9 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <summary>Checks the workbook.</summary>
         private readonly IEarmReader reader;
 
+        /// <summary>Imports the Word files.</summary>
+        private readonly WordImporter wordFiles;
+
         /// <summary>Gives the date of the licence acceptance.</summary>
         private readonly TimeProvider clock;
 
@@ -52,20 +59,28 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <param name="layout">Says where the sources go.</param>
         /// <param name="catalog">The known exports.</param>
         /// <param name="reader">Checks the workbook.</param>
+        /// <param name="wordFiles">Imports the Word files.</param>
         /// <param name="clock">Gives the date of the licence acceptance.</param>
         /// <param name="logger">Takes the warning about an unknown export.</param>
         public EcssSource(
-            ISageLayout layout, EcssCatalog catalog, IEarmReader reader, TimeProvider clock, ILogger<EcssSource> logger)
+            ISageLayout layout,
+            EcssCatalog catalog,
+            IEarmReader reader,
+            WordImporter wordFiles,
+            TimeProvider clock,
+            ILogger<EcssSource> logger)
         {
             ArgumentNullException.ThrowIfNull(layout);
             ArgumentNullException.ThrowIfNull(catalog);
             ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(wordFiles);
             ArgumentNullException.ThrowIfNull(clock);
             ArgumentNullException.ThrowIfNull(logger);
 
             this.layout = layout;
             this.catalog = catalog;
             this.reader = reader;
+            this.wordFiles = wordFiles;
             this.clock = clock;
             this.logger = logger;
         }
@@ -114,12 +129,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            if (!request.LicenceAccepted)
-            {
-                throw new SourceRefusedException(
-                    "the ECSS licence agreement must be accepted before an ECSS edition is imported; read it at "
-                    + "https://ecss.nl/license-agreement-disclaimer/");
-            }
+            RequireLicence(request);
 
             if (request.Edition is { } named && !string.Equals(named.Body, BodyName, StringComparison.Ordinal))
             {
@@ -163,6 +173,53 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             {
                 // Gone already after a successful import; deleting a missing file does nothing.
                 File.Delete(copy.FullName);
+            }
+        }
+
+        /// <summary>
+        /// Imports the Word files of standards beside the EARM of an installed edition: one file, or a package with files.
+        /// They add what the EARM does not have.
+        /// </summary>
+        /// <param name="request">The file, the edition it is for and the licence acceptance.</param>
+        /// <param name="progress">Told of each file.</param>
+        /// <param name="cancellationToken">Cancels the import, leaving earlier documents as they were.</param>
+        /// <returns>What was imported, and what was not and why.</returns>
+        /// <exception cref="SourceRefusedException">
+        /// The licence was not accepted, no edition is named, its knowledge is not generated, or nothing can be imported.
+        /// </exception>
+        public async Task<DocumentsImport> ImportDocumentsAsync(
+            ImportRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            RequireLicence(request);
+
+            if (request.Edition is not { } edition)
+            {
+                throw new SourceRefusedException("name the edition the Word files are for, such as ecss-2026-02-03");
+            }
+
+            if (!this.layout.Standards(edition).Exists)
+            {
+                throw new SourceRefusedException(
+                    $"the knowledge of {edition} is not generated, so there is nothing to compare the Word files with; generate it first");
+            }
+
+            var standards = GeneratedFiles.Standards(this.layout, edition).Standards
+                .Select(standard => StandardDesignation.Parse(standard.Designation)).ToList();
+
+            return await this.wordFiles.ImportAsync(request.File, edition, standards, progress, cancellationToken);
+        }
+
+        /// <summary>Refuses an import without the licence.</summary>
+        /// <param name="request">The import.</param>
+        /// <exception cref="SourceRefusedException">The licence is not accepted.</exception>
+        private static void RequireLicence(ImportRequest request)
+        {
+            if (!request.LicenceAccepted)
+            {
+                throw new SourceRefusedException(
+                    "the ECSS licence agreement must be accepted before anything of ECSS is imported; read it at "
+                    + "https://ecss.nl/license-agreement-disclaimer/");
             }
         }
 

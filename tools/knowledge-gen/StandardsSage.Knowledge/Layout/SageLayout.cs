@@ -111,6 +111,23 @@ namespace StandardsSage.Knowledge.Layout
                 this.Knowledge(edition).FullName, StandardsFolder, standard.ToString(), RequirementsFileName));
         }
 
+        /// <summary>Resolves <c>word/&lt;designation&gt;</c> in the sources of an edition: the Word files of a standard.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The folder, whether or not it exists.</returns>
+        public DirectoryInfo Word(EditionId edition, StandardDesignation standard)
+        {
+            ArgumentNullException.ThrowIfNull(standard);
+
+            return new DirectoryInfo(Path.Combine(this.Sources(edition).FullName, "word", standard.ToString()));
+        }
+
+        /// <summary>Resolves an edition's <c>word-report.json</c>.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The file, whether or not it exists.</returns>
+        public FileInfo WordReport(EditionId edition) =>
+            new(Path.Combine(this.Knowledge(edition).FullName, "word-report.json"));
+
         /// <summary>Resolves an edition's folder below one of the two top folders.</summary>
         /// <param name="folder">The top folder.</param>
         /// <param name="edition">The edition.</param>
