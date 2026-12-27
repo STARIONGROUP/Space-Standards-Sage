@@ -72,16 +72,19 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <returns>The converted file.</returns>
         private static async Task<byte[]> ConvertAsync(FileInfo source, CancellationToken cancellationToken)
         {
-            using var input = new MemoryStream();
-            using var output = new MemoryStream();
+            using var copy = new MemoryStream();
 
             // Read in full first, so that a conversion that is given up on does not keep the file open.
             await using (var file = new FileStream(source.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                await file.CopyToAsync(input, cancellationToken);
+                await file.CopyToAsync(copy, cancellationToken);
             }
 
-            input.Position = 0;
+            var content = copy.ToArray();
+            LegacyWordRepair.Repair(content);
+
+            using var input = new MemoryStream(content);
+            using var output = new MemoryStream();
 
             var document = await DocReader.LoadAsync(input, cancellationToken);
             await document.SaveAsync(output, cancellationToken: cancellationToken);

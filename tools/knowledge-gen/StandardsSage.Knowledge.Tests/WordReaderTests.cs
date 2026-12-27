@@ -34,6 +34,89 @@ namespace StandardsSage.Knowledge.Tests
         public void TearDown() => this.folder.Delete(recursive: true);
 
         [Test]
+        public void A_table_has_its_rows_and_its_merged_cells()
+        {
+            var table = this.Content(new SyntheticWord()
+                .Paragraph("Normal", "Before.")
+                .Table(
+                    Header("Part", "Colour", "Size"),
+                    Row(Cell("Lever", merge: MergedCellValues.Restart), Cell("Blue", columns: 2)),
+                    Row(Cell(string.Empty, merge: MergedCellValues.Continue), Cell("Red"), Cell("Large")))
+                .Paragraph("Normal", "After.")).Tables.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((table.Start, table.End, table.IsIncomplete), Is.EqualTo((1, 8, false)));
+                Assert.That(table.Rows.Select(row => row.IsHeader), Is.EqualTo(new[] { true, false, false }));
+                Assert.That(
+                    table.Rows.Skip(1).Select(row => string.Join('|', row.Cells.Select(cell => $"{cell.Text} {cell.Columns}x{cell.Rows}"))),
+                    Is.EqualTo(new[] { "Lever x2|Blue 2x", "Red x|Large x" }));
+            });
+        }
+
+        [Test]
+        public void A_row_that_starts_further_on_stays_below_its_headings()
+        {
+            var row = Row("Blue", "Large");
+            row.PrependChild(new TableRowProperties(new GridBefore { Val = 1 }));
+
+            var table = this.Content(new SyntheticWord().Table(Header("Part", "Colour", "Size"), row)).Tables.Single();
+
+            Assert.That(StandardsSage.Knowledge.Query.TableGrid.Of(table.Rows), Is.EqualTo(new[] { new[] { "Part", "Colour", "Size" }, [string.Empty, "Blue", "Large"] }));
+        }
+
+        [Test]
+        public void What_is_raised_or_lowered_in_a_cell_keeps_its_meaning()
+        {
+            static Run At(string text, VerticalPositionValues height) =>
+                new(new RunProperties(new VerticalTextAlignment { Val = height }), new Text(text) { Space = DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve });
+
+            var content = this.Content(new SyntheticWord().Table(Row(
+                Cell(new Paragraph(Run("10"), At("-6", VerticalPositionValues.Superscript), Run(" m"))),
+                Cell(new Paragraph(Run("V"), At("max", VerticalPositionValues.Subscript))),
+                Cell(new Paragraph(Run("1"), At("st", VerticalPositionValues.Superscript))))));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(content.Tables.Single().Rows[0].Cells.Select(cell => cell.Text), Is.EqualTo(new[] { "10\u207B\u2076 m", "V_max", "1st" }));
+                Assert.That(content.Paragraphs[0].Text, Is.EqualTo("10-6 m"), "a paragraph is compared with the text of the EARM");
+            });
+        }
+
+        [Test]
+        public void A_symbol_is_read_and_what_has_no_text_is_marked_in_a_table()
+        {
+            var table = this.Content(new SyntheticWord().Table(Row(
+                Cell(new Paragraph(new Run(new SymbolChar { Font = "Symbol", Char = "F0A3" }), Run(" 5"))),
+                Cell(new Paragraph(new Run(new SymbolChar { Font = "Unheard of", Char = "F041" }))),
+                Cell(new Paragraph(new Run(new EmbeddedObject()))),
+                Cell(new Paragraph(new DocumentFormat.OpenXml.Math.OfficeMath(new DocumentFormat.OpenXml.Math.Run(new DocumentFormat.OpenXml.Math.Text("a = b"))))),
+                Cell(new Paragraph(new DocumentFormat.OpenXml.Math.OfficeMath(new DocumentFormat.OpenXml.Math.Fraction())))))).Tables.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(table.Rows[0].Cells.Select(cell => cell.Text), Is.EqualTo(new[] { "\u2264 5", "[symbol]", "[object]", "a = b", "[formula]" }));
+                Assert.That(table.IsIncomplete, Is.True);
+            });
+        }
+
+        [Test]
+        public void A_table_in_a_cell_is_text_of_that_cell()
+        {
+            var table = this.Content(new SyntheticWord().Table(Row(Cell(new Table(Row("Lever", "Blue"))), Cell("Red")))).Tables.Single();
+
+            Assert.That(table.Rows.Single().Cells.Select(cell => cell.Text), Is.EqualTo(new[] { "Lever\nBlue", "Red" }));
+        }
+
+        [Test]
+        public void A_symbol_that_is_not_known_makes_a_table_incomplete()
+        {
+            var table = this.Content(new SyntheticWord().Table(Row(Cell(new Paragraph(new Run(new SymbolChar { Font = "Unheard of", Char = "F041" }))), Cell("Red")))).Tables.Single();
+
+            Assert.That(table.IsIncomplete, Is.True);
+        }
+
+        [Test]
         public void A_paragraph_has_the_key_of_its_style_and_its_text()
         {
             var read = this.Read(new SyntheticWord()
@@ -230,7 +313,9 @@ namespace StandardsSage.Knowledge.Tests
             return paragraph;
         }
 
-        private IReadOnlyList<WordParagraph> Read(SyntheticWord word) =>
+        private IReadOnlyList<WordParagraph> Read(SyntheticWord word) => this.Content(word).Paragraphs;
+
+        private WordContent Content(SyntheticWord word) =>
             new WordReader().Read(word.Save(System.IO.Path.Combine(this.folder.FullName, "file.docx")));
     }
 }

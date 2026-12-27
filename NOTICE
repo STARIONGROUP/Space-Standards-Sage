@@ -10,3 +10,7 @@ Standardization (ECSS) or the European Space Agency (ESA).
 ECSS standards are copyright of the European Space Agency for the members of
 ECSS. Standards Sage does not contain or distribute them. Each user obtains the
 standards from ecss.nl and accepts the ECSS licence agreement.
+
+The executables of Standards Sage include OpenMcdf, which is licensed under the
+Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/). It is used unchanged.
+Its source is at https://github.com/openmcdf/openmcdf.

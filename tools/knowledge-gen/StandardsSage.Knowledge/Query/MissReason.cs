@@ -30,6 +30,10 @@ namespace StandardsSage.Knowledge.Query
         [JsonStringEnumMemberName("clause")]
         Clause,
 
+        /// <summary>The standard has no such table or figure, or it has not so many rows.</summary>
+        [JsonStringEnumMemberName("table")]
+        Table,
+
         /// <summary>No standard is of the branch or discipline a search is limited to.</summary>
         [JsonStringEnumMemberName("filter")]
         Filter,

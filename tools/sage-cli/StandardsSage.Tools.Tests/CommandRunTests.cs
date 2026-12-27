@@ -118,8 +118,8 @@ namespace StandardsSage.Tools.Tests
             {
                 Assert.That((import.ExitCode, early.ExitCode, generate.ExitCode, query.ExitCode), Is.EqualTo((0, 1, 0, 0)));
                 Assert.That(import.Output, Does.Contain($"generate --edition {Edition}"));
-                Assert.That(listed.Output, Does.Contain("not requirements, search-index"));
-                Assert.That(generate.Output, Does.Contain("generated requirements").And.Contain("generated search-index"));
+                Assert.That(listed.Output, Does.Contain("not requirements, tables, search-index"));
+                Assert.That(generate.Output, Does.Contain("generated requirements").And.Contain("generated search-index").And.Contain("no tables, since no Word file"));
             });
         }
 
@@ -225,7 +225,7 @@ namespace StandardsSage.Tools.Tests
                 Assert.That(
                     editions.Select(edition => (edition.GetProperty("edition").GetString(), edition.GetProperty("isDefault").GetBoolean())),
                     Is.EqualTo(new[] { (Edition, true), (Older, false) }));
-                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, true }));
+                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, false, true }), "there is no Word file to take tables from");
                 Assert.That(editions[0].GetProperty("totals").GetProperty("recordsWritten").GetInt32(), Is.EqualTo(2));
                 Assert.That(editions[0].GetProperty("source").GetProperty("verified").GetBoolean(), Is.False);
             });

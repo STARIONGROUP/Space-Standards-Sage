@@ -54,6 +54,12 @@ namespace StandardsSage.Knowledge.Layout
         /// <returns>The file, whether or not it exists.</returns>
         FileInfo Requirements(EditionId edition, StandardDesignation standard);
 
+        /// <summary>Resolves <c>standards/&lt;designation&gt;/tables.json</c> of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The file. It is there only when the standard has a Word file that could be read.</returns>
+        FileInfo Tables(EditionId edition, StandardDesignation standard);
+
         /// <summary>Resolves <c>word/&lt;designation&gt;</c> in the sources of an edition: the Word files of a standard.</summary>
         /// <param name="edition">The edition.</param>
         /// <param name="standard">The standard.</param>

@@ -96,13 +96,13 @@ namespace StandardsSage.Knowledge.Generation
 
                 built.Add(new ArtifactBuild(generator.Artifact, result));
 
-                if (result.Outcome == GenerationOutcome.Skipped)
+                if (result.Outcome == GenerationOutcome.Generated)
                 {
-                    SkippedMessage(this.logger, generator.Artifact, name, result.Reason, null);
+                    GeneratedMessage(this.logger, generator.Artifact, name, result.Written.Count, null);
                 }
                 else
                 {
-                    GeneratedMessage(this.logger, generator.Artifact, name, result.Written.Count, null);
+                    SkippedMessage(this.logger, generator.Artifact, name, result.Reason, null);
                 }
 
                 progress?.Report(new KnowledgeProgress(
@@ -110,9 +110,9 @@ namespace StandardsSage.Knowledge.Generation
                     name,
                     built.Count,
                     selected.Count,
-                    result.Outcome == GenerationOutcome.Skipped
-                        ? $"{generator.Artifact}: skipped, {result.Reason}"
-                        : $"{generator.Artifact}: {result.Written.Count} files"));
+                    result.Outcome == GenerationOutcome.Generated
+                        ? $"{generator.Artifact}: {result.Written.Count} files"
+                        : $"{generator.Artifact}: skipped, {result.Reason}"));
             }
 
             return new SageBuild(edition, built, null);

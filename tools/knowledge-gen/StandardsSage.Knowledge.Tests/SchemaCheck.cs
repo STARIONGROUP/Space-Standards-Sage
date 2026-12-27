@@ -137,6 +137,7 @@ namespace StandardsSage.Knowledge.Tests
         private static string TypeOf(JsonElement value) => value.ValueKind switch
         {
             JsonValueKind.Number => "integer",
+            JsonValueKind.True or JsonValueKind.False => "boolean",
             _ => value.ValueKind.ToString().ToLowerInvariant(),
         };
     }

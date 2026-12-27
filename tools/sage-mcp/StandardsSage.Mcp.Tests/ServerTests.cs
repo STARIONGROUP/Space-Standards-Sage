@@ -292,7 +292,22 @@ namespace StandardsSage.Mcp.Tests
                 Assert.That(answer.GetProperty("edition").GetProperty("edition").GetString(), Is.EqualTo(other));
                 Assert.That(answer.GetProperty("isDefault").GetBoolean(), Is.False);
             });
-            Assert.That(() => reported, Is.EquivalentTo(new[] { 0f, 1f, 2f }).After(10).Seconds.PollEvery(20).MilliSeconds);
+            Assert.That(() => reported, Is.EquivalentTo(new[] { 0f, 1f, 2f, 3f }).After(10).Seconds.PollEvery(20).MilliSeconds);
+        }
+
+        [Test]
+        public async Task An_address_gives_what_it_names()
+        {
+            var lookup = await this.server.AskAsync("standardssage_lookup", new { standard = "ECSS-X-ST-10", number = "5.1a" });
+            var address = lookup.GetProperty("value").GetProperty("address").GetString()!;
+            var resolved = await this.server.AskAsync("standardssage_resolve", new { address });
+            var table = await this.server.AskAsync("standardssage_resolve", new { address = address.Replace("/req/5.1a", "/table/5-1", StringComparison.Ordinal), row = 2 });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(resolved.GetProperty("value").GetProperty("requirement").GetRawText(), Is.EqualTo(lookup.GetProperty("value").GetRawText()));
+                Assert.That(table.GetProperty("unavailable").GetString(), Does.Contain("import-word"), "no Word file is imported");
+            });
         }
 
         [Test]
@@ -307,6 +322,7 @@ namespace StandardsSage.Mcp.Tests
                     new { standard = "ECSS-X-ST-10", items = new[] { new { requirement = "5.1a", verdict = "fine", quote = "x" } } }),
                 await this.server.CallAsync("standardssage_lookup", new { standard = "ECSS-X-ST-10" }),
                 await this.server.CallAsync("standardssage_lookup", new { standard = " ", number = "5.1a" }),
+                await this.server.CallAsync("standardssage_resolve", new { address = "standardssage://ecss-2026-02-03/ECSS-X-ST-10C", row = 0 }),
             };
 
             Assert.Multiple(() =>

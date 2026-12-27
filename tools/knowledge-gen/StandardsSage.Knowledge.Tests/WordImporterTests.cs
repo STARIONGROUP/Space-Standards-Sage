@@ -205,7 +205,7 @@ namespace StandardsSage.Knowledge.Tests
             {
                 Assert.That(import.Imported.Single().FileName, Is.EqualTo("ECSS-X-ST-20C.doc"));
                 Assert.That(converted.Name, Is.EqualTo("ECSS-X-ST-20C.docx"));
-                Assert.That(new WordReader().Read(converted).Select(paragraph => paragraph.Text), Is.EqualTo(new[] { "The gizmo is blue." }));
+                Assert.That(new WordReader().Read(converted).Paragraphs.Select(paragraph => paragraph.Text), Is.EqualTo(new[] { "The gizmo is blue." }));
             });
         }
 

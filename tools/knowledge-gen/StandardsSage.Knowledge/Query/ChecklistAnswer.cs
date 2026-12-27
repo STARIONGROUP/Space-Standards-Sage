@@ -25,6 +25,11 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets the items of this page, in the order of the standard.</summary>
         public required IReadOnlyList<ChecklistItem> Items { get; init; }
 
+        /// <summary>
+        /// Gets the tables and figures that the items of this page refer to, each once. A large one is given in part.
+        /// </summary>
+        public required IReadOnlyList<TableAnswer> Tables { get; init; }
+
         /// <summary>Gets what to ask the next page with; <c>null</c> on the last one.</summary>
         public required string? NextCursor { get; init; }
 

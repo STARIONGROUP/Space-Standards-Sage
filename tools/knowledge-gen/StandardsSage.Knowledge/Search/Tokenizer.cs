@@ -7,6 +7,7 @@ namespace StandardsSage.Knowledge.Search
     using System.Collections.Frozen;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Text;
     using System.Text.RegularExpressions;
     using System.Threading;
 
@@ -129,7 +130,8 @@ namespace StandardsSage.Knowledge.Search
         /// <returns>The term, or <c>null</c> when the word is ignored.</returns>
         private static string? TermOf(string word)
         {
-            var lower = word.ToLowerInvariant();
+            // One form for the signs that Unicode has twice, such as µ, and an ordinary digit for a raised one.
+            var lower = word.ToLowerInvariant().Normalize(NormalizationForm.FormKC);
 
             if (Ignored.Contains(lower))
             {

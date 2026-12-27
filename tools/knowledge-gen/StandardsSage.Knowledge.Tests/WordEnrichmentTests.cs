@@ -34,7 +34,7 @@ namespace StandardsSage.Knowledge.Tests
         {
             this.home = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"standards-sage-report-{Guid.NewGuid():N}"));
             this.layout = new SageLayout(this.home);
-            this.generator = new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(this.layout, new WordReader()));
+            this.generator = new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(new WordFolderReader(this.layout, new WordReader())));
             this.layout.Sources(Edition).Create();
             new SyntheticEarm()
                 .DataSheet(

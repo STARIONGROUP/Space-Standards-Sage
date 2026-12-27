@@ -17,11 +17,22 @@ namespace StandardsSage.Knowledge.Query
         public required int Total { get; init; }
 
         /// <summary>
+        /// Gets the best tables and figures, best first and ranked apart from the requirements. There are none in a search for
+        /// one kind of requirement.
+        /// </summary>
+        public required IReadOnlyList<TableHit> Tables { get; init; }
+
+        /// <summary>
+        /// Gets how many of the searched standards have tables that could not be searched, since no Word file of them was read.
+        /// </summary>
+        public required int WithoutTables { get; init; }
+
+        /// <summary>
         /// Gets what is known to be wrong with the hits. <c>null</c> does not prove that they cover the topic.
         /// </summary>
         public required SearchCoverage? Coverage { get; init; }
 
-        /// <summary>Gets the standards and abbreviations of the question that are in none of the hits.</summary>
+        /// <summary>Gets the standards and abbreviations of the question that are in none of the hits, nor in the tables.</summary>
         public required IReadOnlyList<string> Unmatched { get; init; }
 
         /// <summary>Gets what the reader must know, such as that the standard searched is superseded.</summary>

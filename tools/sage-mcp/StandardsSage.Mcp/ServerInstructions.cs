@@ -22,9 +22,9 @@ namespace StandardsSage.Mcp
             installed on this machine. Answer from these tools, never from memory.
 
             Rules:
-            - Quote only the 'text' and 'notes' of an answer, word for word and marked as a quotation. An excerpt
+            - Quote only the 'text' and 'notes' of an answer, and the cells of a table, word for word and marked as a quotation. An excerpt
               from a search is no quotation. Keep your explanation apart from it.
-            - With a quotation give its citation (standard, issue, revision, requirement number) and the copyright
+            - With a quotation give its citation (standard, issue, revision, requirement or table number) and the copyright
               notice.
             - Never invent a requirement or a number. When an answer has a 'miss' or is 'unavailable', say so.
             - Pass on every warning, such as that a standard is superseded.
@@ -33,8 +33,9 @@ namespace StandardsSage.Mcp
             - standardssage_status: what is installed. Start here when unsure.
             - standardssage_install: installs an edition from a file, when the user asks and accepts the licence.
             - standardssage_standard: lists the standards, or gives one with its clauses.
-            - standardssage_lookup: one requirement, to quote.
-            - standardssage_search: requirements by topic. It matches words, not meaning.
+            - standardssage_lookup: one requirement with the tables it refers to, to quote.
+            - standardssage_search: requirements and tables by topic. It matches words, not meaning.
+            - standardssage_resolve: what an address names, such as a table.
             - standardssage_checklist: every requirement to review, in pages.
             - standardssage_verify: checks a finished review.
 

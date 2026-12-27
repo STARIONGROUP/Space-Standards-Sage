@@ -150,8 +150,14 @@ namespace StandardsSage.Tools.Commands
         private static QueryVerb<ResolvedAddress> Resolve()
         {
             var address = new Option<string>("--address", "-a") { Description = "The standardssage:// address.", Required = true };
+            var row = new Option<int>("--row") { Description = "For a large table: the first row to give, from 1.", DefaultValueFactory = _ => 1 };
 
-            return new("resolve", "What an address names", (query, line) => query.Resolve(line.GetRequiredValue(address)), address);
+            return new(
+                "resolve",
+                "What an address names",
+                (query, line) => query.Resolve(line.GetRequiredValue(address), line.GetValue(row)),
+                address,
+                row);
         }
 
         /// <summary>Reads the items of a review.</summary>

@@ -4,9 +4,11 @@
 namespace StandardsSage.Knowledge.Query
 {
     using System.IO;
+    using System.Linq;
 
     using StandardsSage.Knowledge.Editions;
     using StandardsSage.Knowledge.Generation;
+    using StandardsSage.Knowledge.Layout;
     using StandardsSage.Knowledge.Records;
 
     /// <content>
@@ -36,12 +38,23 @@ namespace StandardsSage.Knowledge.Query
                         Artifacts =
                         [
                             new ArtifactStatus(RequirementsGenerator.ArtifactName, this.layout.Standards(edition).Exists),
+                            new ArtifactStatus(TablesGenerator.ArtifactName, this.HasTables(edition)),
                             new ArtifactStatus(SearchIndexGenerator.ArtifactName, this.layout.SearchIndex(edition).Exists),
                         ],
                         Totals = this.TotalsOf(this.layout.GenerationReport(edition)),
                     };
                 }),
             ]);
+        }
+
+        /// <summary>Whether the tables of any standard are generated. That takes a Word file.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns><c>true</c> when they are.</returns>
+        private bool HasTables(EditionId edition)
+        {
+            var folder = new DirectoryInfo(Path.Combine(this.layout.Knowledge(edition).FullName, SageLayout.StandardsFolder));
+
+            return folder.Exists && folder.EnumerateDirectories().Any(standard => File.Exists(Path.Combine(standard.FullName, SageLayout.TablesFileName)));
         }
 
         /// <summary>Reads the totals of a generation report.</summary>

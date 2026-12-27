@@ -47,7 +47,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             ArgumentNullException.ThrowIfNull(matches);
 
             var headings = Headings(paragraphs, matches);
-            Number(headings);
+            Count(headings);
 
             var titles = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -64,6 +64,25 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 .. RequirementNumber.ClausesOf(requirements)
                     .Where(titles.ContainsKey)
                     .Select(number => new ClauseTitle(number, titles[number])),
+            ];
+        }
+
+        /// <summary>Numbers the headings of a file, whether or not requirements are below them.</summary>
+        /// <param name="paragraphs">The paragraphs of the file.</param>
+        /// <param name="matches">Where requirements are in it.</param>
+        /// <returns>The headings, in the order of the file.</returns>
+        public static IReadOnlyList<WordClause> Clauses(IReadOnlyList<WordParagraph> paragraphs, IReadOnlyList<WordMatch> matches)
+        {
+            ArgumentNullException.ThrowIfNull(paragraphs);
+            ArgumentNullException.ThrowIfNull(matches);
+
+            var headings = Headings(paragraphs, matches);
+            Count(headings);
+
+            return
+            [
+                .. headings.Select(heading => new WordClause(
+                    heading.Place, heading.Number is { } number ? Written(heading.Kind.IsAnnex, number) : null, heading.IsConfirmed)),
             ];
         }
 
@@ -85,7 +104,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             {
                 if (WordHeading.Of(paragraphs[index].Style) is { } kind)
                 {
-                    headings.Add(new Heading(kind, paragraphs[index].Text, below = []));
+                    below = [];
+                    headings.Add(new Heading(kind, index, paragraphs[index].Text, below));
                 }
                 else if (clauses.TryGetValue(index, out var clause))
                 {
@@ -98,7 +118,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
         /// <summary>Numbers the headings.</summary>
         /// <param name="headings">The headings.</param>
-        private static void Number(List<Heading> headings)
+        private static void Count(List<Heading> headings)
         {
             var counters = new Counters([], []);
             var confirmed = -1;
@@ -239,17 +259,22 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
             /// <summary>Initializes a new instance of the <see cref="Heading"/> class.</summary>
             /// <param name="kind">What it is.</param>
+            /// <param name="place">The place of its paragraph.</param>
             /// <param name="text">Its text.</param>
             /// <param name="below">The clauses of the requirements up to the next heading, which are added later.</param>
-            public Heading(WordHeading kind, string text, List<string> below)
+            public Heading(WordHeading kind, int place, string text, List<string> below)
             {
                 this.Kind = kind;
+                this.Place = place;
                 this.Text = text;
                 this.clauses = new Lazy<List<int[]>>(() => NumbersOf(kind, below));
             }
 
             /// <summary>Gets what it is.</summary>
             public WordHeading Kind { get; }
+
+            /// <summary>Gets the place of its paragraph.</summary>
+            public int Place { get; }
 
             /// <summary>Gets its text.</summary>
             public string Text { get; }

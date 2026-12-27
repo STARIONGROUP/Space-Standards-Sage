@@ -30,8 +30,12 @@ namespace StandardsSage.Knowledge.Records
         [JsonStringEnumMemberName("definition")]
         Definition,
 
-        /// <summary>A table or figure.</summary>
+        /// <summary>A table.</summary>
         [JsonStringEnumMemberName("table")]
         Table,
+
+        /// <summary>A figure. It can have the same number as a table.</summary>
+        [JsonStringEnumMemberName("figure")]
+        Figure,
     }
 }

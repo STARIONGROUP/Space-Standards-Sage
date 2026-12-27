@@ -67,7 +67,8 @@ namespace StandardsSage.Mcp.Tools
         [McpServerTool(Name = "standardssage_lookup", Title = "Requirement", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
         [Description(
             "Gives one requirement: its exact text and notes, its citation and copyright notice, whether its standard is in force, and "
-            + "what it refers to. Use it before you quote a requirement. When it is not found, the 'miss' says what is near.")]
+            + "what it refers to. 'tables' has the tables and figures it refers to, and the 'warnings' name those that are not here. "
+            + "Use it before you quote a requirement. When it is not found, the 'miss' says what is near.")]
         public string Lookup(
             [Description(Describe.Standard)] string standard,
             [Description("The number, such as 5.2.1a, or the identifier the source gives it, such as ECSS-E-ST-10-02_0750290.")] string number,
@@ -89,12 +90,13 @@ namespace StandardsSage.Mcp.Tools
         [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "They are the arguments of the tool.")]
         [McpServerTool(Name = "standardssage_search", Title = "Search requirements", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
         [Description(
-            "Finds requirements by topic, best first. It matches words, not meaning: use the terms a standard would use, and search "
+            "Finds requirements, and tables and figures, by topic, best first. It matches words, not meaning: use the terms a standard would use, and search "
             + "again with synonyms before you conclude that there is nothing. The titles above a requirement count too, so the name of "
             + "a document finds the annex that defines it. 'coverage' says when the hits are weak or there are "
             + "none, and 'unmatched' which abbreviations and standards were not found. The hits are not a complete list; for that "
-            + "use standardssage_checklist. An excerpt can be shortened: read the requirement with standardssage_lookup before you "
-            + "quote it.")]
+            + "use standardssage_checklist. An excerpt can be shortened: read the requirement with standardssage_lookup, or the "
+            + "table with standardssage_resolve, before you quote it. 'withoutTables' counts the searched standards whose tables are "
+            + "not known here.")]
         public string Search(
             [Description("The words to look for, such as: verification by test of flight equipment.")] string text,
             [Description("Only this standard, such as ECSS-E-ST-10-02.")] string? standard = null,
@@ -109,5 +111,18 @@ namespace StandardsSage.Mcp.Tools
                 new SearchFilter { Standard = standard, Branch = branch, Discipline = discipline, Kind = kind, Status = status },
                 limit,
                 edition));
+
+        /// <summary>Gives what an address names.</summary>
+        /// <param name="address">The address.</param>
+        /// <param name="row">The first row of a large table.</param>
+        /// <returns>What it names, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_resolve", Title = "Read an address", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [Description(
+            "Gives what a standardssage:// address names: a standard, a requirement, a clause, or a table or figure. Use it to read a "
+            + "table that a search found, or the rest of a large table: ask for 'nextRow' until it is null.")]
+        public string Resolve(
+            [Description("The address, as another answer gives it, such as standardssage://ecss-2026-02-03/ECSS-E-ST-10-02C-Rev.1/table/5-1.")] string address,
+            [Description("For a large table: the first row to give, from 1. Take 'nextRow' of the part before.")] int row = 1) =>
+            Answer.Of(() => this.query.Resolve(address, row));
     }
 }

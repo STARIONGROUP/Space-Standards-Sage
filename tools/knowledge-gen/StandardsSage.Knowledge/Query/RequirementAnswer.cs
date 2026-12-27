@@ -64,6 +64,12 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets what the text and the notes point to. This was matched in the text, so it is derived.</summary>
         public required IReadOnlyList<Reference> References { get; init; }
 
+        /// <summary>
+        /// Gets the tables and figures that the text and the notes refer to, and a table right after the requirement. A large
+        /// one is given in part. The warnings name those that are not here.
+        /// </summary>
+        public required IReadOnlyList<TableAnswer> Tables { get; init; }
+
         /// <summary>Gets the copyright notice that goes with the text.</summary>
         public required string Copyright { get; init; }
     }

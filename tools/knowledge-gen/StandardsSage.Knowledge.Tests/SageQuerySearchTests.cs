@@ -62,7 +62,7 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(hit.Excerpt, Is.EqualTo("The frobnicator has a colour."));
                 Assert.That(hit.Matched, Is.EqualTo(new[] { "frobnicator", "colours" }), "as they were asked");
                 Assert.That(result.Value!.Copyright, Does.Contain("European Space Agency"));
-                Assert.That(result.Value.Warnings, Is.Empty);
+                Assert.That(result.Value.Warnings.Single(), Does.StartWith("No tables"), "no Word file is imported");
                 Assert.That(result.Grounding, Is.EqualTo(new Grounding(
                     GroundingTier.Derived, "ecss-2026-02-03", "knowledge/ecss/ecss-2026-02-03/search-index.json")));
             });
@@ -216,7 +216,7 @@ namespace StandardsSage.Knowledge.Tests
             var answer = this.query.Search("gizmo", new SearchFilter { Standard = "ECSS-X-ST-10C" }).Value!;
 
             Assert.That(answer.Hits.Single().Status, Is.EqualTo(StandardStatus.Superseded));
-            Assert.That(answer.Warnings.Single(), Does.Contain("superseded").And.Contain("ECSS-X-ST-10C Rev.1"));
+            Assert.That(answer.Warnings[0], Does.Contain("superseded").And.Contain("ECSS-X-ST-10C Rev.1"));
         }
 
         [Test]

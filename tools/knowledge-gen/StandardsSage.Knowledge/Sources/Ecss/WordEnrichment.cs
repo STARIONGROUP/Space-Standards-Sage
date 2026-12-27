@@ -5,13 +5,11 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 {
     using System;
     using System.Collections.Generic;
-    using System.IO;
     using System.Linq;
     using System.Threading;
 
     using StandardsSage.Knowledge.Editions;
     using StandardsSage.Knowledge.Generation;
-    using StandardsSage.Knowledge.Layout;
     using StandardsSage.Knowledge.Records;
 
     /// <summary>
@@ -19,21 +17,15 @@ namespace StandardsSage.Knowledge.Sources.Ecss
     /// </summary>
     public sealed class WordEnrichment
     {
-        /// <summary>Says where the files are.</summary>
-        private readonly ISageLayout layout;
-
-        /// <summary>Reads a Word file.</summary>
-        private readonly IWordReader reader;
+        /// <summary>Reads the files of a standard.</summary>
+        private readonly WordFolderReader reader;
 
         /// <summary>Initializes a new instance of the <see cref="WordEnrichment"/> class.</summary>
-        /// <param name="layout">Says where the files are.</param>
-        /// <param name="reader">Reads a Word file.</param>
-        public WordEnrichment(ISageLayout layout, IWordReader reader)
+        /// <param name="reader">Reads the files of a standard.</param>
+        public WordEnrichment(WordFolderReader reader)
         {
-            ArgumentNullException.ThrowIfNull(layout);
             ArgumentNullException.ThrowIfNull(reader);
 
-            this.layout = layout;
             this.reader = reader;
         }
 
@@ -50,7 +42,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             ArgumentNullException.ThrowIfNull(earm);
 
             var read = earm.Requirements.AsParallel().AsOrdered().WithCancellation(cancellationToken)
-                .WithDegreeOfParallelism(Math.Clamp(Environment.ProcessorCount / 2, 1, 8))
+                .WithDegreeOfParallelism(WordFolderReader.Parallelism)
                 .Select(document => this.Enrich(edition, document))
                 .ToList();
             var titles = read.ToDictionary(each => each.Document.Designation, each => each.Title, StringComparer.Ordinal);
@@ -97,18 +89,11 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
         /// <summary>Reports how well the Word files of a standard fit its requirements.</summary>
         /// <param name="document">The requirements, with the titles that were found.</param>
-        /// <param name="files">The files.</param>
-        /// <param name="paragraphs">Their paragraphs.</param>
-        /// <param name="matches">Where the requirements are.</param>
-        /// <param name="problem">Why the files could not be read; <c>null</c> when they could.</param>
+        /// <param name="word">What the files hold.</param>
         /// <returns>The report.</returns>
-        private static WordStandard Report(
-            RequirementsDocument document,
-            IReadOnlyList<FileInfo> files,
-            IReadOnlyList<WordParagraph> paragraphs,
-            IReadOnlyList<WordMatch> matches,
-            string? problem)
+        private static WordStandard Report(RequirementsDocument document, WordDocuments word)
         {
+            var (paragraphs, matches) = (word.Paragraphs, word.Matches);
             var places = matches.Select(match => match.Paragraph).ToHashSet();
             var found = matches.Select(match => match.Requirement.SourceId).ToHashSet(StringComparer.Ordinal);
             var live = document.Requirements.Where(requirement => requirement.Kind != RequirementKind.Deleted).ToList();
@@ -117,7 +102,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             return new WordStandard
             {
                 Designation = document.Designation,
-                Files = [.. files.Select(file => file.Name)],
+                Files = word.Files,
                 Requirements = live.Count,
                 ByIdentifier = kinds[WordMatchKind.Identifier].Count(),
                 ByText = kinds[WordMatchKind.Text].Count(),
@@ -129,7 +114,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 [
                     .. RequirementNumber.ClausesOf(live).Except(document.Clauses.Select(clause => clause.Number), StringComparer.Ordinal),
                 ],
-                Problem = problem,
+                Problem = word.Problem,
             };
         }
 
@@ -139,42 +124,19 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <returns>Its title, its requirements and the report; without files, only the requirements.</returns>
         private (string? Title, RequirementsDocument Document, WordStandard? Report) Enrich(EditionId edition, RequirementsDocument document)
         {
-            var folder = this.layout.Word(edition, StandardDesignation.Parse(document.Designation));
-
-            // The annexes that are a file of their own come last.
-            var files = folder.Exists
-                ? folder.EnumerateFiles("*.docx").OrderBy(file => WordFileName.IsAnnex(file.Name)).ThenBy(file => file.Name, StringComparer.Ordinal).ToList()
-                : [];
-
-            if (files.Count == 0)
+            if (this.reader.Read(edition, document) is not { } word)
             {
                 return (null, document, null);
             }
 
-            var paragraphs = new List<WordParagraph>();
-            var own = 0;
-
-            try
-            {
-                foreach (var file in files)
-                {
-                    paragraphs.AddRange(this.reader.Read(file));
-                    own = WordFileName.IsAnnex(file.Name) ? own : paragraphs.Count;
-                }
-            }
-            catch (SourceRefusedException exception)
-            {
-                // Half a standard would look as if the other half is missing from it.
-                return (null, document, Report(document, files, [], [], exception.Message));
-            }
-
-            var matches = WordMatcher.Match(document.Requirements, paragraphs);
-
             // Word counts the headings of each file on its own, so only those of the standard itself can be numbered.
-            var titled = WithTitles(document, WordTitles.OfClauses(
-                document.Requirements, paragraphs[..own], [.. matches.Where(match => match.Paragraph < own)]));
+            var own = word.Paragraphs.Take(word.AnnexStart).ToList();
+            var titled = word.Problem is null
+                ? WithTitles(document, WordTitles.OfClauses(
+                    document.Requirements, own, [.. word.Matches.Where(match => match.Paragraph < own.Count)]))
+                : document;
 
-            return (WordTitles.OfStandard(paragraphs[..own]), titled, Report(titled, files, paragraphs, matches, null));
+            return (WordTitles.OfStandard(own), titled, Report(titled, word));
         }
     }
 }
