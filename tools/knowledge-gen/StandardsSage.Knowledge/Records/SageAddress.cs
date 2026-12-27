@@ -14,6 +14,9 @@ namespace StandardsSage.Knowledge.Records
     /// </summary>
     public sealed record SageAddress
     {
+        /// <summary>What stands before the position of a table in its address, since a number can be a position too.</summary>
+        internal const char PositionMark = '~';
+
         /// <summary>What every address starts with.</summary>
         private const string Scheme = "standardssage://";
 
@@ -79,6 +82,18 @@ namespace StandardsSage.Knowledge.Records
         public static string Clause(EditionId edition, StandardDesignation standard, string clause) =>
             new SageAddress(edition, standard, SageAddressKind.Clause, clause).ToString();
 
+        /// <summary>The address of a table or figure.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <param name="kind">What it is.</param>
+        /// <param name="target">
+        /// Its number, or <see cref="PositionMark"/> and its position in the standard: the form for one without a number, or
+        /// with a shared one.
+        /// </param>
+        /// <returns>The address.</returns>
+        public static string Table(EditionId edition, StandardDesignation standard, TableKind kind, string target) =>
+            new SageAddress(edition, standard, kind == TableKind.Table ? SageAddressKind.Table : SageAddressKind.Figure, target).ToString();
+
         /// <summary>Reads an address, if the text is one.</summary>
         /// <param name="text">The text.</param>
         /// <param name="address">The address, or <c>null</c>.</param>
@@ -129,6 +144,7 @@ namespace StandardsSage.Knowledge.Records
             SageAddressKind.Clause => "clause",
             SageAddressKind.Definition => "def",
             SageAddressKind.Table => "table",
+            SageAddressKind.Figure => "figure",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "a standard has no word in its address"),
         };
 
@@ -142,6 +158,7 @@ namespace StandardsSage.Knowledge.Records
             "clause" => SageAddressKind.Clause,
             "def" => SageAddressKind.Definition,
             "table" => SageAddressKind.Table,
+            "figure" => SageAddressKind.Figure,
             _ => null,
         };
     }

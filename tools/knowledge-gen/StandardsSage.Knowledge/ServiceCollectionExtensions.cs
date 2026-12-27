@@ -47,6 +47,7 @@ namespace StandardsSage.Knowledge
             services.AddSingleton<IWordReader, WordReader>();
             services.AddSingleton<ILegacyWordConverter, LegacyWordConverter>();
             services.AddSingleton<WordImporter>();
+            services.AddSingleton<WordFolderReader>();
             services.AddSingleton<WordEnrichment>();
 
             // Registered as a collection: one source per body.
@@ -54,6 +55,7 @@ namespace StandardsSage.Knowledge
 
             // Registered as a collection: one generator per artifact.
             services.AddSingleton<ISageGenerator, RequirementsGenerator>();
+            services.AddSingleton<ISageGenerator, TablesGenerator>();
             services.AddSingleton<ISageGenerator, SearchIndexGenerator>();
             services.AddSingleton<ISageBuilder, SageBuilder>();
 

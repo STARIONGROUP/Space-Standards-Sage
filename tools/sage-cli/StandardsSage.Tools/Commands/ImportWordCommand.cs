@@ -39,7 +39,7 @@ namespace StandardsSage.Tools.Commands
 
         /// <summary>Initializes a new instance of the <see cref="ImportWordCommand"/> class.</summary>
         public ImportWordCommand()
-            : base("import-word", "Import the Word files of standards into an installed edition, for the titles, and compare them with its requirements")
+            : base("import-word", "Import the Word files of standards into an installed edition, for the titles, tables and figures, and compare them with its requirements")
         {
             this.Options.Add(this.file);
             this.Options.Add(this.edition);

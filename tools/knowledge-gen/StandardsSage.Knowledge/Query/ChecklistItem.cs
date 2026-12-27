@@ -34,5 +34,15 @@ namespace StandardsSage.Knowledge.Query
         /// Gets what the source left incomplete or contradictory. With any flag, read the standard itself.
         /// </summary>
         public required IReadOnlyList<RequirementFlag> Flags { get; init; }
+
+        /// <summary>
+        /// Gets the addresses of the tables and figures it refers to, which are in <see cref="ChecklistAnswer.Tables"/>.
+        /// </summary>
+        public required IReadOnlyList<string> Tables { get; init; }
+
+        /// <summary>
+        /// Gets the names of the tables and figures it refers to that are not here. Without them a verdict can be impossible.
+        /// </summary>
+        public required IReadOnlyList<string> MissingTables { get; init; }
     }
 }

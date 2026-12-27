@@ -26,6 +26,9 @@ namespace StandardsSage.Knowledge.Layout
         /// <summary>The file with the requirements of a standard.</summary>
         public const string RequirementsFileName = "requirements.json";
 
+        /// <summary>The file with the tables and figures of a standard.</summary>
+        public const string TablesFileName = "tables.json";
+
         /// <summary>The file that tells a checkout of this repository from any other folder.</summary>
         public const string CheckoutMarker = "standards-sage.slnx";
 
@@ -109,6 +112,18 @@ namespace StandardsSage.Knowledge.Layout
 
             return new FileInfo(Path.Combine(
                 this.Knowledge(edition).FullName, StandardsFolder, standard.ToString(), RequirementsFileName));
+        }
+
+        /// <summary>Resolves <c>standards/&lt;designation&gt;/tables.json</c> of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The file. It is there only when the standard has a Word file that could be read.</returns>
+        public FileInfo Tables(EditionId edition, StandardDesignation standard)
+        {
+            ArgumentNullException.ThrowIfNull(standard);
+
+            return new FileInfo(Path.Combine(
+                this.Knowledge(edition).FullName, StandardsFolder, standard.ToString(), TablesFileName));
         }
 
         /// <summary>Resolves <c>word/&lt;designation&gt;</c> in the sources of an edition: the Word files of a standard.</summary>

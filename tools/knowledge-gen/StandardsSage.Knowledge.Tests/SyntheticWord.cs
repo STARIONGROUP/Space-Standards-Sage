@@ -23,6 +23,57 @@ namespace StandardsSage.Knowledge.Tests
 
         public static Run Field(FieldCharValues type) => new(new FieldChar { FieldCharType = type });
 
+        /// <summary>Makes a row.</summary>
+        /// <param name="cells">Its cells.</param>
+        /// <returns>The row.</returns>
+        public static TableRow Row(params TableCell[] cells) => new(cells);
+
+        /// <summary>Makes a row that repeats on every page.</summary>
+        /// <param name="texts">The text of each cell.</param>
+        /// <returns>The row.</returns>
+        public static TableRow Header(params string[] texts) =>
+            new([new TableRowProperties(new TableHeader()), .. texts.Select(text => Cell(text))]);
+
+        /// <summary>Makes a row of cells with a text.</summary>
+        /// <param name="texts">The text of each cell.</param>
+        /// <returns>The row.</returns>
+        public static TableRow Row(params string[] texts) => new(texts.Select(text => Cell(text)));
+
+        /// <summary>Makes a cell.</summary>
+        /// <param name="text">Its text.</param>
+        /// <param name="columns">How many columns it covers.</param>
+        /// <param name="merge">Whether it starts a cell over several rows, or goes on with one.</param>
+        /// <returns>The cell.</returns>
+        public static TableCell Cell(string text, int columns = 1, MergedCellValues? merge = null) =>
+            Cell(new Paragraph(Run(text)), columns, merge);
+
+        /// <summary>Makes a cell.</summary>
+        /// <param name="content">What is in it.</param>
+        /// <param name="columns">How many columns it covers.</param>
+        /// <param name="merge">Whether it starts a cell over several rows, or goes on with one.</param>
+        /// <returns>The cell.</returns>
+        public static TableCell Cell(OpenXmlElement content, int columns = 1, MergedCellValues? merge = null)
+        {
+            var properties = new TableCellProperties();
+
+            if (columns > 1)
+            {
+                properties.Append(new GridSpan { Val = columns });
+            }
+
+            if (merge is { } value)
+            {
+                properties.Append(new VerticalMerge { Val = value });
+            }
+
+            return new TableCell(properties, content);
+        }
+
+        /// <summary>Adds a table.</summary>
+        /// <param name="rows">Its rows.</param>
+        /// <returns>This.</returns>
+        public SyntheticWord Table(params TableRow[] rows) => this.Add(new Table(rows));
+
         public SyntheticWord Paragraph(string style, string text) => this.Paragraph(style, Run(text));
 
         public SyntheticWord Paragraph(string style, params OpenXmlElement[] parts) => this.Add(this.Make(style, parts));

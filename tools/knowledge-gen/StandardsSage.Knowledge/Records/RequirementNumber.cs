@@ -40,9 +40,9 @@ namespace StandardsSage.Knowledge.Records
 
             var clauses = new SortedSet<string>(NumberOrder.Instance);
 
-            foreach (var requirement in requirements)
+            foreach (var own in requirements.Select(requirement => requirement.Clause))
             {
-                for (var clause = requirement.Clause; clause is not null && clauses.Add(clause); clause = ParentOf(clause))
+                for (var clause = own; clause is not null && clauses.Add(clause); clause = ParentOf(clause))
                 {
                     // Adding it is all there is to do. One that is there already has those above it too.
                 }

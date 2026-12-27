@@ -5,30 +5,35 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
-    using System.Text;
     using System.Xml;
 
     using DocumentFormat.OpenXml;
     using DocumentFormat.OpenXml.Packaging;
+    using DocumentFormat.OpenXml.Vml.Office;
     using DocumentFormat.OpenXml.Wordprocessing;
 
     using StandardsSage.Knowledge.Records;
+
+    using MathRun = DocumentFormat.OpenXml.Math.Run;
+    using MathText = DocumentFormat.OpenXml.Math.Text;
+    using OfficeMath = DocumentFormat.OpenXml.Math.OfficeMath;
 
     /// <summary>
     /// Reads a Word file with the Open XML SDK.
     /// </summary>
     public sealed class WordReader : IWordReader
     {
-        /// <summary>Reads the paragraphs, in the order of the document.</summary>
+        /// <summary>Reads the paragraphs and the tables, in the order of the document.</summary>
         /// <param name="file">The file, in the newer format of Word (<c>.docx</c>).</param>
         /// <returns>
-        /// The paragraphs that hold text, and the numbered headings without any, with every tracked change accepted. A cross-reference gives the text it
-        /// shows.
+        /// What it holds, with every tracked change accepted. A cross-reference gives the text it shows, and a character of
+        /// a symbol font the symbol.
         /// </returns>
         /// <exception cref="SourceRefusedException">It is not a Word file, or it is damaged.</exception>
-        public IReadOnlyList<WordParagraph> Read(FileInfo file)
+        public WordContent Read(FileInfo file)
         {
             ArgumentNullException.ThrowIfNull(file);
 
@@ -51,7 +56,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
                 walk.End();
 
-                return walk.Paragraphs;
+                return new WordContent(walk.Paragraphs, walk.Tables);
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or XmlException
                 or OpenXmlPackageException or UnauthorizedAccessException or FormatException or InvalidOperationException)
@@ -133,7 +138,16 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             /// <summary>
             /// A paragraph whose end was deleted. Its text joins the next paragraph, which gives the style, as in Word.
             /// </summary>
-            private WordParagraph? carried;
+            private Line? carried;
+
+            /// <summary>The table that is being read, the outermost one.</summary>
+            private WordTableBuilder? table;
+
+            /// <summary>The font of the text that is being read, when it is given with it.</summary>
+            private string? font;
+
+            /// <summary>The height of the text that is being read.</summary>
+            private WordHeight height;
 
             /// <summary>Initializes a new instance of the <see cref="Walk"/> class.</summary>
             /// <param name="styles">The name of each style.</param>
@@ -144,6 +158,9 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
             /// <summary>Gets what was read.</summary>
             public List<WordParagraph> Paragraphs { get; } = [];
+
+            /// <summary>Gets the tables that were read.</summary>
+            public List<WordTable> Tables { get; } = [];
 
             /// <summary>Reads the paragraphs in an element.</summary>
             /// <param name="element">The element.</param>
@@ -165,11 +182,19 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
                 // A paragraph joins no other one across the edge of a table or a cell.
                 var isApart = element is Table or TableCell;
+                var isOutermost = element is Table && this.table is null;
 
                 if (isApart)
                 {
                     this.End();
                 }
+
+                if (isOutermost)
+                {
+                    this.table = new WordTableBuilder(this.Paragraphs.Count);
+                }
+
+                this.StartPart(element);
 
                 foreach (var child in element.ChildElements)
                 {
@@ -180,6 +205,12 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 {
                     this.End();
                 }
+
+                if (isOutermost)
+                {
+                    this.Tables.Add(this.table!.Build(this.Paragraphs.Count));
+                    this.table = null;
+                }
             }
 
             /// <summary>Ends a stretch of text: a paragraph that found none to join stands on its own.</summary>
@@ -189,7 +220,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 {
                     this.carried = null;
 
-                    if (!string.IsNullOrWhiteSpace(alone.Text))
+                    if (!string.IsNullOrWhiteSpace(alone.Text.ToWritten()))
                     {
                         this.Keep(alone);
                     }
@@ -208,6 +239,56 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 TableRow row => row.TableRowProperties?.GetFirstChild<Deleted>() is not null,
                 _ => false,
             };
+
+            /// <summary>
+            /// Gives the mark for something that has no text. A drawing with a text box in it has.
+            /// </summary>
+            /// <param name="element">The element.</param>
+            /// <returns>The mark, or <c>null</c> for anything else.</returns>
+            private static string? MarkOf(OpenXmlElement element) => element switch
+            {
+                OfficeMath => "[formula]",
+                EmbeddedObject when element.Descendants<OleObject>().Any(item => item.ProgId?.Value?.StartsWith("Equation", StringComparison.Ordinal) is true) => "[formula]",
+                EmbeddedObject => "[object]",
+                Drawing or Picture when !element.Descendants<Paragraph>().Any() && !IsLine(element) => "[picture]",
+                _ => null,
+            };
+
+            /// <summary>
+            /// Whether a drawing is one line, brace or frame, which only shows what belongs together. A sketch has several.
+            /// </summary>
+            /// <param name="drawing">The drawing.</param>
+            /// <returns><c>true</c> when it is.</returns>
+            private static bool IsLine(OpenXmlElement drawing)
+            {
+                var names = drawing.Descendants().Select(part => part.LocalName).ToList();
+
+                return !names.Exists(name => name is "blip" or "imagedata" or "chart" or "relIds")
+                    && names.Count(name => name is "wsp" or "shape" or "line" or "rect" or "roundrect" or "oval" or "polyline") == 1;
+            }
+
+            /// <summary>Gives the text of a formula that is a line of ordinary characters.</summary>
+            /// <param name="formula">The formula.</param>
+            /// <returns>The text, or <c>null</c> when it has a fraction, a power or anything else that is not on the line.</returns>
+            private static string? TextOf(OfficeMath formula) =>
+                formula.ChildElements.All(child => child is MathRun)
+                    ? string.Concat(formula.Descendants<MathText>().Select(text => text.Text))
+                    : null;
+
+            /// <summary>Gives the height of the text of a run.</summary>
+            /// <param name="run">The run.</param>
+            /// <returns>The height.</returns>
+            private static WordHeight HeightOf(Run run)
+            {
+                var alignment = run.RunProperties?.VerticalTextAlignment?.Val?.Value;
+
+                if (alignment == VerticalPositionValues.Superscript)
+                {
+                    return WordHeight.Raised;
+                }
+
+                return alignment == VerticalPositionValues.Subscript ? WordHeight.Lowered : WordHeight.Normal;
+            }
 
             /// <summary>Gives the key of a style.</summary>
             /// <param name="name">The name.</param>
@@ -231,16 +312,37 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 this.carried = around;
             }
 
-            /// <summary>Keeps a paragraph if it holds text, or if it is a heading: Word numbers one without text too.</summary>
-            /// <param name="paragraph">The paragraph, with its text as it is in the file.</param>
-            private void Keep(WordParagraph paragraph)
+            /// <summary>Starts a row or a cell, unless it is of a table within a table.</summary>
+            /// <param name="element">The element.</param>
+            private void StartPart(OpenXmlElement element)
             {
-                var stored = TextForm.Stored(paragraph.Text);
-
-                if (stored.Length > 0 || WordHeading.Of(paragraph.Style) is not null)
+                if (element is not (TableRow or TableCell) || element.Ancestors<Table>().Skip(1).Any())
                 {
-                    this.Paragraphs.Add(paragraph with { Text = stored });
+                    return;
                 }
+
+                if (element is TableRow row)
+                {
+                    this.table?.StartRow(row);
+                }
+                else
+                {
+                    this.table?.StartCell((TableCell)element);
+                }
+            }
+
+            /// <summary>Keeps a paragraph if it holds text, or if it is a heading: Word numbers one without text too.</summary>
+            /// <param name="line">The paragraph.</param>
+            private void Keep(Line line)
+            {
+                var stored = TextForm.Stored(line.Text.ToPlain());
+
+                if (stored.Length > 0 || WordHeading.Of(line.Style) is not null)
+                {
+                    this.Paragraphs.Add(new WordParagraph(line.Style, stored, line.IsInTable));
+                }
+
+                this.table?.Add(line.Text);
             }
 
             /// <summary>Reads a paragraph.</summary>
@@ -248,7 +350,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             /// <param name="isInTable">Whether it is in a table.</param>
             private void Add(Paragraph paragraph, bool isInTable)
             {
-                var text = new StringBuilder(this.carried?.Text);
+                var text = this.carried?.Text ?? new WordText();
                 this.carried = null;
 
                 foreach (var child in paragraph.ChildElements)
@@ -261,7 +363,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 this.fields.RemoveAll(isResult => !isResult);
 
                 var id = paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value ?? string.Empty;
-                var read = new WordParagraph(KeyOf(this.styles.GetValueOrDefault(id, id)), text.ToString(), isInTable);
+                var read = new Line(KeyOf(this.styles.GetValueOrDefault(id, id)), text, isInTable);
                 var mark = paragraph.ParagraphProperties?.ParagraphMarkRunProperties;
 
                 if (mark?.GetFirstChild<Deleted>() is not null || mark?.GetFirstChild<MoveFrom>() is not null)
@@ -272,20 +374,37 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 {
                     this.Keep(read);
                 }
+
+                if (!isInTable && this.Tables.Count > 0 && this.Tables[^1].End == this.Paragraphs.Count && paragraph.Descendants().Any(part => MarkOf(part) is not null))
+                {
+                    this.Tables[^1] = this.Tables[^1] with { IsBeforePicture = true };
+                }
             }
 
             /// <summary>Adds the text of an element.</summary>
             /// <param name="element">The element.</param>
             /// <param name="text">What to add it to.</param>
-            private void Append(OpenXmlElement element, StringBuilder text)
+            private void Append(OpenXmlElement element, WordText text)
             {
                 if (IsGone(element))
                 {
                     return;
                 }
 
+                if (MarkOf(element) is { } mark)
+                {
+                    this.AppendMark(element, mark, text);
+
+                    return;
+                }
+
                 switch (element)
                 {
+                    case Run run:
+                        (this.font, this.height) = (run.RunProperties?.RunFonts?.Ascii?.Value, HeightOf(run));
+                        this.AppendChildren(run, text);
+                        (this.font, this.height) = (null, WordHeight.Normal);
+                        break;
                     case Paragraph inner:
                         this.boxed.Enqueue(inner);
                         break;
@@ -293,24 +412,60 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                         this.Follow(field);
                         break;
                     case OpenXmlLeafElement leaf:
-                        text.Append(this.fields.TrueForAll(isResult => isResult) ? TextOf(leaf) : null);
+                        text.Append(this.IsShown() ? this.TextOf(leaf) : null, this.height);
                         break;
                     default:
-                        foreach (var child in element.ChildElements)
-                        {
-                            this.Append(child, text);
-                        }
-
+                        this.AppendChildren(element, text);
                         break;
                 }
             }
 
+            /// <summary>Adds the text of what is in an element.</summary>
+            /// <param name="element">The element.</param>
+            /// <param name="text">What to add it to.</param>
+            private void AppendChildren(OpenXmlElement element, WordText text)
+            {
+                foreach (var child in element.ChildElements)
+                {
+                    this.Append(child, text);
+                }
+            }
+
+            /// <summary>
+            /// Adds something without text, which only a table says: in it, an empty place would look as if there is nothing.
+            /// </summary>
+            /// <param name="element">The element.</param>
+            /// <param name="mark">Its mark.</param>
+            /// <param name="text">What to add it to.</param>
+            private void AppendMark(OpenXmlElement element, string mark, WordText text)
+            {
+                if (this.table is null || !this.IsShown())
+                {
+                    return;
+                }
+
+                if (element is OfficeMath formula && TextOf(formula) is { } line)
+                {
+                    text.Append(line);
+                }
+                else
+                {
+                    text.AppendMark(mark);
+                }
+            }
+
+            /// <summary>Whether what is read is shown: it is not the instruction of a field.</summary>
+            /// <returns><c>true</c> when it is.</returns>
+            private bool IsShown() => this.fields.TrueForAll(isResult => isResult);
+
             /// <summary>Gives the text of an element without parts.</summary>
             /// <param name="element">The element.</param>
             /// <returns>The text, or <c>null</c> when it has none.</returns>
-            private static string? TextOf(OpenXmlLeafElement element) => element switch
+            private string? TextOf(OpenXmlLeafElement element) => element switch
             {
-                Text text => text.Text,
+                Text text => SymbolFont.Read(text.Text, this.font),
+                SymbolChar { Char.Value: { } code, Font.Value: { } name } =>
+                    SymbolFont.Of((char)ushort.Parse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture), name),
                 TabChar => "\t",
                 Break or CarriageReturn => "\n",
                 NoBreakHyphen => "\u2011",
@@ -337,6 +492,12 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                     this.fields.RemoveAt(this.fields.Count - 1);
                 }
             }
+
+            /// <summary>A paragraph while it is read.</summary>
+            /// <param name="Style">The key of its style.</param>
+            /// <param name="Text">Its text.</param>
+            /// <param name="IsInTable">Whether it is in a table.</param>
+            private sealed record Line(string Style, WordText Text, bool IsInTable);
         }
     }
 }

@@ -19,6 +19,9 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>The most hits a search gives.</summary>
         public const int MaximumHits = 50;
 
+        /// <summary>The most tables a search gives.</summary>
+        private const int MaximumOfTableHits = 5;
+
         /// <summary>
         /// Finds requirements by topic. It matches words, not meaning: a question is best put in the terms a
         /// standard would use. Deleted requirements are not searched.
@@ -184,7 +187,15 @@ namespace StandardsSage.Knowledge.Query
                 .Take(limit)
                 .Select(found => this.Hit(edition, searched[found.Standard.Designation], found.Document.Id, asked))
                 .ToList();
-            var matched = hits.SelectMany(hit => hit.Matched).ToHashSet(StringComparer.Ordinal);
+            var isRequirement = filter.Kind is not null;
+            var tables = isRequirement
+                ? []
+                : index.RankTables(asked.Weights, standard => searched.ContainsKey(standard.Designation))
+                    .Take(MaximumOfTableHits)
+                    .Select(found => this.Hit(edition, searched[found.Standard.Designation], found.Table, asked))
+                    .ToList();
+            var without = isRequirement ? 0 : index.Standards.Count(standard => standard.Tables is null && searched.ContainsKey(standard.Designation));
+            var matched = hits.SelectMany(hit => hit.Matched).Concat(tables.SelectMany(hit => hit.Matched)).ToHashSet(StringComparer.Ordinal);
             var unmatched = asked.Terms
                 .Where(term => (term.IsDesignation || SearchQuestion.IsAbbreviation(term)) && !matched.Contains(term.Text))
                 .Select(term => term.Text)
@@ -195,12 +206,76 @@ namespace StandardsSage.Knowledge.Query
                 {
                     Hits = hits,
                     Total = ranked.Count,
-                    Coverage = CoverageOf(hits.Count, unmatched.Count),
+                    Tables = tables,
+                    WithoutTables = without,
+                    Coverage = CoverageOf(hits.Count + tables.Count, unmatched.Count),
                     Unmatched = unmatched,
-                    Warnings = warnings,
+                    Warnings = without > 0 && without == searched.Count
+                        ? [.. warnings, "No tables or figures were searched, because no Word file of what was searched is imported."]
+                        : warnings,
                     Copyright = copyright,
                 },
                 grounding);
+        }
+
+        /// <summary>
+        /// Chooses the row to show. A term that is in few rows says more, so the row with the value that was asked for goes
+        /// before one that only has the name of a column.
+        /// </summary>
+        /// <param name="table">The table.</param>
+        /// <param name="rows">The text of each of its rows, at least one.</param>
+        /// <param name="asked">What the question looks for.</param>
+        /// <returns>The row. A heading is chosen only when no other row has any of the terms.</returns>
+        private static string BestRow(TableRecord table, List<string> rows, SearchQuestion asked)
+        {
+            var terms = rows.ConvertAll(row => Tokenizer.Terms(row).Select(term => term.Value).Where(asked.Weights.ContainsKey).ToHashSet(StringComparer.Ordinal));
+            var spread = terms.SelectMany(each => each).CountBy(term => term).ToDictionary(StringComparer.Ordinal);
+
+            return rows
+                .Select((row, index) => (Row: row, IsHeader: table.Rows[index].IsHeader, Score: terms[index].Sum(term => asked.Weights[term] / spread[term])))
+                .OrderByDescending(each => each.Score > 0)
+                .ThenBy(each => each.IsHeader)
+                .ThenByDescending(each => each.Score)
+                .First().Row;
+        }
+
+        /// <summary>Makes a hit of a table.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <param name="position">The position of the table.</param>
+        /// <param name="asked">What the question looks for.</param>
+        /// <returns>The hit.</returns>
+        /// <exception cref="KnowledgeUnreadableException">The index names a table that is not there.</exception>
+        private TableHit Hit(EditionId edition, StandardRecord standard, int position, SearchQuestion asked)
+        {
+            var designation = StandardDesignation.Parse(standard.Designation);
+            var all = this.TablesOf(edition, designation)?.Tables ?? [];
+            var table = all.FirstOrDefault(table => table.Position == position)
+                ?? throw new KnowledgeUnreadableException(
+                    $"The search index of {edition} does not belong to its tables. {GeneratedFiles.Remedy}");
+            var document = this.DocumentOf(edition, designation);
+            var numbers = document.Requirements.ToLookup(record => record.SourceId, record => record.Number, StringComparer.Ordinal);
+            var rows = table.Rows.Select(row => string.Join(" | ", row.Cells.Select(cell => cell.Text.ReplaceLineEndings(" ")))).ToList();
+            var terms = rows.Append(table.Caption ?? string.Empty)
+                .Concat(TitlesOf(document, table.Clause).Select(title => title.Title))
+                .Append(standard.Title ?? string.Empty)
+                .SelectMany(Tokenizer.Terms).Select(term => term.Value)
+                .ToHashSet(StringComparer.Ordinal);
+
+            return new TableHit
+            {
+                Address = AddressOf(edition, designation, table, all),
+                Standard = standard.Designation,
+                StandardTitle = standard.Title,
+                Status = standard.Status,
+                Kind = table.Kind,
+                Number = table.Number,
+                Caption = table.Caption,
+                Clause = table.Clause,
+                Excerpt = rows.Count > 0 ? Excerpt.Of([BestRow(table, rows, asked)], asked.Weights.Keys.ToHashSet(StringComparer.Ordinal)) : string.Empty,
+                Matched = [.. asked.MatchedBy(terms).Select(term => term.Text)],
+                ReferredBy = [.. table.ReferredBy.Concat(table.Follows is { } above ? [above] : []).Select(id => numbers[id].FirstOrDefault() ?? id)],
+            };
         }
 
         /// <summary>Makes a hit.</summary>

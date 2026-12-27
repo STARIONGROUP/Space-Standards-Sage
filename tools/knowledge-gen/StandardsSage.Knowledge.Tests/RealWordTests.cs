@@ -38,7 +38,7 @@ namespace StandardsSage.Knowledge.Tests
             }
 
             var requirements = GeneratedFiles.Requirements(layout, Edition, standard).Requirements;
-            var paragraphs = new WordReader().Read(layout.Word(Edition, standard).GetFiles("*.docx").Single());
+            var paragraphs = new WordReader().Read(layout.Word(Edition, standard).GetFiles("*.docx").Single()).Paragraphs;
             var matches = WordMatcher.Match(requirements, paragraphs);
             var titles = WordTitles.OfClauses(requirements, paragraphs, matches).Select(clause => clause.Number);
             var live = requirements.Where(requirement => requirement.Kind != RequirementKind.Deleted).ToList();

@@ -58,16 +58,21 @@ namespace StandardsSage.Knowledge.Query
                         this.Ground(GroundingTier.Derived, located));
                 }
 
-                var items = covered.Items.Skip(start).Take(limit).Select(record => new ChecklistItem
+                var document = this.TablesOf(located.Edition, located.Designation);
+                var all = document?.Tables ?? [];
+                var page = covered.Items.Skip(start).Take(limit).Select(record => (Record: record, Tables: TablesFor(document, record))).ToList();
+                var items = page.ConvertAll(entry => new ChecklistItem
                 {
-                    Number = record.Number,
-                    SourceId = record.SourceId,
-                    Kind = record.Kind,
-                    Text = record.Text,
-                    Notes = record.Notes,
-                    Status = record.Status,
-                    Flags = record.Flags,
-                }).ToList();
+                    Number = entry.Record.Number,
+                    SourceId = entry.Record.SourceId,
+                    Kind = entry.Record.Kind,
+                    Text = entry.Record.Text,
+                    Notes = entry.Record.Notes,
+                    Status = entry.Record.Status,
+                    Flags = entry.Record.Flags,
+                    Tables = [.. entry.Tables.Found.Select(table => AddressOf(located.Edition, located.Designation, table, all))],
+                    MissingTables = entry.Tables.Missing,
+                });
                 var next = start + items.Count;
 
                 return QueryResult<ChecklistAnswer>.Found(
@@ -78,8 +83,9 @@ namespace StandardsSage.Knowledge.Query
                         Deleted = covered.Deleted,
                         Position = items.Count == 0 ? 0 : start + 1,
                         Items = items,
+                        Tables = Describe(located, page.SelectMany(entry => entry.Tables.Found).DistinctBy(table => table.Position), all),
                         NextCursor = next < covered.Items.Count ? CursorAt(next, located, covered) : null,
-                        Warnings = covered.Warnings,
+                        Warnings = [.. covered.Warnings, .. Missing(document, [.. page.SelectMany(entry => entry.Tables.Missing).Distinct()])],
                         Copyright = located.Source.Copyright,
                     },
                     this.Ground(GroundingTier.Normative, located));

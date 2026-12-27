@@ -33,6 +33,7 @@ namespace StandardsSage.Mcp.Tests
             "standardssage_standard",
             "standardssage_lookup",
             "standardssage_search",
+            "standardssage_resolve",
             "standardssage_checklist",
             "standardssage_verify",
         ];
@@ -117,6 +118,7 @@ namespace StandardsSage.Mcp.Tests
                 ["standardssage_standard"] = [],
                 ["standardssage_lookup"] = ["standard", "number"],
                 ["standardssage_search"] = ["text"],
+                ["standardssage_resolve"] = ["address"],
                 ["standardssage_checklist"] = ["standard"],
                 ["standardssage_verify"] = ["standard", "items"],
             };

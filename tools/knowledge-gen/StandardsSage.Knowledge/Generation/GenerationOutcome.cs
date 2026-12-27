@@ -14,5 +14,10 @@ namespace StandardsSage.Knowledge.Generation
 
         /// <summary>Its inputs are not there.</summary>
         Skipped,
+
+        /// <summary>
+        /// There is nothing to write, because the user did not import something that is optional. That is not a failure.
+        /// </summary>
+        Nothing,
     }
 }

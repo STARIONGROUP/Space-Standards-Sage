@@ -14,7 +14,8 @@ here without the prefix a client adds.
 | The user asks | Tool | Arguments |
 | --- | --- | --- |
 | What a requirement says | `standardssage_lookup` | `standard`, `number` |
-| Which requirements deal with a topic | `standardssage_search` | `text`; to narrow it `standard` or `status`, not both, and `branch`, `discipline`, `kind` |
+| Which requirements or tables deal with a topic | `standardssage_search` | `text`; to narrow it `standard` or `status`, not both, and `branch`, `discipline`, `kind` |
+| What a table or figure holds | `standardssage_resolve` | `address`; for the rest of a large table `row` |
 | What a standard holds, or which revision is in force | `standardssage_standard` | `standard` |
 | Which standards there are | `standardssage_standard` | `branch`, `discipline`, `status` |
 | Every requirement of a clause or annex | `standardssage_checklist` | `standard`, `clauses` |
@@ -27,7 +28,14 @@ When no edition is installed, the tools say so: use the `edition-management` ski
   own explanation outside it.
 - With each quotation give the `citation`, which names the standard, issue, revision and requirement
   number, and the `copyright` notice. One notice is enough for several quotations.
-- An `excerpt` of a search hit can be shortened, so it is no quotation. Look the requirement up first.
+- An `excerpt` of a search hit can be shortened, so it is no quotation. Look the requirement up first, or read
+  the table with `standardssage_resolve`.
+- A lookup has in `tables` the tables and figures the requirement refers to. Quote the cells that matter
+  with their headings and units, and give the `citation` of the table. A large table comes in parts: when
+  `nextRow` is not null, ask `standardssage_resolve` for the `address` with that `row` before you say that
+  something is not in the table.
+- A mark such as `[picture]` or `[formula]` stands for what could not be read, and of most figures only the
+  caption is known. Never guess what is there: send the user to the standard.
 - Pass on every one of the `warnings`, such as that the standard is superseded. When `flags` is not
   empty, the source itself is incomplete or contradictory there: say so, and point to the standard.
 - Say what it is when it is no requirement: `kind` can also be a recommendation, a permission or a
@@ -47,5 +55,6 @@ The search matches words, not meaning.
 
 A `miss` says what was not found and what is near. Tell the user, and offer the suggestions as
 suggestions. Never answer with a neighbouring requirement as if it were the one asked for, and never make
-up a number or a text. That a tool finds nothing does not show that the standard is silent: the figures
-and tables of the standards, and their introductory text, are not in the knowledge base.
+up a number or a text. That a tool finds nothing does not show that the standard is silent: the images in
+the standards and their introductory text are not in the knowledge base, and neither are the tables of a
+standard whose Word file is not imported. `withoutTables` counts those in a search.

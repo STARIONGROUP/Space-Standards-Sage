@@ -21,5 +21,8 @@ namespace StandardsSage.Knowledge.Query
 
         /// <summary>Gets the clause.</summary>
         public ClauseAnswer? Clause { get; init; }
+
+        /// <summary>Gets the table or figure, or a part of a large table; <c>null</c> for another kind.</summary>
+        public TableAnswer? Table { get; init; }
     }
 }

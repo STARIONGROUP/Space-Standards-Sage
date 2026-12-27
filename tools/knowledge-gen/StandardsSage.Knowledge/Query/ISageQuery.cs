@@ -123,9 +123,15 @@ namespace StandardsSage.Knowledge.Query
 
         /// <summary>Gives what a <c>standardssage://</c> address names.</summary>
         /// <param name="address">The address.</param>
-        /// <returns>What it names. A definition or a table is unavailable: nothing generates those yet.</returns>
-        /// <exception cref="ArgumentException"><paramref name="address"/> is blank.</exception>
+        /// <param name="row">For a large table: the first row to give, counted from 1 after the headings.</param>
+        /// <returns>
+        /// What it names. A definition is unavailable, since nothing generates those yet, and so is a table of a standard
+        /// without a Word file.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// <paramref name="address"/> is blank, or <paramref name="row"/> is less than 1.
+        /// </exception>
         /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
-        QueryResult<ResolvedAddress> Resolve(string address);
+        QueryResult<ResolvedAddress> Resolve(string address, int row = 1);
     }
 }

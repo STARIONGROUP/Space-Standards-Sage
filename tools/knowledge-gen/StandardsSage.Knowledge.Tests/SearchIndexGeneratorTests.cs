@@ -4,6 +4,7 @@
 namespace StandardsSage.Knowledge.Tests
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using System.Linq;
     using System.Text.Json;
@@ -51,7 +52,7 @@ namespace StandardsSage.Knowledge.Tests
                     SyntheticEarm.Row("ECSS-X-ST-10C", "5.1a", "X_01", "The gizmo.", project: "ECSS - Superseded v1.0"))
                 .Save(Path.Combine(sources.FullName, EcssSource.WorkbookFileName));
 
-            await new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(this.layout, new WordReader())).GenerateAsync(Edition);
+            await new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(new WordFolderReader(this.layout, new WordReader()))).GenerateAsync(Edition);
         }
 
         [TearDown]
@@ -67,11 +68,11 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(result.Written.Single().FullName, Is.EqualTo(this.layout.SearchIndex(Edition).FullName));
                 Assert.That(File.ReadAllText(result.Written.Single().FullName), Is.EqualTo(
                     "{\"schemaVersion\":\"1.0.0\",\"edition\":\"ecss-2026-02-03\",\"standards\":["
-                    + "{\"designation\":\"ECSS-X-ST-10C\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":1,\"clause\":0}]},"
+                    + "{\"designation\":\"ECSS-X-ST-10C\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":1,\"clause\":0}],\"tables\":null},"
                     + "{\"designation\":\"ECSS-X-ST-10C-Rev.1\",\"documents\":[{\"id\":\"X_01\",\"kind\":\"requirement\",\"length\":5,\"clause\":1},"
-                    + "{\"id\":\"X_04\",\"kind\":\"recommendation\",\"length\":2,\"clause\":1}]}],\"abbreviations\":{},"
+                    + "{\"id\":\"X_04\",\"kind\":\"recommendation\",\"length\":2,\"clause\":1}],\"tables\":null}],\"abbreviations\":{},"
                     + "\"terms\":{\"ecss-x-st-10\":[0,1,1,1,1,1],\"ecss-x-st-20\":[2,1],\"gismo\":[0,1,1,2],\"note\":[1,1],\"one\":[1,1],"
-                    + "\"wibbl\":[1,1,1,1]},\"titleTerms\":{},\"titleLengths\":[0,0]}\n"));
+                    + "\"wibbl\":[1,1,1,1]},\"titleTerms\":{},\"titleLengths\":[0,0],\"tableTerms\":{}}\n"));
             });
         }
 
@@ -90,12 +91,45 @@ namespace StandardsSage.Knowledge.Tests
                 .Paragraph("heading 2", "A gizmo")
                 .Paragraph("require:level1", "The gizmo and the gizmo.")
                 .Save(Path.Combine(word.FullName, "a.docx"));
-            await new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(this.layout, new WordReader())).GenerateAsync(Edition);
+            await new RequirementsGenerator(this.layout, new EarmReader(), new WordEnrichment(new WordFolderReader(this.layout, new WordReader()))).GenerateAsync(Edition);
 
             var result = await this.generator.GenerateAsync(Edition);
 
             Assert.That(await File.ReadAllTextAsync(result.Written.Single().FullName), Does.EndWith(
-                "\"titleTerms\":{\"care\":[1,1],\"gismo\":[1,2],\"wibbl\":[1,1]},\"titleLengths\":[0,4]}\n"));
+                "\"titleTerms\":{\"care\":[1,1],\"gismo\":[1,2],\"wibbl\":[1,1]},\"titleLengths\":[0,4],\"tableTerms\":{}}\n"));
+        }
+
+        [Test]
+        public async Task The_index_holds_the_tables_in_parts()
+        {
+            var word = this.layout.Word(Edition, StandardDesignation.Parse("ECSS-X-ST-10C-Rev.1"));
+            word.Create();
+            new SyntheticWord()
+                .Paragraph("heading 1", "Care")
+                .Paragraph("caption", "Table 1-1: Gizmo")
+                .Table([SyntheticWord.Header("Wibble"), .. Enumerable.Range(1, 100).Select(number => SyntheticWord.Row($"{number} lever"))])
+                .Paragraph("caption", "Figure 1-1: Frobnicator")
+                .Save(Path.Combine(word.FullName, "a.docx"));
+            await new TablesGenerator(this.layout, new WordFolderReader(this.layout, new WordReader())).GenerateAsync(Edition);
+
+            var file = (await this.generator.GenerateAsync(Edition)).Written.Single();
+            using var index = JsonDocument.Parse(await File.ReadAllTextAsync(file.FullName));
+            var tables = index.RootElement.GetProperty("standards").EnumerateArray().Select(standard => standard.GetProperty("tables")).ToList();
+            var terms = index.RootElement.GetProperty("tableTerms");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(tables[0].ValueKind, Is.EqualTo(JsonValueKind.Null), "no Word file of it was read");
+                Assert.That(
+                    tables[1].EnumerateArray().Select(part => (part.GetProperty("table").GetInt32(), part.GetProperty("length").GetInt32())),
+                    Is.EqualTo(new[] { (1, 154), (1, 54), (2, 3) }));
+                Assert.That(Pairs("gismo"), Is.EqualTo(new[] { 0, 3, 1, 3 }), "the caption is with each part, and counts more");
+                Assert.That(Pairs("wibbl"), Is.EqualTo(new[] { 0, 1, 1, 1 }), "so are the headings");
+                Assert.That(Pairs("lever"), Is.EqualTo(new[] { 0, 75, 1, 25 }));
+                Assert.That(index.RootElement.GetProperty("terms").TryGetProperty("lever", out _), Is.False, "the requirements are ranked without them");
+            });
+
+            IEnumerable<int> Pairs(string term) => terms.GetProperty(term).EnumerateArray().Select(value => value.GetInt32());
         }
 
         [Test]

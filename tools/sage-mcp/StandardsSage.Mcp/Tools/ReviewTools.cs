@@ -54,7 +54,8 @@ namespace StandardsSage.Mcp.Tools
             "Gives every requirement of a standard, or of the clauses and annexes you name, in the order of the standard and with its "
             + "exact text: the basis of a review. It comes in pages: call it again with 'nextCursor' as 'cursor' and the same scope "
             + "until 'nextCursor' is null. 'total' is the number of requirements on all pages. A requirement with a flag is "
-            + "incomplete or contradictory in the source, so the standard itself has to be read.")]
+            + "incomplete or contradictory in the source, so the standard itself has to be read. 'tables' has the tables and figures "
+            + "that the items refer to by address, and 'missingTables' names those that are not here.")]
         public string Checklist(
             [Description(Describe.Standard)] string standard,
             [Description(Describe.Issue)] string? issue = null,

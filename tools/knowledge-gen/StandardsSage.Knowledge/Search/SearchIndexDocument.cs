@@ -21,6 +21,12 @@ namespace StandardsSage.Knowledge.Search
         /// <summary>The version of the document's shape, and of how a text is split into terms.</summary>
         public const string CurrentSchemaVersion = "1.0.0";
 
+        /// <summary>From how many terms on a part of a table ends.</summary>
+        private const int PartLength = 150;
+
+        /// <summary>How often the terms of a caption count. It says what the whole table is about.</summary>
+        private const int CaptionWeight = 3;
+
         /// <summary>Gets the version of the document's shape.</summary>
         public string SchemaVersion { get; init; } = CurrentSchemaVersion;
 
@@ -50,11 +56,20 @@ namespace StandardsSage.Knowledge.Search
         /// <summary>Gets how many terms the titles of each clause have, by the number of the clause.</summary>
         public required IReadOnlyList<int> TitleLengths { get; init; }
 
+        /// <summary>
+        /// Gets the terms of the tables and figures, in the same pairs, but of parts of tables. They are apart, so they do not
+        /// change which requirements a search finds.
+        /// </summary>
+        public required IReadOnlyDictionary<string, int[]> TableTerms { get; init; }
+
         /// <summary>Makes the index of an edition.</summary>
         /// <param name="edition">The edition.</param>
-        /// <param name="documents">The title of each standard, if it has one, and its requirements.</param>
+        /// <param name="documents">
+        /// The title of each standard, if it has one, its requirements, and its tables, if a Word file of it was read.
+        /// </param>
         /// <returns>The index.</returns>
-        public static SearchIndexDocument Build(string edition, IEnumerable<(string? Title, RequirementsDocument Requirements)> documents)
+        public static SearchIndexDocument Build(
+            string edition, IEnumerable<(string? Title, RequirementsDocument Requirements, TablesDocument? Tables)> documents)
         {
             ArgumentNullException.ThrowIfNull(documents);
 
@@ -62,10 +77,12 @@ namespace StandardsSage.Knowledge.Search
             var postings = new Postings();
             var titlePostings = new Postings();
             var titleLengths = new List<int>();
+            var tablePostings = new Postings();
+            var parts = 0;
             var abbreviations = new Abbreviations();
             var number = 0;
 
-            foreach (var (title, document) in documents)
+            foreach (var (title, document, tables) in documents)
             {
                 var titles = document.Clauses.ToDictionary(clause => clause.Number, clause => clause.Title, StringComparer.Ordinal);
                 var indexed = new List<IndexedDocument>();
@@ -103,7 +120,18 @@ namespace StandardsSage.Knowledge.Search
                     number++;
                 }
 
-                standards.Add(new IndexedStandard(document.Designation, indexed));
+                List<IndexedTablePart>? indexedTables = tables is null ? null : [];
+
+                foreach (var table in tables?.Tables ?? [])
+                {
+                    foreach (var terms in PartsOf(table, TitlesOf(title, titles, table.Clause)))
+                    {
+                        tablePostings.Add(parts++, terms);
+                        indexedTables!.Add(new IndexedTablePart(table.Position, terms.Count));
+                    }
+                }
+
+                standards.Add(new IndexedStandard(document.Designation, indexed, indexedTables));
             }
 
             return new SearchIndexDocument
@@ -114,6 +142,7 @@ namespace StandardsSage.Knowledge.Search
                 Terms = postings.ToDictionary(),
                 TitleTerms = titlePostings.ToDictionary(),
                 TitleLengths = titleLengths,
+                TableTerms = tablePostings.ToDictionary(),
             };
         }
 
@@ -135,6 +164,74 @@ namespace StandardsSage.Knowledge.Search
                 {
                     yield return title;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Ranks the tables that hold any of the terms with BM25. A table counts as the best of its parts, so a value in a
+        /// large table is found as well as one in a small table.
+        /// </summary>
+        /// <param name="weights">The terms, and how much each counts.</param>
+        /// <param name="isSearched">Whether a standard is searched.</param>
+        /// <returns>The position of each table with its standard, best first.</returns>
+        public IReadOnlyList<(IndexedStandard Standard, int Table)> RankTables(
+            IReadOnlyDictionary<string, double> weights, Func<IndexedStandard, bool> isSearched)
+        {
+            var all = this.Standards.SelectMany(standard => (standard.Tables ?? []).Select(part => (Standard: standard, Part: part))).ToArray();
+            var lengths = Array.ConvertAll(all, entry => entry.Part.Length);
+            var scores = new Dictionary<int, double>();
+
+            foreach (var (term, weight) in weights)
+            {
+                if (this.TableTerms.TryGetValue(term, out var posting))
+                {
+                    Add(scores, CountsOf(posting), lengths, weight);
+                }
+            }
+
+            return
+            [
+                .. scores
+                    .Where(score => isSearched(all[score.Key].Standard))
+                    .OrderByDescending(score => score.Value)
+                    .ThenBy(score => score.Key)
+                    .Select(score => (all[score.Key].Standard, all[score.Key].Part.Table))
+                    .DistinctBy(found => (found.Standard.Designation, found.Table)),
+            ];
+        }
+
+        /// <summary>Splits a table into parts, each with the terms that tell what it is about.</summary>
+        /// <param name="table">The table.</param>
+        /// <param name="titles">The titles above it.</param>
+        /// <returns>The terms of each part. There is always one, for the caption.</returns>
+        private static IEnumerable<List<string>> PartsOf(TableRecord table, IEnumerable<string> titles)
+        {
+            static IEnumerable<string> TermsOf(string text) => Tokenizer.Terms(text).Select(term => term.Value);
+
+            var caption = TermsOf(table.Caption ?? string.Empty).ToList();
+            var headings = table.Rows.TakeWhile(row => row.IsHeader).ToList();
+            var about = titles.SelectMany(TermsOf)
+                .Concat(Enumerable.Repeat(caption, CaptionWeight).SelectMany(terms => terms))
+                .Concat(headings.SelectMany(row => row.Cells).SelectMany(cell => TermsOf(cell.Text)))
+                .ToList();
+            var part = new List<string>();
+            var isGiven = false;
+
+            foreach (var row in table.Rows.Skip(headings.Count))
+            {
+                part.AddRange(row.Cells.SelectMany(cell => TermsOf(cell.Text)));
+
+                if (part.Count >= PartLength)
+                {
+                    yield return [.. about, .. part];
+                    part.Clear();
+                    isGiven = true;
+                }
+            }
+
+            if (part.Count > 0 || !isGiven)
+            {
+                yield return [.. about, .. part];
             }
         }
 

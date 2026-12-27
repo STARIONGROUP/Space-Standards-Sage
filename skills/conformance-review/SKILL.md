@@ -32,6 +32,9 @@ Call `standardssage_checklist` with the `standard` and the `clauses`. While `nex
 it again with that value as `cursor` and with the same scope. You need as many requirements as `total`
 says before you go on. Never fill in a requirement from memory.
 
+The `tables` of each page are the tables and figures its items refer to, and each item names its own by
+`address`. When `nextRow` of one is not null, get the rest with `standardssage_resolve`.
+
 ## 3. Judge each requirement
 
 | Verdict | When |
@@ -49,6 +52,9 @@ says before you go on. Never fill in a requirement from memory.
   is all the requirement asks for.
 - When the material refers to another document you do not have, say so. Whether that is enough depends on
   what the requirement asks: to be described here, or to exist.
+- When a requirement refers to a table, judge against the values in it. When it is in `missingTables`, or
+  the verdict depends on a part that could not be read, such as a `[picture]`, the verdict is `cannot-tell`:
+  name the table that has to be read in the standard.
 - Prefer `cannot-tell` to a guess.
 - A recommendation that is not followed is `not-met`, but it is no nonconformance: say so in the reason.
 - A permission is `met` whether it is used or not, since it cannot be violated. Say which of the two it is.

@@ -55,7 +55,7 @@ namespace StandardsSage.Knowledge.Tests
             };
             var weights = Tokenizer.Terms(question).ToDictionary(term => term.Value, _ => 1.0);
 
-            return [.. SearchIndexDocument.Build("ecss-2026-02-03", [(null, document)]).Rank(weights, (_, _) => true).Select(found => found.Document.Id)];
+            return [.. SearchIndexDocument.Build("ecss-2026-02-03", [(null, document, null)]).Rank(weights, (_, _) => true).Select(found => found.Document.Id)];
         }
     }
 }
