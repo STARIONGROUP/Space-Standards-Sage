@@ -138,6 +138,11 @@ namespace StandardsSage.Knowledge.Query
             }
         }
 
+        /// <summary>Counts the characters of a row.</summary>
+        /// <param name="row">The row.</param>
+        /// <returns>How many it has.</returns>
+        private static int LengthOf(IReadOnlyList<string> row) => row.Sum(cell => cell.Length);
+
         /// <summary>Answers with tables, as far as there is room.</summary>
         /// <param name="located">The standard.</param>
         /// <param name="tables">The tables.</param>
@@ -157,11 +162,6 @@ namespace StandardsSage.Knowledge.Query
 
             return answers;
         }
-
-        /// <summary>Counts the characters of a row.</summary>
-        /// <param name="row">The row.</param>
-        /// <returns>How many it has.</returns>
-        private static int LengthOf(IReadOnlyList<string> row) => row.Sum(cell => cell.Length);
 
         /// <summary>Answers with a table or a part of it.</summary>
         /// <param name="located">The standard.</param>
