@@ -333,6 +333,29 @@ namespace StandardsSage.Tools.Tests
         }
 
         [Test]
+        public async Task The_rest_of_a_table_can_be_asked()
+        {
+            await this.Install(Edition);
+            var file = new SyntheticWord()
+                .Paragraph("heading 1", "Care")
+                .Paragraph("caption", "Table 1-1: Colours")
+                .Table(SyntheticWord.Row("Lever", "Turquoise"), SyntheticWord.Row("Handle", "Red"))
+                .Save(Path.Combine(this.workspace.FullName, "ECSS-X-ST-10C_Rev.1(1January2031).docx"));
+            var import = await this.Run("import-word", "--file", file.FullName, "--accept-licence");
+            var address = $"standardssage://{Edition}/ECSS-X-ST-10C-Rev.1/table/1-1";
+
+            var whole = await this.Json("query", "resolve", "--address", address);
+            var rest = await this.Json("query", "resolve", "--address", address, "--row", "2");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((import.ExitCode, whole.ExitCode, rest.ExitCode), Is.EqualTo((0, 0, 0)), import.Output);
+                Assert.That(whole.Document.ToString(), Does.Contain("Turquoise").And.Contain("Handle"));
+                Assert.That(rest.Document.ToString(), Does.Contain("Handle").And.Not.Contain("Turquoise"));
+            });
+        }
+
+        [Test]
         public async Task What_is_not_there_gives_exit_code_1_and_says_why()
         {
             await this.Install(Edition);

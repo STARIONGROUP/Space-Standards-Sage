@@ -17,6 +17,8 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("The gizmo is as in table 5\u20111 and Figure A.2.", "table 5-1", "figure A-2")]
         [TestCase("See Tables 5-1, 5-3 and 6-1.", "table 5-1", "table 5-3", "table 6-1")]
         [TestCase("See Table 5-1 to 5-4.", "table 5-1", "table 5-2", "table 5-3", "table 5-4")]
+        [TestCase("See Tables 5-1 through 5-3.", "table 5-1", "table 5-2", "table 5-3")]
+        [TestCase("See Tables 5-1 to 5-99.", "table 5-1", "table 5-99", Description = "too long to be a range")]
         [TestCase("See Table 5-1 to 6-2.", "table 5-1", "table 6-2")]
         [TestCase("See Tables 5-1\u20135-3.", "table 5-1", "table 5-2", "table 5-3")]
         [TestCase("See Tables 5-1\u20135-3 and 6-1.", "table 5-1", "table 5-2", "table 5-3", "table 6-1")]
