@@ -95,6 +95,13 @@ namespace StandardsSage.Knowledge.Tests
             Assert.That(Terms(forms).Split(' ').Distinct().Count(), Is.EqualTo(1));
         }
 
+        [TestCase("m\u00B2", "m2", Description = "a raised digit")]
+        [TestCase("\u00B5m", "\u03BCm", Description = "the micro sign and the Greek letter")]
+        public void Another_way_to_write_a_character_gives_the_same_term(string text, string other)
+        {
+            Assert.That(Terms(text), Is.EqualTo(Terms(other)));
+        }
+
         [TestCase("accept", "except")]
         [TestCase("test", "text")]
         [TestCase("contract", "contact")]

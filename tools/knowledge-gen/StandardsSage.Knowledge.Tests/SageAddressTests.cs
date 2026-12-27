@@ -38,6 +38,8 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase(Standard + "/clause/5.2", SageAddressKind.Clause, "5.2")]
         [TestCase(Standard + "/def/gizmo%20lid", SageAddressKind.Definition, "gizmo lid")]
         [TestCase(Standard + "/table/5-1", SageAddressKind.Table, "5-1")]
+        [TestCase(Standard + "/table/~4", SageAddressKind.Table, "~4")]
+        [TestCase(Standard + "/figure/5-1", SageAddressKind.Figure, "5-1")]
         public void An_address_that_is_read_is_written_the_same(string text, SageAddressKind kind, string? target)
         {
             var read = SageAddress.TryParse(text, out var address);

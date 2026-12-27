@@ -116,6 +116,62 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public void A_picture_after_a_table_has_the_caption_below_it()
+        {
+            var picture = new Run(new Drawing(new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline(new DocumentFormat.OpenXml.Drawing.Blip())));
+            var tables = this.Read(
+                Clause("Colours")
+                    .Table(Row("Lever", "Blue"))
+                    .Paragraph("Normal", picture)
+                    .Paragraph("caption", "Figure 1-1: Photo")).Tables;
+
+            Assert.That(
+                tables.Select(table => (table.Kind, table.Number, table.Rows.Count)),
+                Is.EqualTo(new[] { (TableKind.Table, (string?)null, 1), (TableKind.Figure, "1-1", 0) }));
+        }
+
+        [Test]
+        public void A_caption_can_be_two_paragraphs_above_its_table_or_right_below_it()
+        {
+            var above = this.Read(
+                Clause("Colours")
+                    .Paragraph("caption", "Table 1-1: Colours")
+                    .Paragraph("Normal", "One.").Paragraph("Normal", "Two.")
+                    .Table(Row("Lever", "Blue"))).Tables.Single();
+            var below = this.Read(Clause("Colours").Table(Row("Lever", "Blue")).Paragraph("caption", "Table 1-1: Colours")).Tables.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((above.Number, above.Caption, above.Rows.Count, above.IsIncomplete), Is.EqualTo(("1-1", "Colours", 1, false)));
+                Assert.That((below.Number, below.Caption, below.Rows.Count, below.IsIncomplete), Is.EqualTo(("1-1", "Colours", 1, false)));
+            });
+        }
+
+        [Test]
+        public void A_figure_that_is_drawn_as_two_tables_is_one_figure()
+        {
+            var figure = this.Read(
+                Clause("Colours")
+                    .Table(Row("Header", "Data")).Paragraph("caption", "Figure 1-1: Shape")
+                    .Table(Row("Trailer", "Check")).Paragraph("caption", "Figure 1-1: Shape (continued)")).Tables.Single();
+
+            Assert.That(
+                (figure.Kind, figure.Number, figure.Caption, string.Join('|', figure.Rows.Select(row => row.Cells[0].Text))),
+                Is.EqualTo((TableKind.Figure, "1-1", "Shape", "Header|Trailer")));
+        }
+
+        [Test]
+        public void The_parts_of_a_table_are_one_table()
+        {
+            var table = this.Read(
+                Clause("Colours")
+                    .Paragraph("caption", "Table 1-1: Colours (part 1 of 2)").Table(Row("Lever", "Blue"))
+                    .Paragraph("caption", "Table 1-1: Colours (part 2 of 2)").Table(Row("Handle", "Red"))).Tables.Single();
+
+            Assert.That((table.Number, string.Join('|', table.Rows.Select(row => row.Cells[0].Text))), Is.EqualTo(("1-1", "Lever|Handle")));
+        }
+
+        [Test]
         public void A_caption_whose_table_is_a_picture_is_kept_as_incomplete()
         {
             var table = this.Read(

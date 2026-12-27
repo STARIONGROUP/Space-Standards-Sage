@@ -100,6 +100,14 @@ namespace StandardsSage.Knowledge.Tests
             });
         }
 
+        [TestCaseSource(nameof(Drawings))]
+        public void A_drawing_in_a_cell_is_marked_unless_it_is_one_line(OpenXmlElement drawing, string expected)
+        {
+            var table = this.Content(new SyntheticWord().Table(Row(Cell(new Paragraph(new Run(drawing))), Cell("Red")))).Tables.Single();
+
+            Assert.That((table.Rows[0].Cells[0].Text, table.IsIncomplete), Is.EqualTo((expected, expected.Length > 0)));
+        }
+
         [Test]
         public void A_table_in_a_cell_is_text_of_that_cell()
         {
@@ -304,6 +312,17 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(() => new WordReader().Read(bodiless), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("'bodiless.docx' holds no document"));
                 Assert.That(() => new WordReader().Read(partless), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("'partless.docx'"));
             });
+        }
+
+        private static IEnumerable<TestCaseData> Drawings()
+        {
+            yield return new TestCaseData(new Picture(new Line()), string.Empty).SetArgDisplayNames("one line");
+            yield return new TestCaseData(new Picture(new Line(), new Line()), "[picture]").SetArgDisplayNames("two lines");
+            yield return new TestCaseData(new Picture(new Shape(new ImageData())), "[picture]").SetArgDisplayNames("an image");
+            yield return new TestCaseData(new EmbeddedObject(new Shape(new ImageData()), Ole("Equation.3")), "[formula]").SetArgDisplayNames("an equation");
+            yield return new TestCaseData(new EmbeddedObject(new Shape(new ImageData()), Ole("Visio.Drawing.11")), "[object]").SetArgDisplayNames("another object");
+
+            static OpenXmlElement Ole(string program) => new DocumentFormat.OpenXml.Vml.Office.OleObject { ProgId = program };
         }
 
         private static Paragraph WithDeletedEnd(Paragraph paragraph)

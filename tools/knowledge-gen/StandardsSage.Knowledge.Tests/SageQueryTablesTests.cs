@@ -270,6 +270,21 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public void A_search_finds_a_figure_by_its_caption()
+        {
+            var answer = this.query.Search("photo").Value!;
+            var hit = answer.Tables.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((hit.Kind, hit.Address, hit.Caption), Is.EqualTo((TableKind.Figure, $"{Address}/figure/1-1", "Photo of a wibble")));
+                Assert.That((hit.Excerpt, hit.Matched.Single()), Is.EqualTo((string.Empty, "photo")), "it has no rows to take an excerpt from");
+                Assert.That(hit.ReferredBy, Is.EqualTo(new[] { "1b" }));
+                Assert.That((answer.Hits.Count, answer.Coverage), Is.EqualTo((0, (SearchCoverage?)null)));
+            });
+        }
+
+        [Test]
         public void A_table_in_a_search_names_the_requirements_that_refer_to_it()
         {
             Assert.Multiple(() =>
