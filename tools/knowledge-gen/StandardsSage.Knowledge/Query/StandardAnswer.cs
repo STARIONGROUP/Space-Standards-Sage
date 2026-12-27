@@ -21,6 +21,9 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets what the reader must know before relying on it, such as that it is superseded.</summary>
         public required IReadOnlyList<string> Warnings { get; init; }
 
+        /// <summary>Gets how many terms it defines; <c>null</c> when that is not known, because no Word file of it was read.</summary>
+        public required int? Definitions { get; init; }
+
         /// <summary>Gets the clauses and subclauses, in the order of their numbers.</summary>
         public required IReadOnlyList<OutlineClause> Clauses { get; init; }
 

@@ -220,7 +220,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 {
                     this.carried = null;
 
-                    if (!string.IsNullOrWhiteSpace(alone.Text.ToWritten()))
+                    if (!string.IsNullOrWhiteSpace(alone.IsInTable ? alone.Text.ToWritten() : alone.Text.ToPlain()))
                     {
                         this.Keep(alone);
                     }
@@ -337,9 +337,20 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             {
                 var stored = TextForm.Stored(line.Text.ToPlain());
 
+                var written = TextForm.Stored(line.Text.ToWritten());
+
                 if (stored.Length > 0 || WordHeading.Of(line.Style) is not null)
                 {
-                    this.Paragraphs.Add(new WordParagraph(line.Style, stored, line.IsInTable));
+                    this.Paragraphs.Add(new WordParagraph(line.Style, stored, line.IsInTable)
+                    {
+                        Written = written == stored ? null : written,
+                        IsUnnumbered = line.IsUnnumbered,
+                    });
+                }
+                else if (written.Length > 0 && !line.IsInTable && this.Paragraphs.Count > 0)
+                {
+                    var above = this.Paragraphs[^1];
+                    this.Paragraphs[^1] = above with { Below = above.Below is null ? written : $"{above.Below}\n{written}" };
                 }
 
                 this.table?.Add(line.Text);
@@ -363,7 +374,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 this.fields.RemoveAll(isResult => !isResult);
 
                 var id = paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value ?? string.Empty;
-                var read = new Line(KeyOf(this.styles.GetValueOrDefault(id, id)), text, isInTable);
+                var isUnnumbered = paragraph.ParagraphProperties?.NumberingProperties?.NumberingId?.Val?.Value == 0;
+                var read = new Line(KeyOf(this.styles.GetValueOrDefault(id, id)), text, isInTable, isUnnumbered);
                 var mark = paragraph.ParagraphProperties?.ParagraphMarkRunProperties;
 
                 if (mark?.GetFirstChild<Deleted>() is not null || mark?.GetFirstChild<MoveFrom>() is not null)
@@ -432,25 +444,28 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             }
 
             /// <summary>
-            /// Adds something without text, which only a table says: in it, an empty place would look as if there is nothing.
+            /// Adds something without text. Outside a table also a formula on one line is no part of the plain text, which has
+            /// to be the same as in the EARM.
             /// </summary>
             /// <param name="element">The element.</param>
             /// <param name="mark">Its mark.</param>
             /// <param name="text">What to add it to.</param>
             private void AppendMark(OpenXmlElement element, string mark, WordText text)
             {
-                if (this.table is null || !this.IsShown())
+                if (!this.IsShown())
                 {
                     return;
                 }
 
-                if (element is OfficeMath formula && TextOf(formula) is { } line)
+                var line = element is OfficeMath formula ? TextOf(formula) : null;
+
+                if (line is not null && this.table is not null)
                 {
                     text.Append(line);
                 }
                 else
                 {
-                    text.AppendMark(mark);
+                    text.AppendMark(line ?? mark);
                 }
             }
 
@@ -497,7 +512,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             /// <param name="Style">The key of its style.</param>
             /// <param name="Text">Its text.</param>
             /// <param name="IsInTable">Whether it is in a table.</param>
-            private sealed record Line(string Style, WordText Text, bool IsInTable);
+            /// <param name="IsUnnumbered">Whether the numbering of its style is turned off.</param>
+            private sealed record Line(string Style, WordText Text, bool IsInTable, bool IsUnnumbered);
         }
     }
 }

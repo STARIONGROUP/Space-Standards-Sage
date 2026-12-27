@@ -69,6 +69,26 @@ namespace StandardsSage.Knowledge.Query
         QueryResult<RequirementAnswer> Requirement(
             string standard, string number, string? issue = null, int? revision = null, string? edition = null);
 
+        /// <summary>Gives what the standards mean by a term.</summary>
+        /// <param name="term">
+        /// The term, or its abbreviation. A term with the same name answers, or else one that differs only in the form of its words.
+        /// </param>
+        /// <param name="standard">
+        /// The standard whose meaning counts, with or without its issue and revision; <c>null</c> for every active standard.
+        /// When it does not define the term itself, the standards answer whose terms it says apply to it.
+        /// </param>
+        /// <param name="issue">The issue, such as <c>C</c>; <c>null</c> to leave it open.</param>
+        /// <param name="revision">The revision, 0 for none; <c>null</c> to leave it open.</param>
+        /// <param name="edition">The edition; <c>null</c> for the default one.</param>
+        /// <returns>
+        /// The definitions. It is unavailable when no Word file was read that can have it, and a miss when the term is not
+        /// defined.
+        /// </returns>
+        /// <exception cref="ArgumentException"><paramref name="term"/> is blank.</exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
+        QueryResult<DefinitionsAnswer> Definition(
+            string term, string? standard = null, string? issue = null, int? revision = null, string? edition = null);
+
         /// <summary>
         /// Finds requirements by topic. It matches words, not meaning: a question is best put in the terms a
         /// standard would use. Deleted requirements are not searched.
@@ -125,8 +145,7 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="address">The address.</param>
         /// <param name="row">For a large table: the first row to give, counted from 1 after the headings.</param>
         /// <returns>
-        /// What it names. A definition is unavailable, since nothing generates those yet, and so is a table of a standard
-        /// without a Word file.
+        /// What it names. A table or a definition is unavailable when no Word file of the standard was read.
         /// </returns>
         /// <exception cref="ArgumentException">
         /// <paramref name="address"/> is blank, or <paramref name="row"/> is less than 1.

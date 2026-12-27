@@ -23,7 +23,14 @@ namespace StandardsSage.Knowledge.Query
         public required IReadOnlyList<TableHit> Tables { get; init; }
 
         /// <summary>
-        /// Gets how many of the searched standards have tables that could not be searched, since no Word file of them was read.
+        /// Gets the best definitions, best first and ranked apart from the requirements. There are none in a search for a kind
+        /// of requirement other than a definition.
+        /// </summary>
+        public required IReadOnlyList<DefinitionHit> Definitions { get; init; }
+
+        /// <summary>
+        /// Gets how many of the searched standards have tables and definitions that could not be searched, since no Word file of
+        /// them was read.
         /// </summary>
         public required int WithoutTables { get; init; }
 
@@ -32,7 +39,7 @@ namespace StandardsSage.Knowledge.Query
         /// </summary>
         public required SearchCoverage? Coverage { get; init; }
 
-        /// <summary>Gets the standards and abbreviations of the question that are in none of the hits, nor in the tables.</summary>
+        /// <summary>Gets the standards and abbreviations of the question that are in none of the hits, the tables and the definitions.</summary>
         public required IReadOnlyList<string> Unmatched { get; init; }
 
         /// <summary>Gets what the reader must know, such as that the standard searched is superseded.</summary>

@@ -41,8 +41,8 @@ namespace StandardsSage.Mcp.Tools
         /// <returns>The standards or the standard, as JSON.</returns>
         [McpServerTool(Name = "standardssage_standard", Title = "Standards", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
         [Description(
-            "With 'standard': that standard, whether it is in force and what supersedes it, and its clauses and annexes with the "
-            + "title and the number of requirements of each. An annex often has the name of the document it defines. Without it: the "
+            "With 'standard': that standard, whether it is in force and what supersedes it, how many terms it defines, and its clauses "
+            + "and annexes with the title and the number of requirements of each. An annex often has the name of the document it defines. Without it: the "
             + "list of standards, limited by 'branch', 'discipline' and 'status'. A title is null when it is not known, such as when "
             + "the Word files are not imported; then find a standard by topic with standardssage_search.")]
         public string Standard(
@@ -77,6 +77,27 @@ namespace StandardsSage.Mcp.Tools
             [Description(Describe.Edition)] string? edition = null) =>
             Answer.Of(() => this.query.Requirement(standard, number, issue, revision, edition));
 
+        /// <summary>Gives what the standards mean by a term.</summary>
+        /// <param name="term">The term.</param>
+        /// <param name="standard">The standard.</param>
+        /// <param name="issue">The issue.</param>
+        /// <param name="revision">The revision.</param>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The definitions, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_term", Title = "Definition", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [Description(
+            "Gives what the standards mean by a term: the exact definition with its notes, citation and copyright notice. Without "
+            + "'standard' every active standard that defines the term answers, the ECSS glossary first; they can differ, each for its own "
+            + "subject. With it: the definition that counts in that standard, which can be that of another one whose terms it applies; the "
+            + "'warnings' say so. When a term is not found, the 'miss' has the terms that are near and says which standards define it.")]
+        public string Definition(
+            [Description("The term or its abbreviation, such as: verification level.")] string term,
+            [Description(Describe.Standard + " Leave it out for the meaning in every standard.")] string? standard = null,
+            [Description(Describe.Issue)] string? issue = null,
+            [Description(Describe.Revision)] int? revision = null,
+            [Description(Describe.Edition)] string? edition = null) =>
+            Answer.Of(() => this.query.Definition(term, standard, issue, revision, edition));
+
         /// <summary>Searches requirements.</summary>
         /// <param name="text">The words.</param>
         /// <param name="standard">Only this standard.</param>
@@ -90,13 +111,13 @@ namespace StandardsSage.Mcp.Tools
         [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "They are the arguments of the tool.")]
         [McpServerTool(Name = "standardssage_search", Title = "Search requirements", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
         [Description(
-            "Finds requirements, and tables and figures, by topic, best first. It matches words, not meaning: use the terms a standard would use, and search "
+            "Finds requirements, tables, figures and definitions by topic, best first. It matches words, not meaning: use the terms a standard would use, and search "
             + "again with synonyms before you conclude that there is nothing. The titles above a requirement count too, so the name of "
             + "a document finds the annex that defines it. 'coverage' says when the hits are weak or there are "
             + "none, and 'unmatched' which abbreviations and standards were not found. The hits are not a complete list; for that "
             + "use standardssage_checklist. An excerpt can be shortened: read the requirement with standardssage_lookup, or the "
-            + "table with standardssage_resolve, before you quote it. 'withoutTables' counts the searched standards whose tables are "
-            + "not known here.")]
+            + "table or definition with standardssage_resolve, before you quote it. 'withoutTables' counts the searched standards whose "
+            + "tables and definitions are not known here.")]
         public string Search(
             [Description("The words to look for, such as: verification by test of flight equipment.")] string text,
             [Description("Only this standard, such as ECSS-E-ST-10-02.")] string? standard = null,
@@ -118,8 +139,8 @@ namespace StandardsSage.Mcp.Tools
         /// <returns>What it names, as JSON.</returns>
         [McpServerTool(Name = "standardssage_resolve", Title = "Read an address", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
         [Description(
-            "Gives what a standardssage:// address names: a standard, a requirement, a clause, or a table or figure. Use it to read a "
-            + "table that a search found, or the rest of a large table: ask for 'nextRow' until it is null.")]
+            "Gives what a standardssage:// address names: a standard, a requirement, a clause, a definition, or a table or figure. Use it to "
+            + "read a table or definition that a search found, or the rest of a large table: ask for 'nextRow' until it is null.")]
         public string Resolve(
             [Description("The address, as another answer gives it, such as standardssage://ecss-2026-02-03/ECSS-E-ST-10-02C-Rev.1/table/5-1.")] string address,
             [Description("For a large table: the first row to give, from 1. Take 'nextRow' of the part before.")] int row = 1) =>

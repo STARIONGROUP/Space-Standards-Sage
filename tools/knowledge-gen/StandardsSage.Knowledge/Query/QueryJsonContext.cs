@@ -23,6 +23,7 @@ namespace StandardsSage.Knowledge.Query
     [JsonSerializable(typeof(QueryResult<IReadOnlyList<StandardRecord>>), TypeInfoPropertyName = "StandardsResult")]
     [JsonSerializable(typeof(QueryResult<StandardAnswer>))]
     [JsonSerializable(typeof(QueryResult<RequirementAnswer>))]
+    [JsonSerializable(typeof(QueryResult<DefinitionsAnswer>))]
     [JsonSerializable(typeof(QueryResult<SearchAnswer>))]
     [JsonSerializable(typeof(QueryResult<ChecklistAnswer>))]
     [JsonSerializable(typeof(QueryResult<ReviewCheck>))]

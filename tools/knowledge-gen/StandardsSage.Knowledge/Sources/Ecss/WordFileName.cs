@@ -53,6 +53,28 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             return exact.Count == 1 ? exact[0] : null;
         }
 
+        /// <summary>Reads the designation that a name gives, whether or not there is such a standard.</summary>
+        /// <param name="fileName">The name.</param>
+        /// <returns>The designation; <c>null</c> when the name gives no standard with its issue.</returns>
+        public static StandardDesignation? Read(string fileName)
+        {
+            ArgumentNullException.ThrowIfNull(fileName);
+
+            var name = Form().Match(fileName);
+
+            if (!name.Success || !name.Groups["issue"].Success)
+            {
+                return null;
+            }
+
+            var (revision, corrigendum) = (Number(Revision().Match(fileName)), Number(Corrigendum().Match(fileName)));
+            var written = $"{name.Groups["standard"].Value}{name.Groups["issue"].Value}".ToUpperInvariant();
+
+            return StandardDesignation.Parse(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{written}{(revision > 0 ? $"-Rev.{revision}" : null)}{(corrigendum > 0 ? $"-Corr.{corrigendum}" : null)}"));
+        }
+
         /// <summary>
         /// Whether a file holds only an annex. ECSS publishes the annexes of a few standards as files of their own.
         /// </summary>

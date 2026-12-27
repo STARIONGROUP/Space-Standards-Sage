@@ -278,6 +278,11 @@ namespace StandardsSage.Knowledge.Query
 
                 IEnumerable<string> warnings = Supersession(located);
 
+                if (requirements.Count == 0)
+                {
+                    warnings = warnings.Append(NoRequirements(located));
+                }
+
                 if (unplaced.Count > 0)
                 {
                     warnings = warnings.Append(

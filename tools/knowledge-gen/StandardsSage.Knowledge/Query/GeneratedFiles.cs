@@ -48,6 +48,17 @@ namespace StandardsSage.Knowledge.Query
                 ? Read(file, RecordsJsonContext.Default.TablesDocument, IsCurrent)
                 : null;
 
+        /// <summary>Reads the definitions of a standard.</summary>
+        /// <param name="layout">Says where the files are.</param>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The document; <c>null</c> when no Word file of the standard was read.</returns>
+        /// <exception cref="KnowledgeUnreadableException">It is there, but cannot be read.</exception>
+        public static DefinitionsDocument? Definitions(ISageLayout layout, EditionId edition, StandardDesignation standard) =>
+            layout.Definitions(edition, standard) is { Exists: true } file
+                ? Read(file, RecordsJsonContext.Default.DefinitionsDocument, IsCurrent)
+                : null;
+
         /// <summary>Whether a document has the shape this version reads.</summary>
         /// <param name="document">The document.</param>
         /// <returns><c>true</c> when it has.</returns>
@@ -62,6 +73,11 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="document">The document.</param>
         /// <returns><c>true</c> when it has.</returns>
         public static bool IsCurrent(TablesDocument document) => document.SchemaVersion == TablesDocument.CurrentSchemaVersion;
+
+        /// <summary>Whether a document has the shape this version reads.</summary>
+        /// <param name="document">The document.</param>
+        /// <returns><c>true</c> when it has.</returns>
+        public static bool IsCurrent(DefinitionsDocument document) => document.SchemaVersion == DefinitionsDocument.CurrentSchemaVersion;
 
         /// <summary>Reads a document.</summary>
         /// <typeparam name="T">The type of the document.</typeparam>

@@ -52,6 +52,16 @@ namespace StandardsSage.Knowledge.Tests
             Assert.That(WordFileName.Find(name, Standards), Is.Null);
         }
 
+        [TestCase("ECSS-X-ST-10C(1May2019).docx", "ECSS-X-ST-10C")]
+        [TestCase("ecss-x-st-10-02c_rev.1-corrigendum2(1May2019).docx", "ECSS-X-ST-10-02C-Rev.1-Corr.2")]
+        [TestCase("ECSS-X-ST-10(1May2019).docx", null)]
+        [TestCase("ECSS-X-ST-10-Rev.1.docx", null)]
+        [TestCase("notes.docx", null)]
+        public void A_name_is_read_without_a_list_of_standards(string name, string? expected)
+        {
+            Assert.That(WordFileName.Read(name)?.ToString(), Is.EqualTo(expected));
+        }
+
         [TestCase("ECSS-E-ST-20-08C_Rev.2(20April2023)_Annex A.docx", true)]
         [TestCase("ECSS-E-ST-20-08C_Rev.2(20April2023).docx", false)]
         public void An_annex_is_recognised(string name, bool expected)

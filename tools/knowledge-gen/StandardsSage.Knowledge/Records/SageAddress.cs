@@ -14,7 +14,7 @@ namespace StandardsSage.Knowledge.Records
     /// </summary>
     public sealed record SageAddress
     {
-        /// <summary>What stands before the position of a table in its address, since a number can be a position too.</summary>
+        /// <summary>What stands before the position of a table or definition in its address, since a number can be a position too.</summary>
         internal const char PositionMark = '~';
 
         /// <summary>What every address starts with.</summary>
@@ -93,6 +93,17 @@ namespace StandardsSage.Knowledge.Records
         /// <returns>The address.</returns>
         public static string Table(EditionId edition, StandardDesignation standard, TableKind kind, string target) =>
             new SageAddress(edition, standard, kind == TableKind.Table ? SageAddressKind.Table : SageAddressKind.Figure, target).ToString();
+
+        /// <summary>The address of a definition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <param name="target">
+        /// Its term, or <see cref="PositionMark"/> and its position among the definitions: the form for a term that the
+        /// standard defines more than once.
+        /// </param>
+        /// <returns>The address.</returns>
+        public static string Definition(EditionId edition, StandardDesignation standard, string target) =>
+            new SageAddress(edition, standard, SageAddressKind.Definition, target).ToString();
 
         /// <summary>Reads an address, if the text is one.</summary>
         /// <param name="text">The text.</param>

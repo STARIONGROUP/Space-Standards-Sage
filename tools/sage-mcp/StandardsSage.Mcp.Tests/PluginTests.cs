@@ -57,7 +57,7 @@ namespace StandardsSage.Mcp.Tests
             foreach (var answer in new[]
             {
                 typeof(StatusAnswer), typeof(QueryResult<StandardAnswer>), typeof(QueryResult<RequirementAnswer>),
-                typeof(QueryResult<SearchAnswer>), typeof(QueryResult<ChecklistAnswer>), typeof(QueryResult<ReviewCheck>),
+                typeof(QueryResult<DefinitionsAnswer>), typeof(QueryResult<SearchAnswer>), typeof(QueryResult<ChecklistAnswer>), typeof(QueryResult<ReviewCheck>),
                 typeof(IReadOnlyList<ReviewItem>),
             })
             {
@@ -71,9 +71,9 @@ namespace StandardsSage.Mcp.Tests
             Assert.That(Skills, Is.EqualTo(new[] { "conformance-review", "edition-management", "requirement-lookup" }));
         }
 
-        [TestCase("conformance-review", "standard", "lookup", "search", "resolve", "checklist", "verify")]
+        [TestCase("conformance-review", "standard", "lookup", "term", "search", "resolve", "checklist", "verify")]
         [TestCase("edition-management", "status", "install")]
-        [TestCase("requirement-lookup", "lookup", "search", "resolve", "standard", "checklist")]
+        [TestCase("requirement-lookup", "lookup", "term", "search", "resolve", "standard", "checklist")]
         public void A_skill_names_the_tools_its_procedure_needs(string skill, params string[] expected)
         {
             Assert.That(

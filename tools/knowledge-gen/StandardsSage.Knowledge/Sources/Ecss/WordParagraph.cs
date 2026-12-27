@@ -12,5 +12,21 @@ namespace StandardsSage.Knowledge.Sources.Ecss
     /// </param>
     /// <param name="Text">The text, in the form of <see cref="Records.TextForm.Stored"/>.</param>
     /// <param name="IsInTable">Whether it is in a cell of a table.</param>
-    public sealed record WordParagraph(string Style, string Text, bool IsInTable);
+    public sealed record WordParagraph(string Style, string Text, bool IsInTable)
+    {
+        /// <summary>
+        /// Gets the text with what is raised or lowered written as such, and with a mark such as <c>[formula]</c> for what has
+        /// no text; <c>null</c> when that is the same as <see cref="Text"/>.
+        /// </summary>
+        public string? Written { get; init; }
+
+        /// <summary>
+        /// Gets the marks, or the formulas on one line, of the paragraphs right after it that hold nothing else;
+        /// <c>null</c> when there are none.
+        /// </summary>
+        public string? Below { get; init; }
+
+        /// <summary>Gets a value indicating whether the numbering that its style gives is turned off for this paragraph.</summary>
+        public bool IsUnnumbered { get; init; }
+    }
 }

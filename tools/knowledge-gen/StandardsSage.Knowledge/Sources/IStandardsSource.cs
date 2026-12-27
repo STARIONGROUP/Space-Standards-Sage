@@ -26,6 +26,12 @@ namespace StandardsSage.Knowledge.Sources
         /// <summary>Gets the copyright notice that goes with every text of this body.</summary>
         string Copyright { get; }
 
+        /// <summary>
+        /// Gets the standard that defines the terms the others use, without its issue, such as <c>ECSS-S-ST-00-01</c>;
+        /// <c>null</c> when the body has none.
+        /// </summary>
+        string? Glossary { get; }
+
         /// <summary>Tells whether a standard's identifier is one of this body's.</summary>
         /// <param name="standardIdentifier">The identifier, such as <c>ECSS-E-ST-10-02</c>.</param>
         /// <returns><c>true</c> when it is.</returns>

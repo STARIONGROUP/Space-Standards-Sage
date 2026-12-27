@@ -292,7 +292,7 @@ namespace StandardsSage.Mcp.Tests
                 Assert.That(answer.GetProperty("edition").GetProperty("edition").GetString(), Is.EqualTo(other));
                 Assert.That(answer.GetProperty("isDefault").GetBoolean(), Is.False);
             });
-            Assert.That(() => reported, Is.EquivalentTo(new[] { 0f, 1f, 2f, 3f }).After(10).Seconds.PollEvery(20).MilliSeconds);
+            Assert.That(() => reported, Is.EquivalentTo(new[] { 0f, 1f, 2f, 3f, 4f }).After(10).Seconds.PollEvery(20).MilliSeconds);
         }
 
         [Test]
@@ -307,6 +307,21 @@ namespace StandardsSage.Mcp.Tests
             {
                 Assert.That(resolved.GetProperty("value").GetProperty("requirement").GetRawText(), Is.EqualTo(lookup.GetProperty("value").GetRawText()));
                 Assert.That(table.GetProperty("unavailable").GetString(), Does.Contain("import-word"), "no Word file is imported");
+            });
+        }
+
+        [Test]
+        public async Task A_term_is_asked_for_with_its_standard()
+        {
+            var every = await this.server.AskAsync("standardssage_term", new { term = "gizmo" });
+            var one = await this.server.AskAsync("standardssage_term", new { term = "gizmo", standard = "ECSS-X-ST-10", issue = "C", revision = 0, edition = Edition });
+            var none = await this.server.AskAsync("standardssage_term", new { term = "gizmo", standard = "ECSS-X-ST-99" });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(every.GetProperty("unavailable").GetString(), Does.Contain("import-word"), "no Word file is imported");
+                Assert.That(one.GetProperty("unavailable").GetString(), Does.Contain("this standard"));
+                Assert.That(none.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("standard"));
             });
         }
 

@@ -19,8 +19,8 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>The most hits a search gives.</summary>
         public const int MaximumHits = 50;
 
-        /// <summary>The most tables a search gives.</summary>
-        private const int MaximumOfTableHits = 5;
+        /// <summary>The most tables a search gives beside the requirements, and the most definitions.</summary>
+        private const int MaximumOfOtherHits = 5;
 
         /// <summary>
         /// Finds requirements by topic. It matches words, not meaning: a question is best put in the terms a
@@ -65,11 +65,8 @@ namespace StandardsSage.Knowledge.Query
                 return QueryResult<SearchAnswer>.Missed(miss, null);
             }
 
-            var source = this.sources.FirstOrDefault(source => source.Body == id.Body)
-                ?? throw new KnowledgeUnreadableException($"This version of Standards Sage cannot read editions of {id.Body}.");
-
             return this.Search(
-                question, filter with { Status = filter.Status ?? SearchStatus.Active }, limit, id, source.Copyright, this.StandardsOf(id).Standards, []);
+                question, filter with { Status = filter.Status ?? SearchStatus.Active }, limit, id, this.SourceOf(id).Copyright, this.StandardsOf(id).Standards, []);
         }
 
         /// <summary>Says what is known to be wrong with the hits.</summary>
@@ -187,15 +184,24 @@ namespace StandardsSage.Knowledge.Query
                 .Take(limit)
                 .Select(found => this.Hit(edition, searched[found.Standard.Designation], found.Document.Id, asked))
                 .ToList();
-            var isRequirement = filter.Kind is not null;
-            var tables = isRequirement
-                ? []
-                : index.RankTables(asked.Weights, standard => searched.ContainsKey(standard.Designation))
-                    .Take(MaximumOfTableHits)
-                    .Select(found => this.Hit(edition, searched[found.Standard.Designation], found.Table, asked))
-                    .ToList();
-            var without = isRequirement ? 0 : index.Standards.Count(standard => standard.Tables is null && searched.ContainsKey(standard.Designation));
-            var matched = hits.SelectMany(hit => hit.Matched).Concat(tables.SelectMany(hit => hit.Matched)).ToHashSet(StringComparer.Ordinal);
+            var tables = filter.Kind is null
+                ? index.RankTables(asked.Weights, standard => searched.ContainsKey(standard.Designation))
+                    .Take(MaximumOfOtherHits)
+                    .Select(found => this.TableHitOf(edition, searched[found.Standard.Designation], found.Position, asked))
+                    .ToList()
+                : [];
+            var isDefinition = filter.Kind is null or RequirementKind.Definition;
+            var definitions = isDefinition
+                ? index.RankDefinitions(asked.Weights, standard => searched.ContainsKey(standard.Designation))
+                    .Take(filter.Kind is null ? MaximumOfOtherHits : limit)
+                    .Select(found => this.DefinitionHitOf(edition, searched[found.Standard.Designation], found.Position, asked))
+                    .ToList()
+                : [];
+            var without = isDefinition ? index.Standards.Count(standard => standard.Tables is null && searched.ContainsKey(standard.Designation)) : 0;
+            var matched = hits.SelectMany(hit => hit.Matched)
+                .Concat(tables.SelectMany(hit => hit.Matched))
+                .Concat(definitions.SelectMany(hit => hit.Matched))
+                .ToHashSet(StringComparer.Ordinal);
             var unmatched = asked.Terms
                 .Where(term => (term.IsDesignation || SearchQuestion.IsAbbreviation(term)) && !matched.Contains(term.Text))
                 .Select(term => term.Text)
@@ -207,11 +213,12 @@ namespace StandardsSage.Knowledge.Query
                     Hits = hits,
                     Total = ranked.Count,
                     Tables = tables,
+                    Definitions = definitions,
                     WithoutTables = without,
-                    Coverage = CoverageOf(hits.Count + tables.Count, unmatched.Count),
+                    Coverage = CoverageOf(hits.Count + tables.Count + definitions.Count, unmatched.Count),
                     Unmatched = unmatched,
                     Warnings = without > 0 && without == searched.Count
-                        ? [.. warnings, "No tables or figures were searched, because no Word file of what was searched is imported."]
+                        ? [.. warnings, "No tables, figures or definitions were searched, because no Word file of what was searched is imported."]
                         : warnings,
                     Copyright = copyright,
                 },
@@ -246,7 +253,7 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="asked">What the question looks for.</param>
         /// <returns>The hit.</returns>
         /// <exception cref="KnowledgeUnreadableException">The index names a table that is not there.</exception>
-        private TableHit Hit(EditionId edition, StandardRecord standard, int position, SearchQuestion asked)
+        private TableHit TableHitOf(EditionId edition, StandardRecord standard, int position, SearchQuestion asked)
         {
             var designation = StandardDesignation.Parse(standard.Designation);
             var all = this.TablesOf(edition, designation)?.Tables ?? [];
@@ -275,6 +282,36 @@ namespace StandardsSage.Knowledge.Query
                 Excerpt = rows.Count > 0 ? Excerpt.Of([BestRow(table, rows, asked)], asked.Weights.Keys.ToHashSet(StringComparer.Ordinal)) : string.Empty,
                 Matched = [.. asked.MatchedBy(terms).Select(term => term.Text)],
                 ReferredBy = [.. table.ReferredBy.Concat(table.Follows is { } above ? [above] : []).Select(id => numbers[id].FirstOrDefault() ?? id)],
+            };
+        }
+
+        /// <summary>Makes a hit of a definition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <param name="position">The position of the definition.</param>
+        /// <param name="asked">What the question looks for.</param>
+        /// <returns>The hit.</returns>
+        /// <exception cref="KnowledgeUnreadableException">The index names a definition that is not there.</exception>
+        private DefinitionHit DefinitionHitOf(EditionId edition, StandardRecord standard, int position, SearchQuestion asked)
+        {
+            var designation = StandardDesignation.Parse(standard.Designation);
+            var all = this.DefinitionsOf(edition, designation)?.Definitions ?? [];
+            var record = all.FirstOrDefault(definition => definition.Position == position)
+                ?? throw new KnowledgeUnreadableException(
+                    $"The search index of {edition} does not belong to its definitions. {GeneratedFiles.Remedy}");
+            var texts = record.Notes.Prepend(record.Text).ToList();
+            var terms = texts.Append(record.Term).SelectMany(Tokenizer.Terms).Select(term => term.Value).ToHashSet(StringComparer.Ordinal);
+
+            return new DefinitionHit
+            {
+                Address = AddressOf(edition, designation, record, all),
+                Standard = standard.Designation,
+                StandardTitle = standard.Title,
+                Status = standard.Status,
+                Term = record.Term,
+                Number = record.Number,
+                Excerpt = Excerpt.Of(texts, asked.Weights.Keys.ToHashSet(StringComparer.Ordinal)),
+                Matched = [.. asked.MatchedBy(terms).Select(term => term.Text)],
             };
         }
 

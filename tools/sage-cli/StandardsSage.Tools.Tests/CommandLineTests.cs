@@ -37,7 +37,7 @@ namespace StandardsSage.Tools.Tests
                     Is.EquivalentTo(new[] { "install", "import", "import-word", "generate", "list", "use", "remove", "query", "serve" }));
                 Assert.That(
                     query.Subcommands.Select(command => command.Name),
-                    Is.EquivalentTo(new[] { "standards", "standard", "requirement", "search", "checklist", "verify", "resolve" }));
+                    Is.EquivalentTo(new[] { "standards", "standard", "requirement", "definition", "search", "checklist", "verify", "resolve" }));
                 Assert.That(
                     this.root.Subcommands.Where(command => command != query).Concat(query.Subcommands).Select(command => command.Action),
                     Has.All.Not.Null);

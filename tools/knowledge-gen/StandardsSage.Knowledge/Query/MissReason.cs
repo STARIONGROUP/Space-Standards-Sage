@@ -34,6 +34,10 @@ namespace StandardsSage.Knowledge.Query
         [JsonStringEnumMemberName("table")]
         Table,
 
+        /// <summary>The term is not defined by the standard, or by any.</summary>
+        [JsonStringEnumMemberName("term")]
+        Term,
+
         /// <summary>No standard is of the branch or discipline a search is limited to.</summary>
         [JsonStringEnumMemberName("filter")]
         Filter,

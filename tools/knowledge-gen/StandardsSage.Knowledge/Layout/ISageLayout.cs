@@ -60,6 +60,17 @@ namespace StandardsSage.Knowledge.Layout
         /// <returns>The file. It is there only when the standard has a Word file that could be read.</returns>
         FileInfo Tables(EditionId edition, StandardDesignation standard);
 
+        /// <summary>Resolves <c>standards/&lt;designation&gt;/definitions.json</c> of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The file. It is there only when the standard has a Word file that could be read.</returns>
+        FileInfo Definitions(EditionId edition, StandardDesignation standard);
+
+        /// <summary>Resolves <c>word</c> in the sources of an edition: the folder with a folder of Word files per standard.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The folder, whether or not it exists.</returns>
+        DirectoryInfo Word(EditionId edition);
+
         /// <summary>Resolves <c>word/&lt;designation&gt;</c> in the sources of an edition: the Word files of a standard.</summary>
         /// <param name="edition">The edition.</param>
         /// <param name="standard">The standard.</param>

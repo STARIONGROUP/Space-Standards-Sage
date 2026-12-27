@@ -230,7 +230,7 @@ STANDARDS_SAGE_HOME/
 └── toolchain/                          uv and Python, only once a PDF source is installed
 ```
 
-Committed under `knowledge/`: a README and the JSON schemas (`standards.schema.json`,`requirements.schema.json`, `baseline.schema.json`, `profile.schema.json`), as in Hypha.
+Committed under `knowledge/`: a README and the JSON schemas (`standards.schema.json`, `requirements.schema.json`, `tables.schema.json`, `definitions.schema.json`, `baseline.schema.json`, `profile.schema.json`), as in Hypha.
 
 ### 5.2 The requirement record
 
@@ -269,7 +269,8 @@ public sealed record RequirementRecord(
 - **`TextHash`** lets a baseline say which wording it was tailored against without storing the wording.
 - **`Clause`** is derived from the number, since the EARM has no clause column: `5.2.1a` sits in clause `5.2.1`, and `A.2.1<5.2>a` in annex `A`, clause `A.2.1`. It also holds an annex, so a review can be scoped to the annex that defines a document's content (section 7.2). The EARM has no titles, so `ClauseTitle` and a standard's title stay empty until the Word file is read. `requirements.json` also lists the titles of all clauses with requirements and of those above them, because the title of an annex belongs to annex `A` and its requirements to clause `A.2.1`.
 - **`deleted`** is a kind of its own. The EARM carries a placeholder where a requirement was removed, with a text such as `<<deleted>>`, sometimes saying where the requirement went. Keeping a placeholder as a record lets a lookup answer "deleted in this revision" instead of "not found", and lets the checklist leave it out of its count.
-- **`definition`** records hold the terms a standard defines, so "what does ECSS mean by X" gets the exact wording. The EARM holds none, so definitions come from the Word files and arrive with them, in a `definitions.json` of their own. Lookup and search read it; the checklist reads only `requirements.json`.
+- **`definition`** records hold the terms a standard defines, so "what does ECSS mean by X" gets the exact wording. The EARM holds none, so definitions come from the Word files and arrive with them, in a `definitions.json` of their own. Lookup and search read it; the checklist reads only `requirements.json`. A definition has its number, which Sage counts as Word does, the heading or wider term it is listed under, its notes, and the document it was taken from when the standard names one. `definitions.json` also names the standards whose terms apply to this one: a standard defines only the terms of its own subject, and nearly all of them say that those of the glossary apply too.
+- **The glossary**, ECSS-S-ST-00-01, has no requirements, so the EARM does not have it. `import-word` takes it all the same, and it is then a standard of the edition without requirements. It is the only document that is taken without being in the EARM.
 - **Tables and figures** are not part of the record. They live in `tables.json` per standard: for each, its number, caption, content, and the source identifiers of the requirements that refer to it. A lookup and a checklist join them at query time. When the file was never generated, or the table is not in it, a warning names what is missing. What has no text, such as a picture or a formula, leaves a mark in its cell, and the table is reported as incomplete. Of a figure there is only the caption, unless it is drawn as a table.
 - **`References`** are found in the text by pattern: another standard (`ECSS-M-ST-10`), a clause of the same or another standard, an annex. Each carries the text as printed and, when the target is in the installed edition, its `standardssage://` address. A reference to a standard of another body, or to one that is not installed, is kept and marked unresolved. Tier `DERIVED`, since it is matched, not stated by the source.
 - A clause-based body (NASA, CCSDS) uses the same record with `Number` holding the clause number, or a "shall" statement's identifier where the document gives one.
@@ -315,6 +316,8 @@ A tokenised inverted index with BM25 ranking, built at generation time and loade
 The search matches words, not meaning, but it allows for how the standards write. The forms of a word are one term (accept, acceptance). An abbreviation and its long form find each other, for the abbreviations the edition itself explains, as in "work breakdown structure (WBS)". And the clause of a requirement counts a little, since a requirement often leaves out what its clause is about. So do the titles above it, of its clause, the clauses above that and the standard: with them the name of a document finds the annex that defines it, also when its requirements do not say it.
 
 Tables and figures are searched too, by their caption, their cells and the titles above them. They come in a list of their own, ranked apart: a table is much longer than a requirement, so one ranking would not be fair to either. A large table is indexed in parts, so that a value deep in it is found as well. With a filter on kind there are no tables, since that is a property of requirements. The answer says for how many of the searched standards the tables are not known.
+
+Definitions have a list of their own as well, for the same reason: a definition is short, and the term itself counts for more than the words that explain it. With the filter on the kind `definition` they are all that is given.
 
 Filters, the same list wherever search is described: standard, branch, discipline, kind, status. Branch and discipline are ECSS notions read from the identifier: in `ECSS-E-ST-10-02` the branch is `E` and the discipline is `E-10`. The normaliser stores both as fields on the standard in `standards.json`, so nothing parses identifiers at query time. The discipline filter takes the number (`E-10`); the EARM gives no discipline titles, so none is shown. The branch letters are read from the data, not listed in code. For a body without an equivalent, the fields stay empty.
 
@@ -370,7 +373,7 @@ Every address says what kind of thing it names, so nothing is guessed from the s
 | `standardssage://{edition}/{designation}/req/{number}` | A requirement, by the number people cite. Where a deleted placeholder shares the number, it names the live one |
 | `standardssage://{edition}/{designation}/id/{sourceId}` | Exactly one record, by the source's identifier: the form for a record with no number or a shared one |
 | `standardssage://{edition}/{designation}/clause/{number}` | A clause or annex: its title and the numbers of its requirements, without text |
-| `standardssage://{edition}/{designation}/def/{term}` | A definition |
+| `standardssage://{edition}/{designation}/def/{term}` | A definition. For a term that the standard defines more than once, the later ones have `~` and their place among the definitions instead |
 | `standardssage://{edition}/{designation}/table/{number}` | A table. One without a number, or with the number of another one, has `~` and its place in the standard instead |
 | `standardssage://{edition}/{designation}/figure/{number}` | A figure, in the same way. It can have the same number as a table |
 
@@ -532,6 +535,7 @@ Every tool answers from a default edition unless given an `edition`; section 4.1
 | `standardssage_remove` | Delete an edition (confirm first) | deletes |
 | `standardssage_standard` | List standards, or one standard's metadata and its outline of clauses and annexes | reads |
 | `standardssage_lookup` | One requirement by standard, issue, revision and number, or by its source identifier | reads |
+| `standardssage_term` | What the standards mean by a term: all of them, the glossary first, or what counts in one standard | reads |
 | `standardssage_search` | Search by topic, filtered by standard, branch, discipline, kind or status | reads |
 | `standardssage_checklist` | Every requirement of a standard, or of the clauses and annexes named, in order and in pages, with the baseline's applicability | reads |
 | `standardssage_find` | The standards that deal with a topic, ranked, with their best-matching clauses; filtered by branch or discipline | reads |
