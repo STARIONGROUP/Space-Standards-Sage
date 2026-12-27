@@ -23,6 +23,10 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("A gizmo of 2 ´ 5 kg.", "A gizmo of 2 × 5 kg.")]
         [TestCase("The angle q of a gizmo.", "The angle θ of a gizmo.")]
         [TestCase("The factor smax of a gizmo.", "The factor σmax of a gizmo.")]
+        [TestCase("A gizmo of 5 Ömm.", "A gizmo of 5 √mm.")]
+        [TestCase("The åx of a gizmo.", "The ∑x of a gizmo.")]
+        [TestCase("A gizmo of 5¢.", "A gizmo of 5′.")]
+        [TestCase("A gizmo of 5².", "A gizmo of 5″.")]
         public void A_symbol_that_became_the_character_with_its_code_is_found(string source, string word) =>
             Assert.That(SymbolComparison.Of(source, word), Is.EqualTo(new[] { new SymbolDifference(source, word) }));
 
@@ -32,6 +36,10 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("A gizmo º wibble.", "A gizmo ≡ wibble.")]
         [TestCase("5 kg", "≤ 5 kg")]
         [TestCase("It is at 5", "It is at 5°")]
+        [TestCase("It is at 5 °C.", "It is at −5 °C.")]
+        [TestCase("It is 2 10 kg.", "It is 2 × 10 kg.")]
+        [TestCase("A gizmo of 5 kg.", "A gizmo of ≤ ±5 kg.")]
+        [TestCase("A gizmo of 5 of it.", "A gizmo of 5 ‰ of it.")]
         public void A_symbol_that_was_left_out_or_is_another_one_is_found(string source, string word) =>
             Assert.That(SymbolComparison.Of(source, word), Is.EqualTo(new[] { new SymbolDifference(source, word) }));
 
@@ -47,6 +55,12 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("A gizmo.", "A gizmo (with a wibble of 5 μm on each side).")]
         [TestCase("A gizmo.", "")]
         [TestCase("", "A gizmo of 5 μm.")]
+        [TestCase("A gizmo of 5 MΩ.", "A gizmo of 5 kΩ.")]
+        [TestCase("A gizmo of up to 5 kg.", "A gizmo of ≤ 5 kg.")]
+        [TestCase("A gizmo wibble.", "A gizmo − wibble.")]
+        [TestCase("A gizmo of 5 kg.", "A gizmo of 5 kg –")]
+        [TestCase("A gizmo für Übung.", "A gizmo für Übung.")]
+        [TestCase("A gizmo.", "A gizmo Δx Δy.")]
         public void Another_difference_is_none_of_a_symbol(string source, string word) =>
             Assert.That(SymbolComparison.Of(source, word), Is.Empty);
 
@@ -66,6 +80,15 @@ namespace StandardsSage.Knowledge.Tests
             var found = SymbolComparison.Of($"From 5 mm to 7 mm {Between} there is a gizmo of 5 MW.", $"From 5 μm to 7 μm\n{Between} there is a gizmo of 5 MΩ.");
 
             Assert.That(found.Select(each => each.Word), Is.EqualTo(new[] { "From 5 μm to 7 μm and this goes on", "a gizmo of 5 MΩ." }));
+        }
+
+        [TestCase(8, 1)]
+        [TestCase(9, 2)]
+        public void Two_places_are_one_while_their_words_around_them_touch(int between, int expected)
+        {
+            var words = string.Join(' ', Enumerable.Repeat("gizmo", between));
+
+            Assert.That(SymbolComparison.Of($"5 mm {words} mm wibble", $"5 μm {words} μm wibble"), Has.Count.EqualTo(expected));
         }
 
         [Test]

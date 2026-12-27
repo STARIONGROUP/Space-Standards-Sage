@@ -38,7 +38,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <param name="word">The text of the Word file. It can have more than the EARM.</param>
         /// <returns>
         /// The differences, in the order of the text. Another difference in the text is none of them, nor is a symbol that the
-        /// Word file lacks, or one with the same meaning, such as another kind of dash or multiplication sign.
+        /// Word file lacks, or one with the same meaning, such as another kind of dash or multiplication sign. A minus or a
+        /// multiplication sign that is missing altogether is one.
         /// </returns>
         public static IReadOnlyList<SymbolDifference> Of(string source, string word)
         {
@@ -46,7 +47,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             ArgumentNullException.ThrowIfNull(word);
 
             // Most texts have no symbol at all.
-            if (word.All(character => char.IsAscii(Plain(character))))
+            if (word.All(char.IsAscii))
             {
                 return [];
             }
@@ -76,15 +77,18 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
         /// <summary>
         /// Whether the only thing that the Word file has between two tokens is a symbol that the EARM left out, or has as
-        /// something else.
+        /// something else. It can be more than one symbol in a row.
         /// </summary>
         /// <param name="one">What the EARM has there.</param>
         /// <param name="other">What the Word file has there.</param>
         /// <returns><c>true</c> when it is.</returns>
         private static bool IsLeftOut(List<Token> one, List<Token> other) =>
-            one.Count <= 1 && other.Count == 1 && other[0].Text.Any(character => IsSymbol(character) && !one.Exists(token => token.Text.Contains(character)));
+            one.Count <= 1
+            && other.Count > 0
+            && other.TrueForAll(token => (token.Text.Length == 1 || other.Count == 1)
+                && ((one.Count == 0 && token.Operates) || token.Text.Any(character => IsSymbol(character) && !one.Exists(there => there.Text.Contains(character)))));
 
-        /// <summary>Joins the places whose excerpts would overlap.</summary>
+        /// <summary>Joins the places whose excerpts would overlap or touch.</summary>
         /// <param name="places">The places, in order.</param>
         /// <returns>The places.</returns>
         private static List<Place> Joined(List<Place> places)
@@ -228,14 +232,25 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <param name="text">The text.</param>
         /// <returns>The tokens, each as <see cref="Plain"/> writes it.</returns>
         private static List<Token> Tokens(string text) =>
-            [.. TokenPattern().Matches(string.Concat(text.Select(Plain))).Select(match => new Token(match.Value, match.Index))];
+            [.. TokenPattern().Matches(string.Concat(text.Select(Plain))).Select(match => new Token(match.Value, match.Index, IsOperator(text, match.Index)))];
+
+        /// <summary>Whether a character multiplies, or is the minus sign of a number.</summary>
+        /// <param name="text">The text.</param>
+        /// <param name="place">The place of the character.</param>
+        /// <returns><c>true</c> when it is; <c>false</c> for a hyphen or a dash, which is mostly between words.</returns>
+        private static bool IsOperator(string text, int place) => text[place] switch
+        {
+            '×' or '⋅' => true,
+            '−' => place + 1 < text.Length && char.IsAsciiDigit(text[place + 1]) && (place == 0 || !char.IsLetterOrDigit(text[place - 1])),
+            _ => false,
+        };
 
         /// <summary>Whether a character is a sign of a formula, a Greek letter or the sign for degrees.</summary>
         /// <param name="character">The character, as <see cref="Plain"/> writes it.</param>
         /// <returns><c>true</c> when it is; <c>false</c> for a sign that every keyboard has.</returns>
         private static bool IsSymbol(char character) => character switch
         {
-            '°' or 'ƒ' => true,
+            '°' or '‰' or 'ƒ' => true,
             >= '\u0370' and <= '\u03FF' => char.IsLetter(character),
             _ => !char.IsAscii(character) && char.GetUnicodeCategory(character) == UnicodeCategory.MathSymbol,
         };
@@ -263,9 +278,12 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             _ => character,
         };
 
-        /// <summary>A number, a word, or another character.</summary>
+        /// <summary>
+        /// A number, a word, or another character. The letters with an accent (U+00C0 to U+00FF) stand alone, since they are
+        /// also the codes of signs, which are no part of the word after them.
+        /// </summary>
         /// <returns>The expression.</returns>
-        [GeneratedRegex(@"[0-9]+|\p{L}+|\S", RegexOptions.CultureInvariant)]
+        [GeneratedRegex(@"[0-9]+|[\p{L}-[\u00C0-\u00FF]]+|\S", RegexOptions.CultureInvariant)]
         private static partial Regex TokenPattern();
 
         /// <summary>White space.</summary>
@@ -276,7 +294,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <summary>A part of a text that is compared as a whole.</summary>
         /// <param name="Text">The part, as it is compared.</param>
         /// <param name="Start">Where it starts in the text.</param>
-        private readonly record struct Token(string Text, int Start);
+        /// <param name="Operates">Whether it multiplies, or is the minus sign of a number.</param>
+        private readonly record struct Token(string Text, int Start, bool Operates);
 
         /// <summary>Where the texts differ, in tokens.</summary>
         /// <param name="From">The first token of the EARM.</param>
