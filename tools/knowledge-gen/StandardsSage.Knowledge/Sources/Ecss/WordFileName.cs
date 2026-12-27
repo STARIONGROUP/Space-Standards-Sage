@@ -82,7 +82,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         {
             ArgumentNullException.ThrowIfNull(fileName);
 
-            return fileName.Contains("draft", StringComparison.OrdinalIgnoreCase);
+            return Draft().IsMatch(fileName);
         }
 
         /// <summary>
@@ -109,6 +109,15 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             @"\A(?<standard>[A-Z]+-[A-Z]-[A-Z]{2}-[0-9]+(?:-[0-9]+)*)(?:[ _-]?(?<issue>[A-Z])(?![A-Za-z]))?",
             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
         private static partial Regex Form();
+
+        /// <summary>
+        /// What ECSS writes in the name of a draft: that word, DFR for a draft for review, DIR for the one that goes out for
+        /// public review, or DIA for the one that is voted on. The last three are also part of ordinary words, so no other
+        /// letter is next to them, but for the issue after the number of the standard.
+        /// </summary>
+        /// <returns>The expression.</returns>
+        [GeneratedRegex("draft|(?:(?<![A-Z])|(?<=[0-9][A-Z]))D(?:FR|IR|IA)(?![A-Z])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+        private static partial Regex Draft();
 
         /// <summary>The revision in a name.</summary>
         /// <returns>The expression.</returns>

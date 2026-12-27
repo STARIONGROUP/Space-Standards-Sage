@@ -62,6 +62,24 @@ namespace StandardsSage.Knowledge.Tests
             Assert.That(WordFileName.Read(name)?.ToString(), Is.EqualTo(expected));
         }
 
+        [TestCase("ECSS-X-ST-10C-Rev.2-DIR1(12August2024).docx", true)]
+        [TestCase("ECSS-X-ST-10C-Rev.1_DFR1(30October2024).docx", true)]
+        [TestCase("ecss-x-st-10c dfr 1.doc", true)]
+        [TestCase("ECSS-X-ST-10C-DIR.docx", true)]
+        [TestCase("ECSS-X-ST-10C-Rev.2-DIA1.docx", true)]
+        [TestCase("ECSS-X-ST-10CDIR1.docx", true)]
+        [TestCase("ECSS-X-ST-10C-Rev.1DIR1.docx", true)]
+        [TestCase("ECSS-X-ST-10C-DRAFT1(15June2020).docx", true)]
+        [TestCase("ECSS-X-ST-10C (Draft for review).docx", true)]
+        [TestCase("ECSS-X-ST-10C-Rev.2(5December2024).docx", false)]
+        [TestCase("ECSS-X-ST-10C (Direct).docx", false)]
+        [TestCase("ECSS-X-ST-10C nadir1.docx", false)]
+        [TestCase("ECSS-X-ST-10C (Diameter).docx", false)]
+        public void A_draft_is_recognised(string name, bool expected)
+        {
+            Assert.That(WordFileName.IsDraft(name), Is.EqualTo(expected));
+        }
+
         [TestCase("ECSS-E-ST-20-08C_Rev.2(20April2023)_Annex A.docx", true)]
         [TestCase("ECSS-E-ST-20-08C_Rev.2(20April2023).docx", false)]
         public void An_annex_is_recognised(string name, bool expected)
