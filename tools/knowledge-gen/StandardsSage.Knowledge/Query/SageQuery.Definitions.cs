@@ -19,10 +19,8 @@ namespace StandardsSage.Knowledge.Query
     /// </content>
     public sealed partial class SageQuery
     {
-        /// <summary>What to say when the definitions of a standard are not there.</summary>
-        private const string NoDefinitions =
-            "The definitions of this standard are not known here, because no Word file of it was read. Import it with "
-            + "'standards-sage import-word', or read the standard itself.";
+        /// <summary>What a message about them starts with.</summary>
+        private const string TheDefinitions = "The definitions";
 
         /// <summary>Gives what the standards mean by a term.</summary>
         /// <param name="term">
@@ -61,13 +59,14 @@ namespace StandardsSage.Knowledge.Query
 
             if (known.Count == 0)
             {
-                return QueryResult<DefinitionsAnswer>.NotGenerated(
-                    $"No definitions are known in edition {id}, because no Word file of a standard was read. Import them with "
-                    + "'standards-sage import-word', or read the standards themselves.");
+                return QueryResult<DefinitionsAnswer>.NotGenerated(HasWordFile(this.layout.Word(id), _ => true)
+                    ? $"No definitions are known in edition {id}, although Word files of it are imported. {GenerateIt}"
+                    : $"No definitions are known in edition {id}, because no Word file of a standard was read. Import them with "
+                        + "'standards-sage import-word', or read the standards themselves.");
             }
 
             var found = Find(known, term);
-            var warnings = WithoutGlossary(source, known).ToList();
+            var warnings = this.WithoutGlossary(source, id, known).ToList();
 
             return found.Count > 0
                 ? this.Answer(id, found, warnings)
@@ -94,14 +93,17 @@ namespace StandardsSage.Knowledge.Query
 
         /// <summary>Warns that the glossary is not there, which defines most of the common terms.</summary>
         /// <param name="source">The source of the body.</param>
+        /// <param name="edition">The edition.</param>
         /// <param name="known">The standards whose definitions are known.</param>
         /// <returns>The warning, if there is one.</returns>
-        private static IEnumerable<string> WithoutGlossary(IStandardsSource source, List<Defining> known)
+        private IEnumerable<string> WithoutGlossary(IStandardsSource source, EditionId edition, List<Defining> known)
         {
             if (source.Glossary is { } glossary && !known.Exists(each => each.Located.Standard.Standard == glossary))
             {
-                yield return $"The glossary {glossary} is not imported. It defines the terms that most standards use. Import its Word file "
-                    + "with 'standards-sage import-word'.";
+                yield return HasWordFile(this.layout.Word(edition), standard => standard.Standard == glossary)
+                    ? $"The glossary {glossary} is imported, but nothing was generated from it. It defines the terms that most standards use. {GenerateIt}"
+                    : $"The glossary {glossary} is not imported. It defines the terms that most standards use. Import its Word file "
+                        + "with 'standards-sage import-word'.";
             }
         }
 
@@ -119,6 +121,21 @@ namespace StandardsSage.Knowledge.Query
                 all.First(other => DefinedTerm.Key(other.Term) == DefinedTerm.Key(record.Term)).Position == record.Position
                     ? record.Term
                     : string.Create(CultureInfo.InvariantCulture, $"{SageAddress.PositionMark}{record.Position}"));
+
+        /// <summary>Finds the definition that an address names: the term as it is printed goes before another form of it.</summary>
+        /// <param name="all">The definitions of the standard.</param>
+        /// <param name="target">The term, or its position after a mark.</param>
+        /// <returns>The definition; <c>null</c> when there is none.</returns>
+        private static DefinitionRecord? RecordOf(IReadOnlyList<DefinitionRecord> all, string target)
+        {
+            if (target.StartsWith(SageAddress.PositionMark))
+            {
+                return all.FirstOrDefault(each => each.Position.ToString(CultureInfo.InvariantCulture) == target[1..]);
+            }
+
+            return all.FirstOrDefault(each => each.Term == target)
+                ?? (DefinedTerm.Find(all, each => each.Term, target) is [var first, ..] ? first : null);
+        }
 
         /// <summary>Warns about what is missing from a definition, or can be mistaken.</summary>
         /// <param name="defined">The definition.</param>
@@ -178,7 +195,7 @@ namespace StandardsSage.Knowledge.Query
         {
             if (this.DefinitionsOf(located.Edition, located.Designation) is not { } own)
             {
-                return QueryResult<DefinitionsAnswer>.NotGenerated(NoDefinitions);
+                return QueryResult<DefinitionsAnswer>.NotGenerated(this.NotKnown(located, TheDefinitions));
             }
 
             var itself = new Defining(located, own);
@@ -190,19 +207,17 @@ namespace StandardsSage.Knowledge.Query
 
             var cited = located.Designation.ToCitation();
             var known = this.DefinitionsOfActive(located.Source, located.Edition);
-            var applying = own.TermsFrom.SelectMany(standard => known.Where(each => each.Located.Standard.Standard == standard)).ToList();
+            var applying = known.Where(each => own.TermsFrom.Contains(each.Located.Standard.Standard)).ToList();
             var unknown = own.TermsFrom.Where(standard => !applying.Exists(each => each.Located.Standard.Standard == standard)).ToList();
             var names = string.Join(", ", applying.Select(each => each.Located.Designation.ToCitation()));
-            var gap = unknown.Count > 0
-                ? $"Terms of these apply to it too, but are not known here: {string.Join(", ", unknown)}. Import their Word files with 'standards-sage import-word'."
-                : null;
+            var gaps = this.Unknown(located.Edition, unknown).ToList();
 
             if (Find(applying, term) is { Count: > 0 } applied)
             {
                 return this.Answer(
                     located.Edition,
                     applied,
-                    [.. new[] { $"{cited} does not define this term itself. It says that terms of these standards apply to it: {names}.", gap }.OfType<string>()]);
+                    [$"{cited} does not define this term itself. It says that terms of these standards apply to it: {names}.", .. gaps]);
             }
 
             var others = Find(known, term).Select(each => each.Defining.Located.Standard.Designation).Distinct().ToList();
@@ -217,9 +232,35 @@ namespace StandardsSage.Knowledge.Query
             return QueryResult<DefinitionsAnswer>.Missed(
                 new Miss(
                     MissReason.Term,
-                    gap is null ? message : $"{message} {gap}",
+                    string.Join(' ', gaps.Prepend(message)),
                     NearMatches.Terms(TermsOf(applying.Prepend(itself)), term)),
                 this.Ground(GroundingTier.Derived, located.Edition, this.layout.Definitions(located.Edition, located.Designation)));
+        }
+
+        /// <summary>Says which standards whose terms apply are not known, and what to do.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standards">The standards that are not known, without their issues.</param>
+        /// <returns>
+        /// A message for those without a Word file, and one for those that have it but that nothing was generated from.
+        /// </returns>
+        private IEnumerable<string> Unknown(EditionId edition, IReadOnlyList<string> standards)
+        {
+            var imported = standards
+                .Where(standard => HasWordFile(this.layout.Word(edition), each => each.Standard == standard))
+                .ToList();
+            var missing = standards.Except(imported).ToList();
+
+            if (missing.Count > 0)
+            {
+                yield return $"Terms of these apply to it too, but are not known here: {string.Join(", ", missing)}. Import their Word files "
+                    + "with 'standards-sage import-word'.";
+            }
+
+            if (imported.Count > 0)
+            {
+                yield return "Terms of these apply to it too, but are not known here, although a Word file of them is imported: "
+                    + $"{string.Join(", ", imported)}. {GenerateIt}";
+            }
         }
 
         /// <summary>Answers with the definition that an address names.</summary>
@@ -230,15 +271,12 @@ namespace StandardsSage.Knowledge.Query
         {
             if (this.DefinitionsOf(located.Edition, located.Designation) is not { } document)
             {
-                return QueryResult<DefinitionAnswer>.NotGenerated(NoDefinitions);
+                return QueryResult<DefinitionAnswer>.NotGenerated(this.NotKnown(located, TheDefinitions));
             }
 
             var defining = new Defining(located, document);
             var file = this.layout.Definitions(located.Edition, located.Designation);
-            var record = target.StartsWith(SageAddress.PositionMark)
-                ? document.Definitions.FirstOrDefault(each => each.Position.ToString(CultureInfo.InvariantCulture) == target[1..])
-                : document.Definitions.FirstOrDefault(each => each.Term == target)
-                    ?? DefinedTerm.Find(document.Definitions, each => each.Term, target).FirstOrDefault();
+            var record = RecordOf(document.Definitions, target);
 
             return record is null
                 ? QueryResult<DefinitionAnswer>.Missed(

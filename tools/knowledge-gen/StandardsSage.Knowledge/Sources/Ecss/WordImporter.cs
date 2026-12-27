@@ -273,6 +273,11 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 throw new SourceRefusedException($"'{file.Name}' is not a Word file, or a .zip with Word files");
             }
 
+            if (WordFileName.IsDraft(file.Name))
+            {
+                throw new SourceRefusedException($"'{file.Name}' is a draft. Import the published standard");
+            }
+
             var standard = WordFileName.Find(file.Name, standards)
                 ?? EcssGlossary.OfFile(file.Name)
                 ?? throw new SourceRefusedException($"'{file.Name}' is not named after a standard and revision of {edition}");

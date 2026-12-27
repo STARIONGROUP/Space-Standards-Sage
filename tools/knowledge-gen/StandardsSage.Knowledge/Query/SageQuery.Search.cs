@@ -191,9 +191,10 @@ namespace StandardsSage.Knowledge.Query
                     .ToList()
                 : [];
             var isDefinition = filter.Kind is null or RequirementKind.Definition;
+            var mostDefinitions = filter.Kind is null ? MaximumOfOtherHits : limit;
             var definitions = isDefinition
                 ? index.RankDefinitions(asked.Weights, standard => searched.ContainsKey(standard.Designation))
-                    .Take(filter.Kind is null ? MaximumOfOtherHits : limit)
+                    .Take(mostDefinitions)
                     .Select(found => this.DefinitionHitOf(edition, searched[found.Standard.Designation], found.Position, asked))
                     .ToList()
                 : [];
@@ -218,12 +219,22 @@ namespace StandardsSage.Knowledge.Query
                     Coverage = CoverageOf(hits.Count + tables.Count + definitions.Count, unmatched.Count),
                     Unmatched = unmatched,
                     Warnings = without > 0 && without == searched.Count
-                        ? [.. warnings, "No tables, figures or definitions were searched, because no Word file of what was searched is imported."]
+                        ? [.. warnings, this.NothingOfWordFiles(edition, searched.Keys)]
                         : warnings,
                     Copyright = copyright,
                 },
                 grounding);
         }
+
+        /// <summary>Says why no tables, figures and definitions were searched, and what to do.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="searched">The standards that were searched.</param>
+        /// <returns>The message.</returns>
+        private string NothingOfWordFiles(EditionId edition, IReadOnlyCollection<string> searched) =>
+            "No tables, figures or definitions were searched, "
+            + (HasWordFile(this.layout.Word(edition), standard => searched.Contains(standard.ToString()))
+                ? $"although Word files of what was searched are imported. {GenerateIt}"
+                : "because no Word file of what was searched is imported.");
 
         /// <summary>
         /// Chooses the row to show. A term that is in few rows says more, so the row with the value that was asked for goes
