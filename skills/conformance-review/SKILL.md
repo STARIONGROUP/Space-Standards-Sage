@@ -60,6 +60,10 @@ The `tables` of each page are the tables and figures its items refer to, and eac
 - A permission is `met` whether it is used or not, since it cannot be violated. Say which of the two it is.
 - When a requirement has `flags`, the source is incomplete there. Say that the standard itself has to be
   read.
+- When `symbolDifferences` is not empty, the text lost a symbol: `source` is what the text has, and `word`
+  what the Word file of the standard has. A letter W can be an ohm, and an m a micro sign. When the verdict
+  depends on it, the verdict is `cannot-tell`: give both versions, and name what has to be read in the
+  standard.
 
 With each verdict give:
 

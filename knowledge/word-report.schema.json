@@ -26,7 +26,7 @@
       "additionalProperties": false,
       "required": [
         "designation", "files", "requirements", "byIdentifier", "byText", "bySimilarText", "notFound", "unknown", "withoutTitle",
-        "problem"
+        "differingSymbols", "problem"
       ],
       "properties": {
         "designation": { "description": "The combined form, such as ECSS-E-ST-10-02C-Rev.1.", "type": "string" },
@@ -38,6 +38,7 @@
         "notFound": { "description": "The number of each requirement that was not found, or its source identifier when it has no number.", "type": "array", "items": { "type": "string" } },
         "unknown": { "description": "How many paragraphs look like a requirement and are none of the edition.", "type": "integer", "minimum": 0 },
         "withoutTitle": { "description": "The clauses and annexes with requirements, and those above them, whose title was not found or is not certain.", "type": "array", "items": { "type": "string" } },
+        "differingSymbols": { "description": "The number of each requirement with a symbol that the source lacks or has as another character, or its source identifier when it has no number.", "type": "array", "items": { "type": "string" } },
         "problem": { "description": "Why the files could not be read; null when they could.", "type": ["string", "null"] }
       }
     }

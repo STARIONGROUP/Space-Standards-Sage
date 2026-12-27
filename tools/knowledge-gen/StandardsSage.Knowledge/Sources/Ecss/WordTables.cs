@@ -216,7 +216,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             {
                 var paragraph = this.paragraphs[place];
 
-                if (!paragraph.IsInTable && (WordHeading.Of(paragraph.Style) is not null || paragraph.Style == "heading0"))
+                if (!paragraph.IsInTable && WordHeading.IsHeading(paragraph.Style))
                 {
                     this.TakeHeading(place, paragraph);
                 }

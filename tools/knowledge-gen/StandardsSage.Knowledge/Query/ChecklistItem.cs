@@ -36,6 +36,12 @@ namespace StandardsSage.Knowledge.Query
         public required IReadOnlyList<RequirementFlag> Flags { get; init; }
 
         /// <summary>
+        /// Gets where the Word file of the standard has a symbol that the text or the notes lack, or have as another character.
+        /// A value or a unit can be wrong there.
+        /// </summary>
+        public required IReadOnlyList<SymbolDifference> SymbolDifferences { get; init; }
+
+        /// <summary>
         /// Gets the addresses of the tables and figures it refers to, which are in <see cref="ChecklistAnswer.Tables"/>.
         /// </summary>
         public required IReadOnlyList<string> Tables { get; init; }

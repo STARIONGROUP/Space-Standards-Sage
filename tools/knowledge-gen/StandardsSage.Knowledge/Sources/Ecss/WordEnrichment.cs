@@ -13,7 +13,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
     using StandardsSage.Knowledge.Records;
 
     /// <summary>
-    /// Adds what the Word files have and the EARM has not: the titles. It also reports how well the files fit.
+    /// Adds what the Word files have and the EARM has not: the titles, and where the EARM lost a symbol. It also reports how
+    /// well the files fit.
     /// </summary>
     public sealed class WordEnrichment
     {
@@ -34,7 +35,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <param name="earm">What its EARM has.</param>
         /// <param name="cancellationToken">Cancels the work.</param>
         /// <returns>
-        /// The same with the titles, and the report. A standard without a Word file that can be read stays as it was.
+        /// The same with the titles and the lost symbols, and the report. A standard without a Word file that can be read stays as it was.
         /// </returns>
         public (NormalizedEarm Earm, WordReport Report) Enrich(EditionId edition, NormalizedEarm earm, CancellationToken cancellationToken)
         {
@@ -87,8 +88,61 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             };
         }
 
+        /// <summary>
+        /// Adds where the EARM lost a symbol. Its text stays as it is: that the two differ does not say which one is right.
+        /// </summary>
+        /// <param name="document">The requirements.</param>
+        /// <param name="word">What the files hold.</param>
+        /// <returns>The same with the differences.</returns>
+        private static RequirementsDocument WithSymbols(RequirementsDocument document, WordDocuments word)
+        {
+            var places = word.Matches.Select(match => match.Paragraph).ToHashSet();
+            var differences = word.Matches
+                .Where(match => match.Requirement.Kind != RequirementKind.Deleted)
+                .Select(match => (match.Requirement.SourceId, Found: SymbolComparison.Of(
+                    string.Join('\n', match.Requirement.Notes.Prepend(match.Requirement.Text)), TextOf(word, match.Paragraph, places))))
+                .Where(each => each.Found.Count > 0)
+                .ToDictionary(each => each.SourceId, each => each.Found, StringComparer.Ordinal);
+
+            return document with
+            {
+                Requirements =
+                [
+                    .. document.Requirements.Select(record => differences.TryGetValue(record.SourceId, out var found)
+                        ? record with { Flags = [.. record.Flags.Append(RequirementFlag.DifferingSymbols).Order()], SymbolDifferences = found }
+                        : record),
+                ],
+            };
+        }
+
+        /// <summary>Gives all the text of a requirement: its first paragraph, and those up to the next requirement or heading.</summary>
+        /// <param name="word">What the files hold.</param>
+        /// <param name="first">The place of its first paragraph.</param>
+        /// <param name="places">The places where a requirement starts.</param>
+        /// <returns>The text, without the tables, which the EARM does not have.</returns>
+        private static string TextOf(WordDocuments word, int first, HashSet<int> places)
+        {
+            var paragraphs = word.Paragraphs;
+            var next = first + 1;
+
+            while (next < paragraphs.Count
+                && !places.Contains(next)
+                && !word.Starts.Contains(next)
+                && !WordMatcher.IsRequirement(paragraphs[next])
+                && paragraphs[next].Style != WordMatcher.IdentifierStyle
+                && !WordHeading.IsHeading(paragraphs[next].Style))
+            {
+                next++;
+            }
+
+            return string.Join('\n', Enumerable.Range(first, next - first)
+                .Select(place => paragraphs[place])
+                .Where((paragraph, index) => index == 0 || !paragraph.IsInTable)
+                .Select(paragraph => paragraph.Text));
+        }
+
         /// <summary>Reports how well the Word files of a standard fit its requirements.</summary>
-        /// <param name="document">The requirements, with the titles that were found.</param>
+        /// <param name="document">The requirements, with what was found.</param>
         /// <param name="word">What the files hold.</param>
         /// <returns>The report.</returns>
         private static WordStandard Report(RequirementsDocument document, WordDocuments word)
@@ -114,6 +168,10 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 [
                     .. RequirementNumber.ClausesOf(live).Except(document.Clauses.Select(clause => clause.Number), StringComparer.Ordinal),
                 ],
+                DifferingSymbols =
+                [
+                    .. live.Where(requirement => requirement.SymbolDifferences.Count > 0).Select(requirement => requirement.Number ?? requirement.SourceId),
+                ],
                 Problem = word.Problem,
             };
         }
@@ -131,12 +189,14 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
             // Word counts the headings of each file on its own, so only those of the standard itself can be numbered.
             var own = word.Paragraphs.Take(word.AnnexStart).ToList();
-            var titled = word.Problem is null
-                ? WithTitles(document, WordTitles.OfClauses(
-                    document.Requirements, own, [.. word.Matches.Where(match => match.Paragraph < own.Count)]))
+            var enriched = word.Problem is null
+                ? WithSymbols(
+                    WithTitles(document, WordTitles.OfClauses(
+                        document.Requirements, own, [.. word.Matches.Where(match => match.Paragraph < own.Count)])),
+                    word)
                 : document;
 
-            return (WordTitles.OfStandard(own), titled, Report(titled, word));
+            return (WordTitles.OfStandard(own), enriched, Report(enriched, word));
         }
     }
 }

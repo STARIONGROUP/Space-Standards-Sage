@@ -81,6 +81,7 @@ namespace StandardsSage.Tools.Commands
                 $"In the {Count(all.Count)} standards with a Word file, {Count(wanted - all.Sum(standard => standard.NotFound.Count))} of "
                 + $"{Count(wanted)} requirements are found. {Count(setup.Report.Missing.Count)} current standards have no Word file.");
             AnsiConsole.MarkupLine($"{Count(all.Sum(standard => standard.WithoutTitle.Count))} of their clauses have no title that is certain.");
+            AnsiConsole.MarkupLine($"{Count(all.Sum(standard => standard.DifferingSymbols.Count))} requirements lack a symbol that the Word file has. An answer says so.");
 
             return 0;
         }

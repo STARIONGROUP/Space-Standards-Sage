@@ -388,6 +388,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                     Status = this.Status,
                     Change = change,
                     Flags = [.. flags.Where(flag => flag.Applies).Select(flag => flag.Flag)],
+                    SymbolDifferences = [],
                     Notes = notes,
                     References = references.Find(this.Designation, [text, .. notes]),
                 };

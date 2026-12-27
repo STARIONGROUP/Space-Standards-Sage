@@ -25,7 +25,10 @@ namespace StandardsSage.Knowledge.Generation
         /// <summary>Gets how many records are the placeholder of a deleted requirement.</summary>
         public required int Deleted { get; init; }
 
-        /// <summary>Gets how many records carry each flag that occurs.</summary>
+        /// <summary>
+        /// Gets how many records carry each flag that occurs. <see cref="RequirementFlag.DifferingSymbols"/> is none of them:
+        /// that comes from the Word file, and is in the <see cref="WordReport"/>.
+        /// </summary>
         public required IReadOnlyDictionary<RequirementFlag, int> Flags { get; init; }
 
         /// <summary>Counts the records of a standard.</summary>

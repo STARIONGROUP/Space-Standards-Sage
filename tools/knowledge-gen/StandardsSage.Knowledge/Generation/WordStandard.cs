@@ -42,6 +42,12 @@ namespace StandardsSage.Knowledge.Generation
         /// </summary>
         public required IReadOnlyList<string> WithoutTitle { get; init; }
 
+        /// <summary>
+        /// Gets the requirements with a symbol that the source lacks, or has as another character: the number of each, or its
+        /// source identifier when it has none.
+        /// </summary>
+        public required IReadOnlyList<string> DifferingSymbols { get; init; }
+
         /// <summary>Gets why the files could not be read; <c>null</c> when they could.</summary>
         public required string? Problem { get; init; }
     }

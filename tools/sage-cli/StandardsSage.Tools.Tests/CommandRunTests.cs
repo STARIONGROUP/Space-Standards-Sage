@@ -154,7 +154,7 @@ namespace StandardsSage.Tools.Tests
                     "Current DOORS1.0",
                     [
                         .. "abcdefgh".Select(letter => SyntheticEarm.Row("ECSS-X-ST-10C", $"5.1{letter}", $"X_{letter}", $"The gizmo {letter}{letter}{letter} is blue.")),
-                        SyntheticEarm.Row("ECSS-X-ST-20C", "5.1a", "Y_01", "The wibble is red."),
+                        SyntheticEarm.Row("ECSS-X-ST-20C", "5.1a", "Y_01", "The wibble is £ 5 kg."),
                     ])
                 .DataSheet("Superseded DOORS1.0")
                 .Save(Path.Combine(this.workspace.FullName, "long.xlsx"));
@@ -165,7 +165,7 @@ namespace StandardsSage.Tools.Tests
             {
                 foreach (var (name, text) in new[]
                 {
-                    ("ECSS-X-ST-10C.docx", "The gizmo aaa is blue."), ("ECSS-X-ST-20C.docx", "The wibble is red."), ("notes.docx", "A frobnicator."),
+                    ("ECSS-X-ST-10C.docx", "The gizmo aaa is blue."), ("ECSS-X-ST-20C.docx", "The wibble is ≤ 5 kg."), ("notes.docx", "A frobnicator."),
                 })
                 {
                     var file = new SyntheticWord().Paragraph("Normal", text).Save(Path.Combine(this.workspace.FullName, name));
@@ -189,6 +189,7 @@ namespace StandardsSage.Tools.Tests
                 Assert.That(Flat(run.Output), Does.Contain("ECSS-X-ST-10C: 7 of 8 requirements not found: 5.1b, 5.1c, 5.1d, 5.1e, 5.1f and 2 more"));
                 Assert.That(Flat(run.Output), Does.Contain("In the 2 standards with a Word file, 2 of 9 requirements are found. 0 current standards"));
                 Assert.That(Flat(run.Output), Does.Contain("4 of their clauses have no title that is certain."), "5 and 5.1 in both");
+                Assert.That(Flat(run.Output), Does.Contain("1 requirements lack a symbol that the Word file has."));
                 Assert.That(Flat(damaged.Output), Does.Contain("ECSS-X-ST-20C: 'X Annex A.docx' cannot be read"));
                 Assert.That(Flat(damaged.Output), Does.Not.Contain("ECSS-X-ST-10C:"), "only what was imported now is told");
             });

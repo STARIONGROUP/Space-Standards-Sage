@@ -12,6 +12,11 @@ namespace StandardsSage.Knowledge.Sources.Ecss
     /// <param name="Level">Its level, from 1.</param>
     public readonly record struct WordHeading(bool IsAnnex, int Level)
     {
+        /// <summary>Whether a style is that of a heading, with or without a number.</summary>
+        /// <param name="style">The key of the style.</param>
+        /// <returns><c>true</c> when it is.</returns>
+        public static bool IsHeading(string style) => Of(style) is not null || style == "heading0";
+
         /// <summary>Reads the key of a style, such as <c>heading2</c> or <c>annex1</c>.</summary>
         /// <param name="style">The key.</param>
         /// <returns>The heading; <c>null</c> for another style, and for a heading without a number (<c>heading0</c>).</returns>
