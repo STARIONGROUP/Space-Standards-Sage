@@ -267,15 +267,99 @@ namespace StandardsSage.Knowledge.Tests
 
             Assert.Multiple(() =>
             {
-                Assert.That(records.Select(record => record.SymbolDifferences.Count), Is.EqualTo(new[] { 2, 1, 0, 0 }), "a heading is not of the requirement before it");
+                Assert.That(records.Select(record => record.SymbolDifferences.Count), Is.EqualTo(new[] { 2, 1, 0, 0 }));
                 Assert.That(records[0].Text, Is.EqualTo("The gizmo has:\n1. a wibble of 5 MW;\n2. a lever."));
                 Assert.That(records[0].TextHash, Is.EqualTo(TextForm.Hash(records[0].Text)));
                 Assert.That(records[0].Flags, Is.EqualTo(new[] { RequirementFlag.DifferingSymbols }));
                 Assert.That(records[1].Flags, Is.EqualTo(new[] { RequirementFlag.DifferingSymbols, RequirementFlag.NoNumber }), "in the order of the flags");
                 Assert.That(records[1].SymbolDifferences.Single(), Is.EqualTo(new SymbolDifference("The frobnicator has 7 mm of paint.", "The frobnicator has 7 μm of paint.")));
                 Assert.That(this.Report().Standards.Single().DifferingSymbols, Is.EqualTo(new[] { "5.1a", "X_12" }));
+                Assert.That(
+                    File.ReadAllText(this.layout.GenerationReport(Edition).FullName),
+                    Does.Contain("no-number").And.Not.Contain("differing-symbols"),
+                    "that report is of the rows of the EARM");
                 SchemaCheck.Matches("requirements.schema.json", this.layout.Requirements(Edition, StandardDesignation.Parse("ECSS-X-ST-20C")));
                 SchemaCheck.Matches("word-report.schema.json", this.layout.WordReport(Edition));
+            });
+        }
+
+        [TestCase("heading 1")]
+        [TestCase("heading 0")]
+        [TestCase("Annex1")]
+        [TestCase("ECSS_IEPUID")]
+        public async Task What_comes_after_a_requirement_is_not_compared_with_it(string style)
+        {
+            this.Earm(("5.1a", "The handle has 9 mm of paint."));
+            this.Word("ECSS-X-ST-20C", "a.docx", new SyntheticWord().Paragraph("require:level1", "The handle has 9 mm of paint.").Paragraph(style, "Ω"));
+
+            await this.generator.GenerateAsync(Edition);
+
+            Assert.That(this.SymbolsOf("ECSS-X-ST-20C"), Is.EqualTo(new[] { ("5.1a", 0) }));
+        }
+
+        [Test]
+        public async Task Another_paragraph_after_a_requirement_is_compared_with_it()
+        {
+            this.Earm(("5.1a", "The handle has 9 mm of paint."));
+            this.Word("ECSS-X-ST-20C", "a.docx", new SyntheticWord().Paragraph("require:level1", "The handle has 9 mm of paint.").Paragraph("Normal", "Ω"));
+
+            await this.generator.GenerateAsync(Edition);
+
+            Assert.That(this.SymbolsOf("ECSS-X-ST-20C"), Is.EqualTo(new[] { ("5.1a", 1) }), "so that the tests beside this one can fail");
+        }
+
+        [Test]
+        public async Task A_symbol_in_a_table_is_not_of_the_requirement_before_it()
+        {
+            this.Earm(("5.1a", "The handle has 9 mm of paint."));
+            this.Word("ECSS-X-ST-20C", "a.docx", new SyntheticWord()
+                .Paragraph("require:level1", "The handle has 9 mm of paint.").Table(SyntheticWord.Row("Ω")));
+
+            await this.generator.GenerateAsync(Edition);
+
+            Assert.That(this.SymbolsOf("ECSS-X-ST-20C"), Is.EqualTo(new[] { ("5.1a", 0) }));
+        }
+
+        [Test]
+        public async Task A_requirement_in_an_ordinary_style_is_not_of_the_one_before_it()
+        {
+            this.Earm(("5.1a", "The handle has 9 mm of paint."), ("5.1b", "The lever has 9 μm of paint."));
+            this.Word("ECSS-X-ST-20C", "a.docx", new SyntheticWord()
+                .Paragraph("require:level1", "The handle has paint.").Paragraph("Normal", "The lever has 9 μm of paint."));
+
+            await this.generator.GenerateAsync(Edition);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.SymbolsOf("ECSS-X-ST-20C"), Is.EqualTo(new[] { ("5.1a", 0), ("5.1b", 0) }));
+                Assert.That(this.Report().Standards.Single().NotFound, Is.Empty);
+            });
+        }
+
+        [Test]
+        public async Task A_deleted_requirement_has_no_symbols()
+        {
+            this.Earm(("5.1a", "<<deleted>>"));
+            this.Word("ECSS-X-ST-20C", "a.docx", new SyntheticWord().Paragraph("require:level1", "<<deleted>>").Paragraph("Normal", "Ω"));
+
+            await this.generator.GenerateAsync(Edition);
+
+            Assert.That(this.SymbolsOf("ECSS-X-ST-20C"), Is.EqualTo(new[] { ("5.1a", 0) }));
+        }
+
+        [Test]
+        public async Task An_annex_in_a_file_of_its_own_is_compared_on_its_own()
+        {
+            this.Earm(("1a", "The gizmo is round."), ("B.1a", "The frobnicator is £ 5 kg."));
+            this.Word("ECSS-X-ST-20C", "a.docx", new SyntheticWord().Paragraph("require:level1", "The gizmo is round."));
+            this.Word("ECSS-X-ST-20C", "a, Annex B.docx", new SyntheticWord().Paragraph("Normal", "Ω").Paragraph("require:level1", "The frobnicator is ≤ 5 kg."));
+
+            await this.generator.GenerateAsync(Edition);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.SymbolsOf("ECSS-X-ST-20C"), Is.EqualTo(new[] { ("1a", 0), ("B.1a", 1) }));
+                Assert.That(this.Report().Standards.Single().DifferingSymbols, Is.EqualTo(new[] { "B.1a" }));
             });
         }
 
@@ -290,6 +374,15 @@ namespace StandardsSage.Knowledge.Tests
             .Paragraph("require:level1", "The gizmo is blue.")
             .Paragraph("require:level1", "The wibble is cleaned with water every week.")
             .Paragraph("require:level1", "A frobnicator.");
+
+        /// <summary>Replaces the workbook by one with only these requirements.</summary>
+        /// <param name="requirements">The number and the text of each.</param>
+        private void Earm(params (string Number, string Text)[] requirements) => new SyntheticEarm()
+            .DataSheet("Current", [.. requirements.Select((each, index) => SyntheticEarm.Row("ECSS-X-ST-20C", each.Number, $"X_{index}", each.Text))])
+            .Save(Path.Combine(this.layout.Sources(Edition).FullName, EcssSource.WorkbookFileName));
+
+        private (string? Number, int Count)[] SymbolsOf(string standard) =>
+            [.. this.Requirements(standard).Requirements.Select(record => (record.Number, record.SymbolDifferences.Count))];
 
         private void Word(string standard, string name, SyntheticWord word)
         {
