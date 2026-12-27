@@ -226,6 +226,48 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 }
             }
 
+            /// <summary>Reads a table.</summary>
+            /// <param name="table">The table.</param>
+            private void Take(WordTable table)
+            {
+                if (table.Rows.All(row => row.Cells.All(cell => cell.Text.Length == 0)))
+                {
+                    return;
+                }
+
+                if (this.waiting is { } far && table.Start - far.Place - 1 > Distance)
+                {
+                    this.DropWaiting();
+                }
+
+                // A caption in this table is not that of the one before it.
+                this.bare = null;
+
+                if (this.waiting is { } above)
+                {
+                    this.waiting = null;
+
+                    var index = this.found.FindIndex(earlier => IsSame(earlier, above.Caption));
+
+                    if (index < 0)
+                    {
+                        this.Add(above.Caption, table.Rows, table.IsIncomplete, null);
+                    }
+                    else
+                    {
+                        this.GoOn(index, table.Rows, table.IsIncomplete);
+                    }
+
+                    return;
+                }
+
+                if (this.isContent && !IsFrame(table))
+                {
+                    this.Add(null, table.Rows, table.IsIncomplete, this.requirements.GetValueOrDefault(table.Start - 1)?.SourceId);
+                    this.bare = table.IsBeforePicture ? null : (this.found.Count - 1, table.End);
+                }
+            }
+
             /// <summary>Reads a heading.</summary>
             /// <param name="place">Its place.</param>
             /// <param name="paragraph">The paragraph.</param>
@@ -323,48 +365,6 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 else if (earlier < 0)
                 {
                     this.Add(caption, [], isIncomplete, null);
-                }
-            }
-
-            /// <summary>Reads a table.</summary>
-            /// <param name="table">The table.</param>
-            private void Take(WordTable table)
-            {
-                if (table.Rows.All(row => row.Cells.All(cell => cell.Text.Length == 0)))
-                {
-                    return;
-                }
-
-                if (this.waiting is { } far && table.Start - far.Place - 1 > Distance)
-                {
-                    this.DropWaiting();
-                }
-
-                // A caption in this table is not that of the one before it.
-                this.bare = null;
-
-                if (this.waiting is { } above)
-                {
-                    this.waiting = null;
-
-                    var index = this.found.FindIndex(earlier => IsSame(earlier, above.Caption));
-
-                    if (index < 0)
-                    {
-                        this.Add(above.Caption, table.Rows, table.IsIncomplete, null);
-                    }
-                    else
-                    {
-                        this.GoOn(index, table.Rows, table.IsIncomplete);
-                    }
-
-                    return;
-                }
-
-                if (this.isContent && !IsFrame(table))
-                {
-                    this.Add(null, table.Rows, table.IsIncomplete, this.requirements.GetValueOrDefault(table.Start - 1)?.SourceId);
-                    this.bare = table.IsBeforePicture ? null : (this.found.Count - 1, table.End);
                 }
             }
 

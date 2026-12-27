@@ -12,6 +12,9 @@ namespace StandardsSage.Knowledge.Sources.Ecss
     /// </summary>
     internal static class SymbolFont
     {
+        /// <summary>The name of the usual symbol font.</summary>
+        private const string Usual = "Symbol";
+
         /// <summary>What stands for a symbol that is not known here.</summary>
         public const string Unknown = "[symbol]";
 
@@ -100,13 +103,16 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// </returns>
         public static string Read(string text, string? font)
         {
-            var isSymbols = font is "Symbol" || (font is not null && Pictures.ContainsKey(font));
+            var symbols = font is Usual || (font is not null && Pictures.ContainsKey(font)) ? font : null;
 
-            return isSymbols || text.Any(IsPrivate)
-                ? string.Concat(text.Select(character => IsPrivate(character) || (isSymbols && character is >= ' ' and <= '\u00FF')
-                    ? Of(character, isSymbols ? font! : "Symbol")
-                    : character.ToString()))
-                : text;
+            if (symbols is null && !text.Any(IsPrivate))
+            {
+                return text;
+            }
+
+            return string.Concat(text.Select(character => IsPrivate(character) || (symbols is not null && character is >= ' ' and <= '\u00FF')
+                ? Of(character, symbols ?? Usual)
+                : character.ToString()));
         }
 
         /// <summary>Reads a symbol that was inserted.</summary>
@@ -122,11 +128,11 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             {
                 symbol = pictures.GetValueOrDefault(code);
             }
-            else if (font is "Symbol" && code >= First && code - First < Symbol.Length)
+            else if (font is Usual && code >= First && code - First < Symbol.Length)
             {
                 symbol = Symbol[code - First];
             }
-            else if (font is not "Symbol" && !IsPrivate(character))
+            else if (font is not Usual && !IsPrivate(character))
             {
                 // An ordinary character of an ordinary font can be inserted as a symbol too.
                 symbol = character;

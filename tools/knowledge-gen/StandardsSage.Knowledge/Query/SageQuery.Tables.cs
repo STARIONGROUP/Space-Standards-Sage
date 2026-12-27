@@ -128,7 +128,7 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="tables">The tables of the standard; <c>null</c> when they are not known.</param>
         /// <param name="missing">The names of those that are not there.</param>
         /// <returns>The warning, if there is one.</returns>
-        private static IEnumerable<string> Missing(TablesDocument? tables, IReadOnlyCollection<string> missing)
+        private static IEnumerable<string> Missing(TablesDocument? tables, List<string> missing)
         {
             if (missing.Count > 0)
             {
@@ -143,7 +143,7 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="tables">The tables.</param>
         /// <param name="all">The tables of the standard.</param>
         /// <returns>The answers. The last ones can have no rows, but say where to go on.</returns>
-        private static IReadOnlyList<TableAnswer> Describe(Located located, IEnumerable<TableRecord> tables, IReadOnlyList<TableRecord> all)
+        private static List<TableAnswer> Describe(Located located, IEnumerable<TableRecord> tables, IReadOnlyList<TableRecord> all)
         {
             var room = LargestAnswer;
             var answers = new List<TableAnswer>();
@@ -151,12 +151,17 @@ namespace StandardsSage.Knowledge.Query
             foreach (var table in tables)
             {
                 var answer = Describe(located, table, all, 1, Math.Min(room, LargestTable));
-                room -= answer.Headings.Concat(answer.Rows).Sum(row => row.Sum(cell => cell.Length));
+                room -= answer.Headings.Concat(answer.Rows).Sum(LengthOf);
                 answers.Add(answer);
             }
 
             return answers;
         }
+
+        /// <summary>Counts the characters of a row.</summary>
+        /// <param name="row">The row.</param>
+        /// <returns>How many it has.</returns>
+        private static int LengthOf(IReadOnlyList<string> row) => row.Sum(cell => cell.Length);
 
         /// <summary>Answers with a table or a part of it.</summary>
         /// <param name="located">The standard.</param>
@@ -173,12 +178,12 @@ namespace StandardsSage.Knowledge.Query
             // When every row is marked as a heading, none is.
             headings = headings == grid.Count ? 0 : headings;
 
-            var left = room - grid.Take(headings).Sum(row => row.Sum(cell => cell.Length));
+            var left = room - grid.Take(headings).Sum(LengthOf);
             var rows = new List<IReadOnlyList<string>>();
 
             foreach (var row in grid.Skip(headings + from - 1))
             {
-                left -= row.Sum(cell => cell.Length);
+                left -= LengthOf(row);
 
                 if (room <= 0 || (left < 0 && rows.Count > 0))
                 {
