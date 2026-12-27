@@ -86,7 +86,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             one.Count <= 1
             && other.Count > 0
             && other.TrueForAll(token => (token.Text.Length == 1 || other.Count == 1)
-                && ((one.Count == 0 && token.IsOperator) || token.Text.Any(character => IsSymbol(character) && !one.Exists(there => there.Text.Contains(character)))));
+                && ((one.Count == 0 && token.Operates) || token.Text.Any(character => IsSymbol(character) && !one.Exists(there => there.Text.Contains(character)))));
 
         /// <summary>Joins the places whose excerpts would overlap or touch.</summary>
         /// <param name="places">The places, in order.</param>
@@ -294,8 +294,8 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <summary>A part of a text that is compared as a whole.</summary>
         /// <param name="Text">The part, as it is compared.</param>
         /// <param name="Start">Where it starts in the text.</param>
-        /// <param name="IsOperator">Whether it multiplies, or is the minus sign of a number.</param>
-        private readonly record struct Token(string Text, int Start, bool IsOperator);
+        /// <param name="Operates">Whether it multiplies, or is the minus sign of a number.</param>
+        private readonly record struct Token(string Text, int Start, bool Operates);
 
         /// <summary>Where the texts differ, in tokens.</summary>
         /// <param name="From">The first token of the EARM.</param>
