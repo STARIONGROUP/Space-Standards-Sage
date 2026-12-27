@@ -59,10 +59,7 @@ namespace StandardsSage.Knowledge.Query
 
             if (known.Count == 0)
             {
-                return QueryResult<DefinitionsAnswer>.NotGenerated(HasWordFile(this.layout.Word(id), _ => true)
-                    ? $"No definitions are known in edition {id}, although Word files of it are imported. {GenerateIt}"
-                    : $"No definitions are known in edition {id}, because no Word file of a standard was read. Import them with "
-                        + "'standards-sage import-word', or read the standards themselves.");
+                return QueryResult<DefinitionsAnswer>.NotGenerated(this.NoDefinitions(source, id));
             }
 
             var found = Find(known, term);
@@ -90,6 +87,27 @@ namespace StandardsSage.Knowledge.Query
         /// <returns>The terms, as they are printed.</returns>
         private static IEnumerable<string> TermsOf(IEnumerable<Defining> defining) =>
             defining.SelectMany(each => each.Document.Definitions).Select(record => record.Term);
+
+        /// <summary>
+        /// Says why no active standard has definitions, and what to do. The Word file of a superseded standard does not count:
+        /// it can be read, but it is only asked for by its name.
+        /// </summary>
+        /// <param name="source">The source of the body.</param>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The message.</returns>
+        private string NoDefinitions(IStandardsSource source, EditionId edition)
+        {
+            var active = this.StandardsOf(edition).Standards
+                .Where(standard => standard.Status == StandardStatus.Active)
+                .Select(standard => standard.Designation)
+                .ToHashSet(StringComparer.Ordinal);
+
+            // The glossary is not among the standards before something was generated from it.
+            return HasWordFile(this.layout.Word(edition), standard => standard.Standard == source.Glossary || active.Contains(standard.ToString()))
+                ? $"No definitions are known in edition {edition}, although Word files of it are imported. {GenerateIt}"
+                : $"No definitions are known in edition {edition}, because no Word file of an active standard was read. Import them with "
+                    + "'standards-sage import-word', or read the standards themselves.";
+        }
 
         /// <summary>Warns that the glossary is not there, which defines most of the common terms.</summary>
         /// <param name="source">The source of the body.</param>
@@ -241,12 +259,18 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="edition">The edition.</param>
         /// <param name="standards">The standards that are not known, without their issues.</param>
         /// <returns>
-        /// A message for those without a Word file, and one for those that have it but that nothing was generated from.
+        /// A message for those without a Word file, and one for those that have it but that nothing was generated from. The
+        /// Word file of a superseded revision does not count, since only the terms of the active one apply.
         /// </returns>
         private IEnumerable<string> Unknown(EditionId edition, IReadOnlyList<string> standards)
         {
+            var superseded = this.StandardsOf(edition).Standards
+                .Where(standard => standard.Status == StandardStatus.Superseded)
+                .Select(standard => standard.Designation)
+                .ToHashSet(StringComparer.Ordinal);
             var imported = standards
-                .Where(standard => HasWordFile(this.layout.Word(edition), each => each.Standard == standard))
+                .Where(standard => HasWordFile(
+                    this.layout.Word(edition), each => each.Standard == standard && !superseded.Contains(each.ToString())))
                 .ToList();
             var missing = standards.Except(imported).ToList();
 

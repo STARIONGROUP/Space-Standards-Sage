@@ -111,6 +111,27 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public async Task Of_a_package_a_draft_is_named_and_the_published_standard_is_imported()
+        {
+            string[] names = ["ECSS-X-ST-20C DIR1.docx", "ECSS-X-ST-20C(1May2019).docx", "ECSS-X-ST-99C-DFR1.docx"];
+
+            foreach (var name in names)
+            {
+                this.Word(name);
+            }
+
+            var import = await this.Importer().ImportAsync(this.Package([.. names.Select(name => (name, name))]), Edition, Standards);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(import.Imported.Select(document => document.FileName), Is.EqualTo(new[] { names[1] }));
+                Assert.That(import.Refused.Select(refused => refused.FileName), Is.EqualTo(new[] { names[0], names[2] }));
+                Assert.That(import.Refused.Select(refused => refused.Reason), Has.All.Contains("is a draft"), "also of a standard that the edition does not have");
+                Assert.That(this.Sources(), Is.EqualTo(new[] { "word/ECSS-X-ST-20C/ECSS-X-ST-20C(1May2019).docx" }));
+            });
+        }
+
+        [Test]
         public async Task Of_a_package_the_files_that_can_be_used_are_imported_and_the_others_are_named()
         {
             this.Word("ECSS-X-ST-10C_Rev.1.docx");

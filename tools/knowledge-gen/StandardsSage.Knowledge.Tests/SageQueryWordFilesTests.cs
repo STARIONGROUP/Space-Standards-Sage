@@ -31,6 +31,7 @@ namespace StandardsSage.Knowledge.Tests
 
         private static readonly EditionId Edition = EditionId.Parse("ecss-2026-02-03");
         private static readonly StandardDesignation Standard = StandardDesignation.Parse("ECSS-X-ST-10C");
+        private static readonly StandardDesignation Superseded = StandardDesignation.Parse("ECSS-X-ST-10B");
         private static readonly StandardDesignation Glossary = StandardDesignation.Parse("ECSS-S-ST-00-01C");
 
         private DirectoryInfo home = null!;
@@ -86,6 +87,24 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public async Task The_word_file_of_a_superseded_standard_only_counts_when_it_is_asked_for()
+        {
+            this.Word(Superseded, Terms().Paragraph("Definition1", "wibble").Paragraph("paragraph", "old thing"));
+            await this.Build(null);
+
+            var before = this.query.Definition("wibble").Unavailable;
+            this.Word(Glossary, Terms());
+            var after = this.query.Definition("wibble").Unavailable;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.query.Definition("wibble", "ECSS-X-ST-10", issue: "B").Value!.Definitions.Single().Text, Is.EqualTo("old thing"));
+                Assert.That(before, Does.Contain("no Word file of an active standard").And.Contain("import-word").And.Not.Contain("standards-sage generate"));
+                Assert.That(after, Does.Contain("standards-sage generate").And.Not.Contain("import-word"), "the glossary is not among the standards yet");
+            });
+        }
+
+        [Test]
         public async Task An_answer_that_is_found_without_the_glossary_says_so()
         {
             await this.Build(Terms().Paragraph("Definition1", "wibble").Paragraph("paragraph", "thing that wobbles"));
@@ -122,6 +141,25 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(none, Does.Contain("not known here: ECSS-S-ST-00-01, ECSS-X-ST-20. Import").And.Not.Contain("standards-sage generate"));
                 Assert.That(one, Does.Contain("not known here: ECSS-X-ST-20. Import").And.Contain("is imported: ECSS-S-ST-00-01. Generate"));
                 Assert.That(both, Does.Contain("is imported: ECSS-S-ST-00-01, ECSS-X-ST-20. Generate").And.Not.Contain("import-word"));
+            });
+        }
+
+        [Test]
+        public async Task Of_a_standard_whose_terms_apply_a_superseded_revision_does_not_count()
+        {
+            this.Word(StandardDesignation.Parse("ECSS-X-ST-20B"), Terms().Paragraph("Definition1", "gizmo").Paragraph("paragraph", "old thing"));
+            await this.Build(new SyntheticWord()
+                .Paragraph("heading 1", "Terms")
+                .Paragraph("paragraph", "The terms from ECSS-X-ST-20 apply.")
+                .Paragraph("heading 2", "Terms of this standard")
+                .Paragraph("Definition1", "wibble").Paragraph("paragraph", "thing that wobbles"));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.query.Definition("gizmo", "ECSS-X-ST-20", issue: "B").Value!.Definitions.Single().Text, Is.EqualTo("old thing"));
+                Assert.That(
+                    this.query.Definition("gizmo", "ECSS-X-ST-10").Miss!.Message,
+                    Does.Contain("not known here: ECSS-X-ST-20. Import").And.Not.Contain("standards-sage generate"));
             });
         }
 
@@ -218,9 +256,13 @@ namespace StandardsSage.Knowledge.Tests
                     "Current",
                     [
                         SyntheticEarm.Row("ECSS-X-ST-10C", "1a", "X_01", "The gizmo is red."),
+                        SyntheticEarm.Row("ECSS-X-ST-20C", "1a", "X_21", "The handle is new."),
                         .. others.Append(("2a", "The gizmo is as in Table 1-1.")).Select((each, index) => SyntheticEarm.Row("ECSS-X-ST-10C", each.Item1, $"X_1{index}", each.Item2)),
                     ])
-                .DataSheet("Superseded")
+                .DataSheet(
+                    "Superseded",
+                    SyntheticEarm.Row("ECSS-X-ST-10B", "1a", "X_01", "The gizmo is grey.", project: "ECSS - Superseded v1.0"),
+                    SyntheticEarm.Row("ECSS-X-ST-20B", "1a", "X_21", "The gizmo is old.", project: "ECSS - Superseded v1.0"))
                 .Save(Path.Combine(this.layout.Sources(Edition).FullName, EcssSource.WorkbookFileName));
 
             if (word is not null)
