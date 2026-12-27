@@ -11,6 +11,7 @@ namespace StandardsSage.Mcp.Tests
     using System.Text.Json;
     using System.Threading.Tasks;
 
+    using Microsoft.Extensions.DependencyInjection;
     using Microsoft.Extensions.Logging;
 
     using ModelContextProtocol;
@@ -18,7 +19,12 @@ namespace StandardsSage.Mcp.Tests
 
     using NUnit.Framework;
 
+    using StandardsSage.Knowledge;
+    using StandardsSage.Knowledge.Editions;
+    using StandardsSage.Knowledge.Generation;
+    using StandardsSage.Knowledge.Layout;
     using StandardsSage.Knowledge.Query;
+    using StandardsSage.Knowledge.Records;
     using StandardsSage.Knowledge.Tests;
 
     /// <summary>
@@ -323,6 +329,36 @@ namespace StandardsSage.Mcp.Tests
                 Assert.That(one.GetProperty("unavailable").GetString(), Does.Contain("this standard"));
                 Assert.That(none.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("standard"));
             });
+        }
+
+        [Test]
+        public async Task The_meaning_of_a_term_is_that_of_the_issue_and_the_revision_asked_for()
+        {
+            var folder = this.workspace.CreateSubdirectory("terms");
+            await using var own = await InMemoryServer.StartAsync(folder);
+            await own.AskAsync("standardssage_install", new { file = this.workbook, acceptLicence = true, edition = Edition });
+            await using var provider = new ServiceCollection().AddSageKnowledge(options => options.RepositoryRoot = folder).BuildServiceProvider();
+            var edition = EditionId.Parse(Edition);
+
+            foreach (var (standard, meaning) in new[] { (Standard, "blue thing"), ("ECSS-X-ST-10C", "red thing") })
+            {
+                var word = provider.GetRequiredService<ISageLayout>().Word(edition, StandardDesignation.Parse(standard));
+                word.Create();
+                new SyntheticWord()
+                    .Paragraph("heading 1", "Terms").Paragraph("heading 2", "Terms of this standard")
+                    .Paragraph("Definition1", "gizmo").Paragraph("paragraph", meaning)
+                    .Save(Path.Combine(word.FullName, "a.docx"));
+            }
+
+            await provider.GetRequiredService<ISageBuilder>().BuildAsync(edition);
+
+            var active = await own.AskAsync("standardssage_term", new { term = "gizmo", standard = "ECSS-X-ST-10" });
+            var old = await own.AskAsync("standardssage_term", new { term = "gizmo", standard = "ECSS-X-ST-10", issue = "C", revision = 0, edition = Edition });
+
+            Assert.That(
+                new[] { active, old }.Select(answer => answer.GetProperty("value").GetProperty("definitions")[0])
+                    .Select(each => (each.GetProperty("citation").GetString(), each.GetProperty("text").GetString())),
+                Is.EqualTo(new[] { ("ECSS-X-ST-10C Rev.1, definition 1.1.1", "blue thing"), ("ECSS-X-ST-10C, definition 1.1.1", "red thing") }));
         }
 
         [Test]

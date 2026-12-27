@@ -26,10 +26,8 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>How many numbers are named when a table is not there.</summary>
         private const int MaximumOfTables = 20;
 
-        /// <summary>What to say when the tables of a standard are not there.</summary>
-        private const string NoTables =
-            "The tables and figures of this standard are not known here, because no Word file of it was read. Import it with "
-            + "'standards-sage import-word', or read the standard itself.";
+        /// <summary>What a message about them starts with.</summary>
+        private const string TheTables = "The tables and figures";
 
         /// <summary>Gives the name of a table or figure, as people cite it.</summary>
         /// <param name="kind">What it is.</param>
@@ -125,15 +123,16 @@ namespace StandardsSage.Knowledge.Query
                     [.. tables.NotFound.Where(reference => reference.Requirement == record.SourceId).Select(NameOf)]);
 
         /// <summary>Warns about the tables a requirement refers to that are not there.</summary>
-        /// <param name="tables">The tables of the standard; <c>null</c> when they are not known.</param>
+        /// <param name="located">The standard.</param>
+        /// <param name="tables">Its tables; <c>null</c> when they are not known.</param>
         /// <param name="missing">The names of those that are not there.</param>
         /// <returns>The warning, if there is one.</returns>
-        private static IEnumerable<string> Missing(TablesDocument? tables, List<string> missing)
+        private IEnumerable<string> Missing(Located located, TablesDocument? tables, List<string> missing)
         {
             if (missing.Count > 0)
             {
                 yield return $"This refers to what is not here: {string.Join(", ", missing)}. " + (tables is null
-                    ? NoTables
+                    ? this.NotKnown(located, TheTables)
                     : "It was not found in the Word file of the standard, or is in another document. Read it there.");
             }
         }
@@ -223,7 +222,7 @@ namespace StandardsSage.Knowledge.Query
         {
             if (this.TablesOf(located.Edition, located.Designation) is not { } document)
             {
-                return QueryResult<TableAnswer>.NotGenerated(NoTables);
+                return QueryResult<TableAnswer>.NotGenerated(this.NotKnown(located, TheTables));
             }
 
             var file = this.layout.Tables(located.Edition, located.Designation);

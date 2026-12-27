@@ -60,7 +60,7 @@ namespace StandardsSage.Knowledge.Tests
                 .Paragraph("Definition1", "gizmo").Paragraph("paragraph", "thing with a lid")
                 .Paragraph("Definition1", "wibble").Paragraph("paragraph", "thing that wobbles").Paragraph("NOTE", "It can be turquoise.")
                 .Paragraph("Definition1", "trinket").Paragraph("paragraph", "small thing"));
-            this.Word("ECSS-X-ST-10C", Terms("The terms from ECSS-S-ST-00-01, ECSS-A-ST-20 and ECSS-X-ST-30 apply.")
+            this.Word("ECSS-X-ST-10C", Terms("The terms from ECSS-A-ST-20, ECSS-S-ST-00-01 and ECSS-X-ST-30 apply.")
                 .Paragraph("Definition1", "gizmo").Paragraph("paragraph", "red thing").Paragraph("paragraph", "[ISO 12345]")
                 .Paragraph("Definition1", "acceptance of (trinket)").Paragraph("paragraph", "taking it as it is")
                 .Paragraph("Definition1", "Lids")
@@ -125,6 +125,10 @@ namespace StandardsSage.Knowledge.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(answers.Select(each => each.Text), Is.EqualTo(new[] { "small thing", "blue thing", "blue thing of little value" }));
+                Assert.That(
+                    this.query.Definition("trinket", "ECSS-X-ST-10").Value!.Definitions.Select(each => each.Text),
+                    Is.EqualTo(answers.Select(each => each.Text)),
+                    "also when the standard names it later");
                 Assert.That(
                     answers.Select(each => this.query.Resolve(each.Address).Value!.Definition!.Text),
                     Is.EqualTo(answers.Select(each => each.Text)),

@@ -86,7 +86,7 @@ namespace StandardsSage.Knowledge.Query
                         Items = items,
                         Tables = Describe(located, page.SelectMany(entry => entry.Tables.Found).DistinctBy(table => table.Position), all),
                         NextCursor = next < covered.Items.Count ? CursorAt(next, located, covered) : null,
-                        Warnings = [.. covered.Warnings, .. Missing(document, [.. page.SelectMany(entry => entry.Tables.Missing).Distinct()])],
+                        Warnings = [.. covered.Warnings, .. this.Missing(located, document, [.. page.SelectMany(entry => entry.Tables.Missing).Distinct()])],
                         Copyright = located.Source.Copyright,
                     },
                     this.Ground(GroundingTier.Normative, located));

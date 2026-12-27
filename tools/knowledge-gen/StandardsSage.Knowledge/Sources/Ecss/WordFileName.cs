@@ -75,6 +75,16 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 $"{written}{(revision > 0 ? $"-Rev.{revision}" : null)}{(corrigendum > 0 ? $"-Corr.{corrigendum}" : null)}"));
         }
 
+        /// <summary>Whether a file is a draft, which can have the name of the revision it is meant to become.</summary>
+        /// <param name="fileName">The name.</param>
+        /// <returns><c>true</c> when it is.</returns>
+        public static bool IsDraft(string fileName)
+        {
+            ArgumentNullException.ThrowIfNull(fileName);
+
+            return fileName.Contains("draft", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>
         /// Whether a file holds only an annex. ECSS publishes the annexes of a few standards as files of their own.
         /// </summary>

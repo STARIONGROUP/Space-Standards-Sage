@@ -136,6 +136,51 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public void A_deleted_term_is_no_group()
+        {
+            var definitions = this.Read(Start()
+                .Paragraph("Definition1", "Lids")
+                .Paragraph("Definition2", "<<deleted>>")
+                .Paragraph("Definition3", "round lid").Paragraph("paragraph", "lid of a round gizmo")
+                .Paragraph("Definition1", "<<deleted>>")
+                .Paragraph("Definition2", "flat lid").Paragraph("paragraph", "lid of a flat gizmo"));
+
+            Assert.That(
+                definitions.Definitions.Select(each => (each.Number, each.Group, each.Term)),
+                Is.EqualTo(new[] { ("1.1.1.1.1", "Lids", "round lid"), ("1.1.2.1", (string?)null, "flat lid") }));
+        }
+
+        [Test]
+        public void A_definition_that_is_only_a_formula_is_kept()
+        {
+            var definition = this.Read(Start().Paragraph("Definition1", "ratio").Paragraph("paragraph", Half())).Definitions.Single();
+
+            Assert.That((definition.Number, definition.Term, definition.Text, definition.IsIncomplete), Is.EqualTo(("1.1.1", "ratio", "[formula]", true)));
+        }
+
+        [Test]
+        public void A_table_after_a_note_belongs_to_the_note()
+        {
+            var definition = this.Read(Start()
+                .Paragraph("Definition1", "sizes").Paragraph("paragraph", "large or small").Paragraph("NOTE", "See these:").Table(Row("Large", "Small"))).Definitions.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((definition.Text, definition.IsIncomplete), Is.EqualTo(("large or small", true)));
+                Assert.That(definition.Notes, Is.EqualTo(new[] { "See these:\n[table]" }));
+            });
+        }
+
+        [Test]
+        public void A_term_on_two_lines_is_one_name()
+        {
+            var definition = this.Read(Start()
+                .Paragraph("Definition1", Run("gizmo"), new Run(new Break()), Run("lid")).Paragraph("paragraph", "part that covers a gizmo")).Definitions.Single();
+
+            Assert.That(definition.Term, Is.EqualTo("gizmo lid"));
+        }
+
+        [Test]
         public void What_cannot_be_read_leaves_a_mark()
         {
             var raised = Run("3");

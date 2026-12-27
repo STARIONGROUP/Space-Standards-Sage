@@ -90,9 +90,23 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(this.Sources(), Is.EqualTo(new[] { "word/ECSS-S-ST-00-01C-Rev.1/ECSS-S-ST-00-01C_Rev.1(1May2019).docx" }));
                 Assert.That(
                     () => this.Import(this.Word("ECSS-S-ST-00-01C-DRAFT1(1May2029).docx")),
-                    Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("not named after a standard"),
+                    Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("is a draft"),
                     "a draft defines nothing yet");
                 Assert.That(() => this.Import(this.Word("ECSS-S-ST-00-02C(1May2029).docx")), Throws.InstanceOf<SourceRefusedException>());
+            });
+        }
+
+        [Test]
+        public async Task A_draft_does_not_replace_the_standard_it_is_named_after()
+        {
+            await this.Import(this.Word("ECSS-X-ST-20C(1May2019).docx"));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    () => this.Import(this.Word("ECSS-X-ST-20C(Draft for review).docx")),
+                    Throws.InstanceOf<SourceRefusedException>().With.Message.EqualTo("'ECSS-X-ST-20C(Draft for review).docx' is a draft. Import the published standard"));
+                Assert.That(this.Sources(), Is.EqualTo(new[] { "word/ECSS-X-ST-20C/ECSS-X-ST-20C(1May2019).docx" }));
             });
         }
 

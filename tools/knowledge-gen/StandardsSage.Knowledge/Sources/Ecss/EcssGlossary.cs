@@ -28,11 +28,9 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
         /// <summary>Reads which issue and revision of the glossary a file is.</summary>
         /// <param name="fileName">The name of the file.</param>
-        /// <returns>The designation; <c>null</c> when it is another document, a draft, or does not say the issue.</returns>
+        /// <returns>The designation; <c>null</c> when it is another document, or does not say the issue.</returns>
         public static StandardDesignation? OfFile(string fileName) =>
-            fileName.Contains("draft", StringComparison.OrdinalIgnoreCase)
-                ? null
-                : WordFileName.Read(fileName) is { } designation && designation.Standard == Standard ? designation : null;
+            WordFileName.Read(fileName) is { } designation && designation.Standard == Standard ? designation : null;
 
         /// <summary>Finds the glossary among the folders with imported Word files.</summary>
         /// <param name="folder">The folder with a folder for each standard.</param>

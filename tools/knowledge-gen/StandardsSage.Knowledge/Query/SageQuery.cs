@@ -526,7 +526,7 @@ namespace StandardsSage.Knowledge.Query
                     Status = record.Status,
                     SupersededBy = located.Standard.SupersededBy,
                     Flags = record.Flags,
-                    Warnings = [.. Supersession(located), .. Irregularities(located, record, sharing), .. Missing(tables, missing)],
+                    Warnings = [.. Supersession(located), .. Irregularities(located, record, sharing), .. this.Missing(located, tables, missing)],
                     References = record.References,
                     Tables = Describe(located, found, tables?.Tables ?? []),
                     Copyright = located.Source.Copyright,

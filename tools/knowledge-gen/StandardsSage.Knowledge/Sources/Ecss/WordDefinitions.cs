@@ -217,12 +217,14 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             {
                 var name = Typed().Replace((paragraph.Written ?? paragraph.Text).ReplaceLineEndings(" "), string.Empty).Trim();
 
+                var isPlaceholder = EarmNormalizer.IsPlaceholder(name);
+
                 if (!paragraph.IsUnnumbered)
                 {
-                    this.Count(level, name);
+                    this.Count(level, isPlaceholder ? null : name);
                 }
 
-                if (EarmNormalizer.IsPlaceholder(name))
+                if (isPlaceholder)
                 {
                     this.current = null;
 
