@@ -24,8 +24,8 @@ namespace StandardsSage.Knowledge.Search
         /// <summary>From how many terms on a part of a table ends.</summary>
         private const int PartLength = 150;
 
-        /// <summary>How often the terms of a caption count. It says what the whole table is about.</summary>
-        private const int CaptionWeight = 3;
+        /// <summary>How often the terms of a caption count, or of a term that is defined. It says what the rest is about.</summary>
+        private const int NameWeight = 3;
 
         /// <summary>Gets the version of the document's shape.</summary>
         public string SchemaVersion { get; init; } = CurrentSchemaVersion;
@@ -62,14 +62,18 @@ namespace StandardsSage.Knowledge.Search
         /// </summary>
         public required IReadOnlyDictionary<string, int[]> TableTerms { get; init; }
 
+        /// <summary>Gets the terms of the definitions, in the same pairs, and apart for the same reason.</summary>
+        public required IReadOnlyDictionary<string, int[]> DefinitionTerms { get; init; }
+
         /// <summary>Makes the index of an edition.</summary>
         /// <param name="edition">The edition.</param>
         /// <param name="documents">
-        /// The title of each standard, if it has one, its requirements, and its tables, if a Word file of it was read.
+        /// The title of each standard, if it has one, its requirements, and its tables and definitions, if a Word file of it was
+        /// read.
         /// </param>
         /// <returns>The index.</returns>
         public static SearchIndexDocument Build(
-            string edition, IEnumerable<(string? Title, RequirementsDocument Requirements, TablesDocument? Tables)> documents)
+            string edition, IEnumerable<(string? Title, RequirementsDocument Requirements, TablesDocument? Tables, DefinitionsDocument? Definitions)> documents)
         {
             ArgumentNullException.ThrowIfNull(documents);
 
@@ -79,10 +83,12 @@ namespace StandardsSage.Knowledge.Search
             var titleLengths = new List<int>();
             var tablePostings = new Postings();
             var parts = 0;
+            var definitionPostings = new Postings();
+            var defined = 0;
             var abbreviations = new Abbreviations();
             var number = 0;
 
-            foreach (var (title, document, tables) in documents)
+            foreach (var (title, document, tables, definitions) in documents)
             {
                 var titles = document.Clauses.ToDictionary(clause => clause.Number, clause => clause.Title, StringComparer.Ordinal);
                 var indexed = new List<IndexedDocument>();
@@ -131,7 +137,16 @@ namespace StandardsSage.Knowledge.Search
                     }
                 }
 
-                standards.Add(new IndexedStandard(document.Designation, indexed, indexedTables));
+                List<int>? definitionLengths = definitions is null ? null : [];
+
+                foreach (var definition in definitions?.Definitions ?? [])
+                {
+                    var terms = TermsOf(definition);
+                    definitionPostings.Add(defined++, terms);
+                    definitionLengths!.Add(terms.Count);
+                }
+
+                standards.Add(new IndexedStandard(document.Designation, indexed, indexedTables, definitionLengths));
             }
 
             return new SearchIndexDocument
@@ -143,6 +158,7 @@ namespace StandardsSage.Knowledge.Search
                 TitleTerms = titlePostings.ToDictionary(),
                 TitleLengths = titleLengths,
                 TableTerms = tablePostings.ToDictionary(),
+                DefinitionTerms = definitionPostings.ToDictionary(),
             };
         }
 
@@ -174,16 +190,42 @@ namespace StandardsSage.Knowledge.Search
         /// <param name="weights">The terms, and how much each counts.</param>
         /// <param name="isSearched">Whether a standard is searched.</param>
         /// <returns>The position of each table with its standard, best first.</returns>
-        public IReadOnlyList<(IndexedStandard Standard, int Table)> RankTables(
-            IReadOnlyDictionary<string, double> weights, Func<IndexedStandard, bool> isSearched)
+        public IReadOnlyList<(IndexedStandard Standard, int Position)> RankTables(
+            IReadOnlyDictionary<string, double> weights, Func<IndexedStandard, bool> isSearched) => RankTexts(
+                this.TableTerms,
+                [.. this.Standards.SelectMany(standard => (standard.Tables ?? []).Select(part => (standard, part.Table, part.Length)))],
+                weights,
+                isSearched);
+
+        /// <summary>Ranks the definitions that hold any of the terms with BM25.</summary>
+        /// <param name="weights">The terms, and how much each counts.</param>
+        /// <param name="isSearched">Whether a standard is searched.</param>
+        /// <returns>The position of each definition with its standard, best first.</returns>
+        public IReadOnlyList<(IndexedStandard Standard, int Position)> RankDefinitions(
+            IReadOnlyDictionary<string, double> weights, Func<IndexedStandard, bool> isSearched) => RankTexts(
+                this.DefinitionTerms,
+                [.. this.Standards.SelectMany(standard => (standard.Definitions ?? []).Select((length, index) => (standard, index + 1, length)))],
+                weights,
+                isSearched);
+
+        /// <summary>Ranks texts that are not requirements.</summary>
+        /// <param name="postings">The terms, with the texts that hold them.</param>
+        /// <param name="all">Every text: its standard, the position of what it is of, and how many terms it has.</param>
+        /// <param name="weights">The terms to look for, and how much each counts.</param>
+        /// <param name="isSearched">Whether a standard is searched.</param>
+        /// <returns>The position of each with its standard, best first, and in the order of the standards when equal.</returns>
+        private static IReadOnlyList<(IndexedStandard Standard, int Position)> RankTexts(
+            IReadOnlyDictionary<string, int[]> postings,
+            (IndexedStandard Standard, int Position, int Length)[] all,
+            IReadOnlyDictionary<string, double> weights,
+            Func<IndexedStandard, bool> isSearched)
         {
-            var all = this.Standards.SelectMany(standard => (standard.Tables ?? []).Select(part => (Standard: standard, Part: part))).ToArray();
-            var lengths = Array.ConvertAll(all, entry => entry.Part.Length);
+            var lengths = Array.ConvertAll(all, entry => entry.Length);
             var scores = new Dictionary<int, double>();
 
             foreach (var (term, weight) in weights)
             {
-                if (this.TableTerms.TryGetValue(term, out var posting))
+                if (postings.TryGetValue(term, out var posting))
                 {
                     Add(scores, CountsOf(posting), lengths, weight);
                 }
@@ -195,10 +237,20 @@ namespace StandardsSage.Knowledge.Search
                     .Where(score => isSearched(all[score.Key].Standard))
                     .OrderByDescending(score => score.Value)
                     .ThenBy(score => score.Key)
-                    .Select(score => (all[score.Key].Standard, all[score.Key].Part.Table))
-                    .DistinctBy(found => (found.Standard.Designation, found.Table)),
+                    .Select(score => (all[score.Key].Standard, all[score.Key].Position))
+                    .DistinctBy(found => (found.Standard.Designation, found.Position)),
             ];
         }
+
+        /// <summary>Gives the terms that tell what a definition is about.</summary>
+        /// <param name="definition">The definition.</param>
+        /// <returns>The terms of the term itself, which count more, and of its text and notes.</returns>
+        private static List<string> TermsOf(DefinitionRecord definition) =>
+        [
+            .. Enumerable.Repeat(definition.Term, NameWeight).Append(definition.Text).Concat(definition.Notes)
+                .SelectMany(Tokenizer.Terms)
+                .Select(term => term.Value),
+        ];
 
         /// <summary>Splits a table into parts, each with the terms that tell what it is about.</summary>
         /// <param name="table">The table.</param>
@@ -211,7 +263,7 @@ namespace StandardsSage.Knowledge.Search
             var caption = TermsOf(table.Caption ?? string.Empty).ToList();
             var headings = table.Rows.TakeWhile(row => row.IsHeader).ToList();
             var about = titles.SelectMany(TermsOf)
-                .Concat(Enumerable.Repeat(caption, CaptionWeight).SelectMany(terms => terms))
+                .Concat(Enumerable.Repeat(caption, NameWeight).SelectMany(terms => terms))
                 .Concat(headings.SelectMany(row => row.Cells).SelectMany(cell => TermsOf(cell.Text)))
                 .ToList();
             var part = new List<string>();

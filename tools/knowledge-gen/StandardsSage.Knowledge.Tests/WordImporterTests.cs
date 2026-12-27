@@ -80,6 +80,23 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public async Task The_glossary_is_taken_although_the_edition_does_not_have_it()
+        {
+            var import = await this.Import(this.Word("ECSS-S-ST-00-01C_Rev.1(1May2019).docx"));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(import.Imported.Single().Standard, Is.EqualTo("ECSS-S-ST-00-01C-Rev.1"));
+                Assert.That(this.Sources(), Is.EqualTo(new[] { "word/ECSS-S-ST-00-01C-Rev.1/ECSS-S-ST-00-01C_Rev.1(1May2019).docx" }));
+                Assert.That(
+                    () => this.Import(this.Word("ECSS-S-ST-00-01C-DRAFT1(1May2029).docx")),
+                    Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("not named after a standard"),
+                    "a draft defines nothing yet");
+                Assert.That(() => this.Import(this.Word("ECSS-S-ST-00-02C(1May2029).docx")), Throws.InstanceOf<SourceRefusedException>());
+            });
+        }
+
+        [Test]
         public async Task Of_a_package_the_files_that_can_be_used_are_imported_and_the_others_are_named()
         {
             this.Word("ECSS-X-ST-10C_Rev.1.docx");

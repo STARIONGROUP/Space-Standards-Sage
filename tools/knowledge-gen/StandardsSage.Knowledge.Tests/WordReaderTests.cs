@@ -144,6 +144,40 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public void What_plain_text_leaves_out_is_there_as_it_was_written()
+        {
+            static DocumentFormat.OpenXml.Math.OfficeMath Formula(OpenXmlElement content) => new(content);
+
+            var raised = Run("3");
+            raised.RunProperties = new RunProperties(new VerticalTextAlignment { Val = VerticalPositionValues.Superscript });
+
+            var read = this.Content(new SyntheticWord()
+                .Paragraph("Normal", Formula(new DocumentFormat.OpenXml.Math.Fraction()))
+                .Paragraph("Normal", Run("kg per m"), raised)
+                .Paragraph("Normal", Formula(new DocumentFormat.OpenXml.Math.Fraction()))
+                .Paragraph("Normal", Formula(new DocumentFormat.OpenXml.Math.Run(new DocumentFormat.OpenXml.Math.Text("a+b"))))
+                .Paragraph("Normal", "plain")
+                .Paragraph("Normal", string.Empty)).Paragraphs;
+
+            Assert.That(
+                read.Select(paragraph => (paragraph.Text, paragraph.Written, paragraph.Below)),
+                Is.EqualTo(new[] { ("kg per m3", "kg per m³", "[formula]\na+b"), ("plain", (string?)null, (string?)null) }));
+        }
+
+        [Test]
+        public void A_paragraph_says_that_its_numbering_is_off()
+        {
+            static ParagraphProperties Numbering(int number) => new(new NumberingProperties(new NumberingId { Val = number }));
+
+            var read = this.Content(new SyntheticWord()
+                .Add(new Paragraph(Numbering(0), Run("off")))
+                .Add(new Paragraph(Numbering(4), Run("on")))
+                .Paragraph("Normal", "by its style")).Paragraphs;
+
+            Assert.That(read.Select(paragraph => paragraph.IsUnnumbered), Is.EqualTo(new[] { true, false, false }));
+        }
+
+        [Test]
         public void A_numbered_heading_without_text_is_kept_because_word_counts_it()
         {
             var deleted = new SyntheticWord();

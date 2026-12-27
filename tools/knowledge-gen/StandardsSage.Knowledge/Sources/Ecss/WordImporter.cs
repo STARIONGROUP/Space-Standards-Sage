@@ -274,6 +274,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             }
 
             var standard = WordFileName.Find(file.Name, standards)
+                ?? EcssGlossary.OfFile(file.Name)
                 ?? throw new SourceRefusedException($"'{file.Name}' is not named after a standard and revision of {edition}");
 
             if (IsOlderFormat(file.Name))

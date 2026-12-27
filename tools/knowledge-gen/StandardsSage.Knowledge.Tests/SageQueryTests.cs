@@ -473,7 +473,7 @@ namespace StandardsSage.Knowledge.Tests
         public void An_address_of_something_that_is_not_there_gives_no_value(string address, MissReason reason, string suggestions) =>
             Assert.That(string.Join(',', Missed(this.query.Resolve(address), reason).Suggestions), Is.EqualTo(suggestions));
 
-        [TestCase("/def/gizmo", "not generated")]
+        [TestCase("/def/gizmo", "no Word file")]
         [TestCase("/table/5-1", "no Word file")]
         [TestCase("/figure/5-1", "no Word file")]
         public void An_address_of_what_is_not_generated_is_unavailable(string target, string reason)

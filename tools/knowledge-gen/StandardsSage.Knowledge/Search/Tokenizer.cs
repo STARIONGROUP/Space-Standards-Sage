@@ -125,6 +125,21 @@ namespace StandardsSage.Knowledge.Search
             }
         }
 
+        /// <summary>
+        /// Gives one form for the spellings of a word and for its plural. Unlike a term, it keeps words apart that only have the
+        /// same stem, such as "contaminant" and "contamination".
+        /// </summary>
+        /// <param name="word">The word, in lower case.</param>
+        /// <returns>The form.</returns>
+        public static string FormOf(string word)
+        {
+            // The spelling first, so the plural of either spelling is recognised.
+            var form = Singular(Spellings.Aggregate(
+                word, (spelled, pair) => spelled.Replace(pair.From, pair.To, StringComparison.Ordinal)));
+
+            return WholeWords.GetValueOrDefault(form, form);
+        }
+
         /// <summary>Makes the term of a word.</summary>
         /// <param name="word">The word.</param>
         /// <returns>The term, or <c>null</c> when the word is ignored.</returns>
@@ -133,16 +148,7 @@ namespace StandardsSage.Knowledge.Search
             // One form for the signs that Unicode has twice, such as µ, and an ordinary digit for a raised one.
             var lower = word.ToLowerInvariant().Normalize(NormalizationForm.FormKC);
 
-            if (Ignored.Contains(lower))
-            {
-                return null;
-            }
-
-            // The spelling first, so the plural of either spelling is recognised.
-            var term = Singular(Spellings.Aggregate(
-                lower, (spelled, pair) => spelled.Replace(pair.From, pair.To, StringComparison.Ordinal)));
-
-            return Stem(WholeWords.GetValueOrDefault(term, term));
+            return Ignored.Contains(lower) ? null : Stem(FormOf(lower));
         }
 
         /// <summary>Turns a plural into its singular, in the regular cases.</summary>

@@ -86,6 +86,11 @@ namespace StandardsSage.Knowledge.Generation
                 throw new GenerationRefusedException(exception.Message, exception);
             }
 
+            if (EcssGlossary.In(this.layout.Word(edition)) is { } glossary)
+            {
+                earm = EcssGlossary.AddTo(earm, glossary);
+            }
+
             (earm, var report) = this.wordFiles.Enrich(edition, earm, cancellationToken);
 
             var json = RecordsJsonContext.Readable;

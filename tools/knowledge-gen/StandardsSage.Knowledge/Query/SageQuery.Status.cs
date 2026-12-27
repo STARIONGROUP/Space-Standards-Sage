@@ -38,7 +38,8 @@ namespace StandardsSage.Knowledge.Query
                         Artifacts =
                         [
                             new ArtifactStatus(RequirementsGenerator.ArtifactName, this.layout.Standards(edition).Exists),
-                            new ArtifactStatus(TablesGenerator.ArtifactName, this.HasTables(edition)),
+                            new ArtifactStatus(TablesGenerator.ArtifactName, this.HasAny(edition, SageLayout.TablesFileName)),
+                            new ArtifactStatus(DefinitionsGenerator.ArtifactName, this.HasAny(edition, SageLayout.DefinitionsFileName)),
                             new ArtifactStatus(SearchIndexGenerator.ArtifactName, this.layout.SearchIndex(edition).Exists),
                         ],
                         Totals = this.TotalsOf(this.layout.GenerationReport(edition)),
@@ -47,14 +48,15 @@ namespace StandardsSage.Knowledge.Query
             ]);
         }
 
-        /// <summary>Whether the tables of any standard are generated. That takes a Word file.</summary>
+        /// <summary>Whether a file is generated for any standard, one that takes a Word file.</summary>
         /// <param name="edition">The edition.</param>
+        /// <param name="fileName">The name of the file.</param>
         /// <returns><c>true</c> when they are.</returns>
-        private bool HasTables(EditionId edition)
+        private bool HasAny(EditionId edition, string fileName)
         {
-            var folder = new DirectoryInfo(Path.Combine(this.layout.Knowledge(edition).FullName, SageLayout.StandardsFolder));
+            var folder = new DirectoryInfo(this.StandardsFolder(edition).FullName);
 
-            return folder.Exists && folder.EnumerateDirectories().Any(standard => File.Exists(Path.Combine(standard.FullName, SageLayout.TablesFileName)));
+            return folder.Exists && folder.EnumerateDirectories().Any(standard => File.Exists(Path.Combine(standard.FullName, fileName)));
         }
 
         /// <summary>Reads the totals of a generation report.</summary>

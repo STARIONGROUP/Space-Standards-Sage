@@ -38,7 +38,7 @@ namespace StandardsSage.Knowledge.Generation
         /// <summary>Gets what this generator produces: <see cref="ArtifactName"/>.</summary>
         public string Artifact => ArtifactName;
 
-        /// <summary>Gets where this generator sits in a full run: after the requirements and the tables, which it reads.</summary>
+        /// <summary>Gets where this generator sits in a full run: after the requirements, the tables and the definitions, which it reads.</summary>
         public int Order => 40;
 
         /// <summary>Generates the search index of an edition.</summary>
@@ -73,7 +73,8 @@ namespace StandardsSage.Knowledge.Generation
                         return (
                             standard.Title,
                             GeneratedFiles.Requirements(this.layout, edition, designation),
-                            GeneratedFiles.Tables(this.layout, edition, designation));
+                            GeneratedFiles.Tables(this.layout, edition, designation),
+                            GeneratedFiles.Definitions(this.layout, edition, designation));
                     }));
             }
             catch (KnowledgeUnreadableException exception)

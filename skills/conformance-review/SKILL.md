@@ -55,6 +55,8 @@ The `tables` of each page are the tables and figures its items refer to, and eac
 - When a requirement refers to a table, judge against the values in it. When it is in `missingTables`, or
   the verdict depends on a part that could not be read, such as a `[picture]`, the verdict is `cannot-tell`:
   name the table that has to be read in the standard.
+- When a verdict turns on what a term means, look it up with `standardssage_term` and the `standard`
+  under review. The everyday meaning can be wider or narrower.
 - Prefer `cannot-tell` to a guess.
 - A recommendation that is not followed is `not-met`, but it is no nonconformance: say so in the reason.
 - A permission is `met` whether it is used or not, since it cannot be violated. Say which of the two it is.

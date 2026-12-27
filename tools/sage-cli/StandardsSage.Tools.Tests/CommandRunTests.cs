@@ -118,8 +118,8 @@ namespace StandardsSage.Tools.Tests
             {
                 Assert.That((import.ExitCode, early.ExitCode, generate.ExitCode, query.ExitCode), Is.EqualTo((0, 1, 0, 0)));
                 Assert.That(import.Output, Does.Contain($"generate --edition {Edition}"));
-                Assert.That(listed.Output, Does.Contain("not requirements, tables, search-index"));
-                Assert.That(generate.Output, Does.Contain("generated requirements").And.Contain("generated search-index").And.Contain("no tables, since no Word file"));
+                Assert.That(listed.Output, Does.Contain("not requirements, tables, definitions, search-index"));
+                Assert.That(generate.Output, Does.Contain("generated requirements").And.Contain("generated search-index").And.Contain("no tables, since no Word file").And.Contain("no definitions, since no Word file"));
             });
         }
 
@@ -226,7 +226,7 @@ namespace StandardsSage.Tools.Tests
                 Assert.That(
                     editions.Select(edition => (edition.GetProperty("edition").GetString(), edition.GetProperty("isDefault").GetBoolean())),
                     Is.EqualTo(new[] { (Edition, true), (Older, false) }));
-                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, false, true }), "there is no Word file to take tables from");
+                Assert.That(editions[0].GetProperty("artifacts").EnumerateArray().Select(each => each.GetProperty("isGenerated").GetBoolean()), Is.EqualTo(new[] { true, false, false, true }), "there is no Word file to take tables and definitions from");
                 Assert.That(editions[0].GetProperty("totals").GetProperty("recordsWritten").GetInt32(), Is.EqualTo(2));
                 Assert.That(editions[0].GetProperty("source").GetProperty("verified").GetBoolean(), Is.False);
             });
@@ -352,6 +352,33 @@ namespace StandardsSage.Tools.Tests
                 Assert.That((import.ExitCode, whole.ExitCode, rest.ExitCode), Is.EqualTo((0, 0, 0)), import.Output);
                 Assert.That(whole.Document.ToString(), Does.Contain("Turquoise").And.Contain("Handle"));
                 Assert.That(rest.Document.ToString(), Does.Contain("Handle").And.Not.Contain("Turquoise"));
+            });
+        }
+
+        [Test]
+        public async Task The_meaning_of_a_term_can_be_asked()
+        {
+            await this.Install(Edition);
+            var early = await this.Json("query", "definition", "--term", "wibble");
+            var file = new SyntheticWord()
+                .Paragraph("heading 1", "Terms")
+                .Paragraph("heading 2", "Terms of this standard")
+                .Paragraph("Definition1", "wibble")
+                .Paragraph("paragraph", "thing that wobbles")
+                .Save(Path.Combine(this.workspace.FullName, "ECSS-S-ST-00-01C(1January2031).docx"));
+            var import = await this.Run("import-word", "--file", file.FullName, "--accept-licence");
+
+            var every = await this.Json("query", "definition", "--term", "wibbles");
+            var one = await this.Json("query", "definition", "--term", "wibble", "--standard", "ECSS-S-ST-00-01", "--issue", "C", "--revision", "0", "--edition", Edition);
+            var none = await this.Json("query", "definition", "--term", "gizmo");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((early.ExitCode, import.ExitCode, every.ExitCode, one.ExitCode, none.ExitCode), Is.EqualTo((1, 0, 0, 0, 1)), import.Output);
+                Assert.That(early.Document.ToString(), Does.Contain("import-word"));
+                Assert.That(every.Document.ToString(), Does.Contain("thing that wobbles"));
+                Assert.That(one.Document.ToString(), Does.Contain("ECSS-S-ST-00-01C, definition 1.1.1"));
+                Assert.That(none.Document.ToString(), Does.Contain("No active standard defines").And.Contain("asked: 1."));
             });
         }
 

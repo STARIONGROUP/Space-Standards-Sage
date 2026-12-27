@@ -91,6 +91,9 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <summary>Gets the copyright notice that goes with every text of ECSS.</summary>
         public string Copyright => "Copyright \u00A9 European Space Agency for the members of ECSS";
 
+        /// <summary>Gets the ECSS glossary of terms, without its issue. The EARM does not have it, so it takes its Word file.</summary>
+        public string? Glossary => EcssGlossary.Standard;
+
         /// <summary>Tells whether a standard's identifier is one of ECSS: it starts with <c>ECSS-</c>.</summary>
         /// <param name="standardIdentifier">The identifier, such as <c>ECSS-E-ST-10-02</c>.</param>
         /// <returns><c>true</c> when it is.</returns>

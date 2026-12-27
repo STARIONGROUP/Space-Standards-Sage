@@ -29,6 +29,9 @@ namespace StandardsSage.Knowledge.Layout
         /// <summary>The file with the tables and figures of a standard.</summary>
         public const string TablesFileName = "tables.json";
 
+        /// <summary>The file with the terms that a standard defines.</summary>
+        public const string DefinitionsFileName = "definitions.json";
+
         /// <summary>The file that tells a checkout of this repository from any other folder.</summary>
         public const string CheckoutMarker = "standards-sage.slnx";
 
@@ -126,6 +129,23 @@ namespace StandardsSage.Knowledge.Layout
                 this.Knowledge(edition).FullName, StandardsFolder, standard.ToString(), TablesFileName));
         }
 
+        /// <summary>Resolves <c>standards/&lt;designation&gt;/definitions.json</c> of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="standard">The standard.</param>
+        /// <returns>The file. It is there only when the standard has a Word file that could be read.</returns>
+        public FileInfo Definitions(EditionId edition, StandardDesignation standard)
+        {
+            ArgumentNullException.ThrowIfNull(standard);
+
+            return new FileInfo(Path.Combine(
+                this.Knowledge(edition).FullName, StandardsFolder, standard.ToString(), DefinitionsFileName));
+        }
+
+        /// <summary>Resolves <c>word</c> in the sources of an edition: the folder with a folder of Word files per standard.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The folder, whether or not it exists.</returns>
+        public DirectoryInfo Word(EditionId edition) => new(Path.Combine(this.Sources(edition).FullName, "word"));
+
         /// <summary>Resolves <c>word/&lt;designation&gt;</c> in the sources of an edition: the Word files of a standard.</summary>
         /// <param name="edition">The edition.</param>
         /// <param name="standard">The standard.</param>
@@ -134,7 +154,7 @@ namespace StandardsSage.Knowledge.Layout
         {
             ArgumentNullException.ThrowIfNull(standard);
 
-            return new DirectoryInfo(Path.Combine(this.Sources(edition).FullName, "word", standard.ToString()));
+            return new DirectoryInfo(Path.Combine(this.Word(edition).FullName, standard.ToString()));
         }
 
         /// <summary>Resolves an edition's <c>word-report.json</c>.</summary>

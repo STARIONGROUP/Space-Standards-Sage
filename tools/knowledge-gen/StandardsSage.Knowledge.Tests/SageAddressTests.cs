@@ -37,6 +37,8 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase(Standard + "/id/ECSS-X-ST-10_01%2F2", SageAddressKind.SourceId, "ECSS-X-ST-10_01/2")]
         [TestCase(Standard + "/clause/5.2", SageAddressKind.Clause, "5.2")]
         [TestCase(Standard + "/def/gizmo%20lid", SageAddressKind.Definition, "gizmo lid")]
+        [TestCase(Standard + "/def/a%2Fc%20%28gizmo%29", SageAddressKind.Definition, "a/c (gizmo)")]
+        [TestCase(Standard + "/def/~4", SageAddressKind.Definition, "~4")]
         [TestCase(Standard + "/table/5-1", SageAddressKind.Table, "5-1")]
         [TestCase(Standard + "/table/~4", SageAddressKind.Table, "~4")]
         [TestCase(Standard + "/figure/5-1", SageAddressKind.Figure, "5-1")]

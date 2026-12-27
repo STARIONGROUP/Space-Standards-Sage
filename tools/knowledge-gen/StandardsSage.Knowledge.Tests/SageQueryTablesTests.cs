@@ -308,10 +308,18 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(this.query.Search("turquoise", new SearchFilter { Kind = RequirementKind.Requirement }).Value!.WithoutTables, Is.Zero);
                 Assert.That(
                     this.query.Search("gizmo", new SearchFilter { Standard = "ECSS-X-ST-20" }).Value!.Warnings.Single(),
-                    Does.Contain("No tables or figures were searched"));
+                    Does.Contain("No tables, figures or definitions were searched"));
             });
 
             IEnumerable<string?> Numbers(SearchFilter filter) => this.query.Search("turquoise", filter).Value!.Tables.Select(table => table.Number);
+        }
+
+        [Test]
+        public void Without_the_glossary_a_term_that_is_not_found_says_so()
+        {
+            var miss = this.query.Definition("gizmo").Miss!;
+
+            Assert.That(miss.Message, Does.Contain("The glossary ECSS-S-ST-00-01 is not imported.").And.Contain("import-word"));
         }
 
         [Test]
@@ -319,7 +327,7 @@ namespace StandardsSage.Knowledge.Tests
         {
             Assert.That(
                 this.query.Status().Editions.Single().Artifacts.Select(artifact => (artifact.Artifact, artifact.IsGenerated)),
-                Is.EqualTo(new[] { ("requirements", true), ("tables", true), ("search-index", true) }));
+                Is.EqualTo(new[] { ("requirements", true), ("tables", true), ("definitions", true), ("search-index", true) }));
         }
     }
 }

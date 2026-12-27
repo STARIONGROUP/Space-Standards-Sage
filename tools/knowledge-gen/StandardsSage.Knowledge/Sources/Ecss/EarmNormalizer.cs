@@ -104,24 +104,15 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         internal static bool IsPlaceholder(string text) => Placeholder().IsMatch(text);
 
         /// <summary>Makes the entry of a standard.</summary>
-        /// <param name="standard">The standard.</param>
+        /// <param name="designation">The standard.</param>
+        /// <param name="status">Its status.</param>
+        /// <param name="successor">The revision that replaces it, or <c>null</c>.</param>
         /// <param name="document">Its requirements.</param>
-        /// <param name="all">Every standard of the edition.</param>
         /// <returns>The entry.</returns>
-        private static StandardRecord Standard(
-            StandardRows standard, RequirementsDocument document, IReadOnlyCollection<StandardRows> all)
+        internal static StandardRecord Standard(
+            StandardDesignation designation, StandardStatus status, StandardDesignation? successor, RequirementsDocument document)
         {
-            var designation = standard.Designation;
             var parts = designation.Standard.Split('-');
-
-            // The active one when there is one: an edition holds at most one, and it is the newest.
-            var successor = standard.Status == StandardStatus.Active
-                ? null
-                : all.Where(other => other.Designation.Standard == designation.Standard
-                        && other.Designation.CompareTo(designation) > 0)
-                    .OrderBy(other => other.Status)
-                    .ThenByDescending(other => other.Designation)
-                    .FirstOrDefault();
 
             return new StandardRecord
             {
@@ -132,11 +123,33 @@ namespace StandardsSage.Knowledge.Sources.Ecss
                 Corrigendum = designation.Corrigendum,
                 Branch = parts[1],
                 Discipline = $"{parts[1]}-{parts[3]}",
-                Status = standard.Status,
-                SupersededBy = successor?.Designation.ToString(),
+                Status = status,
+                SupersededBy = successor?.ToString(),
                 Counts = new SortedDictionary<RequirementKind, int>(
                     document.Requirements.CountBy(record => record.Kind).ToDictionary()),
             };
+        }
+
+        /// <summary>Makes the entry of a standard of the EARM.</summary>
+        /// <param name="standard">The standard.</param>
+        /// <param name="document">Its requirements.</param>
+        /// <param name="all">Every standard of the edition.</param>
+        /// <returns>The entry.</returns>
+        private static StandardRecord Standard(
+            StandardRows standard, RequirementsDocument document, IReadOnlyCollection<StandardRows> all)
+        {
+            var designation = standard.Designation;
+
+            // The active one when there is one: an edition holds at most one, and it is the newest.
+            var successor = standard.Status == StandardStatus.Active
+                ? null
+                : all.Where(other => other.Designation.Standard == designation.Standard
+                        && other.Designation.CompareTo(designation) > 0)
+                    .OrderBy(other => other.Status)
+                    .ThenByDescending(other => other.Designation)
+                    .FirstOrDefault();
+
+            return Standard(designation, standard.Status, successor?.Designation, document);
         }
 
         /// <summary>Reads the standard of a row.</summary>

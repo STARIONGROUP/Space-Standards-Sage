@@ -1,6 +1,6 @@
 ---
 name: requirement-lookup
-description: "Find and quote requirements of an engineering standard, starting with ECSS: what a requirement says, which requirements deal with a topic, what a standard holds, or whether a revision is still in force. Use when the user names a standard or requirement (such as ECSS-E-ST-10-02C, or requirement 5.2.1a), or asks what ECSS requires, says or recommends about something. To review a document or model against a standard, use conformance-review instead."
+description: "Find and quote requirements of an engineering standard, starting with ECSS: what a requirement says, which requirements deal with a topic, what a term means, what a standard holds, or whether a revision is still in force. Use when the user names a standard or requirement (such as ECSS-E-ST-10-02C, or requirement 5.2.1a), or asks what ECSS requires, says, recommends or means by something. To review a document or model against a standard, use conformance-review instead."
 ---
 
 # Requirement lookup
@@ -14,7 +14,8 @@ here without the prefix a client adds.
 | The user asks | Tool | Arguments |
 | --- | --- | --- |
 | What a requirement says | `standardssage_lookup` | `standard`, `number` |
-| Which requirements or tables deal with a topic | `standardssage_search` | `text`; to narrow it `standard` or `status`, not both, and `branch`, `discipline`, `kind` |
+| Which requirements, tables or definitions deal with a topic | `standardssage_search` | `text`; to narrow it `standard` or `status`, not both, and `branch`, `discipline`, `kind` |
+| What a term means | `standardssage_term` | `term`; and `standard` when the question is about one standard |
 | What a table or figure holds | `standardssage_resolve` | `address`; for the rest of a large table `row` |
 | What a standard holds, or which revision is in force | `standardssage_standard` | `standard` |
 | Which standards there are | `standardssage_standard` | `branch`, `discipline`, `status` |
@@ -40,8 +41,19 @@ When no edition is installed, the tools say so: use the `edition-management` ski
   empty, the source itself is incomplete or contradictory there: say so, and point to the standard.
 - When a warning says that the source can have lost a symbol, a value or a unit in the text can be wrong.
   Quote the text as it is, and say right beside it what the Word file has, as the warning gives it.
-- Say what it is when it is no requirement: `kind` can also be a recommendation, a permission or a
-  definition.
+- Say what it is when it is no requirement: `kind` can also be a recommendation or a permission.
+
+## Meaning of a term
+
+- Standards can define the same term differently, each for its own subject. When several answer, give the one of
+  the standard the user works with, or else that of the glossary, and say that the others exist.
+- With a `standard`, the answer can come from another one whose terms apply to it. The `warnings` say so: pass
+  that on.
+- A definition that has a `group` can be meant for that subject only. Name it. When `source` is not null, the
+  standard took the wording from that document.
+- A `miss` can also mean that the glossary, or another standard, is not imported: its `message` names the ones
+  that are missing. Pass that on. Only when it names none can you say that the imported standards do not define
+  the term. Never write a definition yourself as if it were one of theirs.
 
 ## Searching
 
@@ -58,5 +70,5 @@ The search matches words, not meaning.
 A `miss` says what was not found and what is near. Tell the user, and offer the suggestions as
 suggestions. Never answer with a neighbouring requirement as if it were the one asked for, and never make
 up a number or a text. That a tool finds nothing does not show that the standard is silent: the images in
-the standards and their introductory text are not in the knowledge base, and neither are the tables of a
-standard whose Word file is not imported. `withoutTables` counts those in a search.
+the standards and their introductory text are not in the knowledge base, and neither are the tables and
+definitions of a standard whose Word file is not imported. `withoutTables` counts those standards in a search.

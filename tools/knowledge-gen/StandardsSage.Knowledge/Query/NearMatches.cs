@@ -18,7 +18,7 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>How many standards are suggested.</summary>
         private const int MaximumStandards = 5;
 
-        /// <summary>How many numbers are suggested.</summary>
+        /// <summary>How many numbers or terms are suggested.</summary>
         private const int MaximumNumbers = 10;
 
         /// <summary>How many characters a suggested standard can differ in.</summary>
@@ -72,6 +72,55 @@ namespace StandardsSage.Knowledge.Query
         /// <returns>The clauses, in the order of the standard.</returns>
         public static IReadOnlyList<string> Clauses(IReadOnlyCollection<string> clauses, string asked) =>
             Nearest(clauses, asked, clause => clause, RequirementNumber.ParentOf(asked));
+
+        /// <summary>
+        /// The terms that come near: those with all the words asked for, those that are spelled nearly the same, and then those
+        /// with any of the words.
+        /// </summary>
+        /// <param name="terms">The terms that are defined.</param>
+        /// <param name="asked">The term asked for.</param>
+        /// <returns>The terms, nearest first.</returns>
+        public static IReadOnlyList<string> Terms(IEnumerable<string> terms, string asked)
+        {
+            const int AllWords = 0;
+            const int Spelling = 1;
+            const int AnyWord = 2;
+
+            var key = DefinedTerm.Key(asked);
+            var words = DefinedTerm.WordsOf(asked).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            return
+            [
+                .. terms
+                    .DistinctBy(DefinedTerm.Key)
+                    .Select(term => (Term: term, Nearness: NearnessOf(term)))
+                    .Where(candidate => candidate.Nearness is not null)
+                    .OrderBy(candidate => candidate.Nearness)
+                    .ThenBy(candidate => candidate.Term.Length)
+                    .ThenBy(candidate => candidate.Term, StringComparer.Ordinal)
+                    .Select(candidate => candidate.Term)
+                    .Take(MaximumNumbers),
+            ];
+
+            int? NearnessOf(string term)
+            {
+                var held = DefinedTerm.WordsOf(term).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var shared = words.Count(held.Contains);
+
+                if (shared > 0 && shared == words.Length)
+                {
+                    return AllWords;
+                }
+
+                // A short term is near to too many others.
+                if (Distance(DefinedTerm.Key(term), key) <= Math.Min(MaximumDistance, key.Length / MaximumDistance))
+                {
+                    return Spelling;
+                }
+
+                return shared > 0 ? AnyWord : null;
+            }
+        }
 
         /// <summary>The nearest numbers in the smallest clause that has any.</summary>
         /// <param name="numbers">The numbers that exist.</param>

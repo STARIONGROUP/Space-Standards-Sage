@@ -24,6 +24,7 @@ namespace StandardsSage.Tools.Commands
             this.Add(Standards());
             this.Add(Standard());
             this.Add(Requirement());
+            this.Add(Definition());
             this.Add(Search());
             this.Add(Checklist());
             this.Add(Verify());
@@ -80,6 +81,25 @@ namespace StandardsSage.Tools.Commands
                 standard, number, issue, revision, edition);
         }
 
+        /// <summary>Makes the command that gives the meaning of a term.</summary>
+        /// <returns>The command.</returns>
+        private static QueryVerb<DefinitionsAnswer> Definition()
+        {
+            var term = new Option<string>("--term", "-t") { Description = "The term or its abbreviation.", Required = true };
+            var standard = new Option<string?>("--standard", "-s")
+            {
+                Description = "The standard whose meaning counts. Every active standard that defines the term when omitted.",
+            };
+            var (issue, revision, edition) = (Issue(), Revision(), Edition());
+
+            return new(
+                "definition",
+                "What the standards mean by a term: the exact definition with its citation",
+                (query, line) => query.Definition(
+                    line.GetRequiredValue(term), line.GetValue(standard), line.GetValue(issue), line.GetValue(revision), line.GetValue(edition)),
+                term, standard, issue, revision, edition);
+        }
+
         /// <summary>Makes the command that searches.</summary>
         /// <returns>The command.</returns>
         private static QueryVerb<SearchAnswer> Search()
@@ -95,7 +115,7 @@ namespace StandardsSage.Tools.Commands
 
             return new(
                 "search",
-                "Requirements by topic. It matches words, not meaning",
+                "Requirements, tables and definitions by topic. It matches words, not meaning",
                 (query, line) => query.Search(
                     line.GetRequiredValue(text),
                     new SearchFilter
