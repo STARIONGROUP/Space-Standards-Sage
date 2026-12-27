@@ -240,6 +240,45 @@ namespace StandardsSage.Knowledge.Tests
             Assert.That(this.Requirements("ECSS-X-ST-10C-Rev.1").Clauses, Is.Empty);
         }
 
+        [Test]
+        public async Task A_symbol_that_the_source_lost_is_recorded_and_the_text_stays()
+        {
+            new SyntheticEarm()
+                .DataSheet(
+                    "Current",
+                    SyntheticEarm.Row("ECSS-X-ST-20C", "5.1a", "X_11", "The gizmo has:\n1. a wibble of 5 MW;\n2. a lever.", notes: "NOTE The lever is £ 5 kg."),
+                    SyntheticEarm.Row("ECSS-X-ST-20C", null, "X_12", "The frobnicator has 7 mm of paint."),
+                    SyntheticEarm.Row("ECSS-X-ST-20C", "5.1c", "X_13", "The handle has 9 mm of paint."),
+                    SyntheticEarm.Row("ECSS-X-ST-20C", "5.1d", "X_14", "<<deleted>>"))
+                .Save(Path.Combine(this.layout.Sources(Edition).FullName, EcssSource.WorkbookFileName));
+            this.Word("ECSS-X-ST-20C", "a.docx", new SyntheticWord()
+                .Paragraph("heading 1", "Gizmos")
+                .Paragraph("require:level1", "The gizmo has:")
+                .Paragraph("require:level2", "a wibble of 5 MΩ;")
+                .Paragraph("require:level2", "a lever.")
+                .Paragraph("NOTE", "The lever is ≤ 5 kg.")
+                .Paragraph("require:level1", "The frobnicator has 7 μm of paint.")
+                .Paragraph("require:level1", "The handle has 9 mm of paint.")
+                .Paragraph("heading 1", "9 μm of paint")
+                .Paragraph("require:level1", "<<deleted>>"));
+
+            await this.generator.GenerateAsync(Edition);
+            var records = this.Requirements("ECSS-X-ST-20C").Requirements;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(records.Select(record => record.SymbolDifferences.Count), Is.EqualTo(new[] { 2, 1, 0, 0 }), "a heading is not of the requirement before it");
+                Assert.That(records[0].Text, Is.EqualTo("The gizmo has:\n1. a wibble of 5 MW;\n2. a lever."));
+                Assert.That(records[0].TextHash, Is.EqualTo(TextForm.Hash(records[0].Text)));
+                Assert.That(records[0].Flags, Is.EqualTo(new[] { RequirementFlag.DifferingSymbols }));
+                Assert.That(records[1].Flags, Is.EqualTo(new[] { RequirementFlag.DifferingSymbols, RequirementFlag.NoNumber }), "in the order of the flags");
+                Assert.That(records[1].SymbolDifferences.Single(), Is.EqualTo(new SymbolDifference("The frobnicator has 7 mm of paint.", "The frobnicator has 7 μm of paint.")));
+                Assert.That(this.Report().Standards.Single().DifferingSymbols, Is.EqualTo(new[] { "5.1a", "X_12" }));
+                SchemaCheck.Matches("requirements.schema.json", this.layout.Requirements(Edition, StandardDesignation.Parse("ECSS-X-ST-20C")));
+                SchemaCheck.Matches("word-report.schema.json", this.layout.WordReport(Edition));
+            });
+        }
+
         private static SyntheticWord Titled() => new SyntheticWord()
             .Paragraph("Subtitle", "Care of gizmos")
             .Paragraph("heading 1", "Scope")

@@ -53,6 +53,11 @@ namespace StandardsSage.Knowledge.Records
         /// <summary>Gets what the source left incomplete, in the order of <see cref="RequirementFlag"/>.</summary>
         public required IReadOnlyList<RequirementFlag> Flags { get; init; }
 
+        /// <summary>
+        /// Gets where the Word file has a symbol that the text or the notes lack; empty until that file is read.
+        /// </summary>
+        public required IReadOnlyList<SymbolDifference> SymbolDifferences { get; init; }
+
         /// <summary>Gets the notes, each with its marker as printed.</summary>
         public required IReadOnlyList<string> Notes { get; init; }
 

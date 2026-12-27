@@ -25,6 +25,7 @@ namespace StandardsSage.Knowledge.Tests
             Status = StandardStatus.Active,
             Change = null,
             Flags = [],
+            SymbolDifferences = [],
             Notes = [],
             References = [],
         };

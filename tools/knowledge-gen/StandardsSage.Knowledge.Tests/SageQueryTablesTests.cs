@@ -58,7 +58,7 @@ namespace StandardsSage.Knowledge.Tests
                     SyntheticEarm.Row("ECSS-X-ST-10C", "1b", "X_02", "The wibble is as in Table 1-1, Table 1-2 and Figure 1-1."),
                     SyntheticEarm.Row("ECSS-X-ST-10C", "1c", "X_03", "The frobnicator has these parts."),
                     SyntheticEarm.Row("ECSS-X-ST-10C", "1d", "X_04", "The lever is as in Table 9-9, and in Table 2 of ISO 12345."),
-                    SyntheticEarm.Row("ECSS-X-ST-10C", "1e", "X_05", "The handle is long."),
+                    SyntheticEarm.Row("ECSS-X-ST-10C", "1e", "X_05", "The handle is long.", notes: "NOTE It has 5 MW."),
                     SyntheticEarm.Row("ECSS-X-ST-20C", "1a", "X_11", "The gizmo is as in Table 1-1."))
                 .DataSheet("Superseded", SyntheticEarm.Row("ECSS-X-ST-10B", "1a", "X_01", "The gizmo is green.", project: "ECSS - Superseded v1.0"))
                 .Save(Path.Combine(layout.Sources(Edition).FullName, EcssSource.WorkbookFileName));
@@ -81,6 +81,7 @@ namespace StandardsSage.Knowledge.Tests
                 .Paragraph("caption", "Table 1-3: Shapes").Table(Row("Lever", "Round"))
                 .Paragraph("caption", "Table 1-3: Weights").Table(Row("Lever", "Heavy"))
                 .Paragraph("require:level1", "The handle is long.")
+                .Paragraph("NOTE", "It has 5 MΩ.")
                 .Save(Path.Combine(word.FullName, "a.docx"));
 
             Assert.That((await this.provider.GetRequiredService<ISageBuilder>().BuildAsync(Edition)).Refusal, Is.Null);
@@ -97,6 +98,23 @@ namespace StandardsSage.Knowledge.Tests
         {
             this.provider.Dispose();
             this.home.Delete(recursive: true);
+        }
+
+        [Test]
+        public void A_requirement_that_lost_a_symbol_says_what_the_word_file_has()
+        {
+            var answer = this.query.Requirement("ECSS-X-ST-10", "1e").Value!;
+            var items = this.query.Checklist(new ReviewScope { Standard = "ECSS-X-ST-10" }).Value!.Items;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(answer.Notes, Is.EqualTo(new[] { "NOTE It has 5 MW." }), "the text stays as the source has it");
+                Assert.That(answer.Flags, Is.EqualTo(new[] { RequirementFlag.DifferingSymbols }));
+                Assert.That(answer.Warnings.Single(), Does.Contain("It has 5 MW.' is 'long. It has 5 MΩ.' there").And.Contain("in the standard itself"));
+                Assert.That(items[^1].Flags, Is.EqualTo(new[] { RequirementFlag.DifferingSymbols }));
+                Assert.That(items[^1].SymbolDifferences.Single().Word, Does.EndWith("5 MΩ."));
+                Assert.That(items.SkipLast(1).SelectMany(item => item.SymbolDifferences), Is.Empty);
+            });
         }
 
         [Test]
@@ -175,7 +193,7 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(elsewhere.Warnings.Single(), Does.Contain("Table 9-9, Table 2 of ISO 12345").And.Contain("not found in the Word file"));
                 Assert.That(unread.Tables, Is.Empty);
                 Assert.That(unread.Warnings.Single(), Does.Contain("Table 1-1").And.Contain("no Word file"));
-                Assert.That(this.query.Requirement("ECSS-X-ST-10", "1e").Value!.Warnings, Is.Empty, "it refers to none");
+                Assert.That(this.query.Requirement("ECSS-X-ST-10", "1a").Value!.Warnings, Is.Empty, "its table is here");
             });
         }
 

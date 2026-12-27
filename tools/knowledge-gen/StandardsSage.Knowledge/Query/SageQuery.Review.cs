@@ -70,6 +70,7 @@ namespace StandardsSage.Knowledge.Query
                     Notes = entry.Record.Notes,
                     Status = entry.Record.Status,
                     Flags = entry.Record.Flags,
+                    SymbolDifferences = entry.Record.SymbolDifferences,
                     Tables = [.. entry.Tables.Found.Select(table => AddressOf(located.Edition, located.Designation, table, all))],
                     MissingTables = entry.Tables.Missing,
                 });

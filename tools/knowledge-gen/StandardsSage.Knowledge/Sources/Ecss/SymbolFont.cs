@@ -13,7 +13,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
     internal static class SymbolFont
     {
         /// <summary>The name of the usual symbol font.</summary>
-        private const string Usual = "Symbol";
+        internal const string Usual = "Symbol";
 
         /// <summary>What stands for a symbol that is not known here.</summary>
         public const string Unknown = "[symbol]";

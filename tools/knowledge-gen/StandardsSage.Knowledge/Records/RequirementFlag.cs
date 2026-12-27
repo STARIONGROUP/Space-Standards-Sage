@@ -15,6 +15,10 @@ namespace StandardsSage.Knowledge.Records
         [JsonStringEnumMemberName("differing-duplicate")]
         DifferingDuplicate,
 
+        /// <summary>The Word file of the standard has a symbol that the source lacks, or has as another character.</summary>
+        [JsonStringEnumMemberName("differing-symbols")]
+        DifferingSymbols,
+
         /// <summary>The source marks the requirement as deleted, but gives its text. It is kept as a live one.</summary>
         [JsonStringEnumMemberName("marked-deleted")]
         MarkedDeleted,

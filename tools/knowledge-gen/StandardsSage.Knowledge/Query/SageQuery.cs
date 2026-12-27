@@ -336,6 +336,10 @@ namespace StandardsSage.Knowledge.Query
                     RequirementFlag.DifferingDuplicate =>
                         "The source holds this requirement twice, with a difference. This is the first of the two; check it "
                         + "in the standard itself.",
+                    RequirementFlag.DifferingSymbols =>
+                        "The source can have lost a symbol here, which can change a value or a unit. The Word file of the standard "
+                        + $"differs: {string.Join("; ", record.SymbolDifferences.Select(each => $"'{each.Source}' is '{each.Word}' there"))}. "
+                        + "Check it in the standard itself.",
                     RequirementFlag.MarkedDeleted =>
                         "The source marks this requirement as deleted, but gives its text. Check it in the standard itself.",
                     RequirementFlag.NoNumber => "The source gives no number for this requirement.",

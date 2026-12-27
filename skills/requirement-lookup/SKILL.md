@@ -38,6 +38,8 @@ When no edition is installed, the tools say so: use the `edition-management` ski
   caption is known. Never guess what is there: send the user to the standard.
 - Pass on every one of the `warnings`, such as that the standard is superseded. When `flags` is not
   empty, the source itself is incomplete or contradictory there: say so, and point to the standard.
+- When a warning says that the source can have lost a symbol, a value or a unit in the text can be wrong.
+  Quote the text as it is, and say right beside it what the Word file has, as the warning gives it.
 - Say what it is when it is no requirement: `kind` can also be a recommendation, a permission or a
   definition.
 

@@ -36,7 +36,7 @@
       "additionalProperties": false,
       "required": [
         "standard", "issue", "revision", "corrigendum", "number", "sourceId", "kind", "text", "textHash", "clause",
-        "clauseTitle", "status", "change", "flags", "notes", "references"
+        "clauseTitle", "status", "change", "flags", "symbolDifferences", "notes", "references"
       ],
       "properties": {
         "standard": { "description": "The standard without its issue.", "type": "string" },
@@ -55,10 +55,24 @@
         "flags": {
           "description": "What the source left incomplete or contradictory.",
           "type": "array",
-          "items": { "enum": ["differing-duplicate", "marked-deleted", "no-number", "no-text", "shared-number"] }
+          "items": { "enum": ["differing-duplicate", "differing-symbols", "marked-deleted", "no-number", "no-text", "shared-number"] }
+        },
+        "symbolDifferences": {
+          "description": "Where the Word file has a symbol that the text or a note lacks, or has as another character. Empty when there is no Word file.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/symbolDifference" }
         },
         "notes": { "description": "Each with its marker as printed.", "type": "array", "items": { "type": "string" } },
         "references": { "type": "array", "items": { "$ref": "#/$defs/reference" } }
+      }
+    },
+    "symbolDifference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "word"],
+      "properties": {
+        "source": { "description": "What the source has there, with a few words around it.", "type": "string" },
+        "word": { "description": "What the Word file has there, with a few words around it.", "type": "string" }
       }
     },
     "reference": {
