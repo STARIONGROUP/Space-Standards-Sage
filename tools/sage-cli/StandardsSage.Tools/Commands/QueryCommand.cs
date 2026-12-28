@@ -29,6 +29,7 @@ namespace StandardsSage.Tools.Commands
             this.Add(Find());
             this.Add(Checklist());
             this.Add(Verify());
+            this.Add(Compare());
             this.Add(Resolve());
         }
 
@@ -182,6 +183,24 @@ namespace StandardsSage.Tools.Commands
                 "Check a finished review against its checklist",
                 (query, line) => query.VerifyReview(scope.Of(line), Items(line.GetRequiredValue(review))),
                 [.. scope.All, review]);
+        }
+
+        /// <summary>Makes the command that compares two revisions.</summary>
+        /// <returns>The command.</returns>
+        private static QueryVerb<ComparisonAnswer> Compare()
+        {
+            var from = new Option<string>("--from") { Description = "The older revision, such as ECSS-E-ST-10-02C.", Required = true };
+            var to = new Option<string?>("--to") { Description = "The newer revision, such as \"ECSS-E-ST-10-02C Rev.1\". The one in force when omitted." };
+            var cursor = new Option<string?>("--cursor") { Description = "The nextCursor of the page before. The first page when omitted." };
+            var limit = Limit("How many differences a page has.", 25, SageQuery.MaximumPage);
+            var edition = Edition();
+
+            return new(
+                "compare",
+                "What changed between two revisions of a standard, in pages",
+                (query, line) => query.Compare(
+                    line.GetRequiredValue(from), line.GetValue(to), line.GetValue(cursor), line.GetValue(limit), line.GetValue(edition)),
+                from, to, cursor, limit, edition);
         }
 
         /// <summary>Makes the command that resolves an address.</summary>

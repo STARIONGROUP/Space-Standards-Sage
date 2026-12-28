@@ -218,6 +218,30 @@ namespace StandardsSage.Mcp.Tests
         }
 
         [Test]
+        public async Task Comparing_two_revisions_uses_every_argument()
+        {
+            const string From = "ECSS-X-ST-10C";
+            var first = (await this.server.AskAsync("standardssage_compare", new { from = From, to = "ECSS-X-ST-10C Rev.1", limit = 2, edition = Edition })).GetProperty("value");
+            var second = (await this.server.AskAsync("standardssage_compare", new { from = From, limit = 2, cursor = first.GetProperty("nextCursor").GetString() })).GetProperty("value");
+            var same = await this.server.AskAsync("standardssage_compare", new { from = From, to = From });
+            var edition = await this.server.CallAsync("standardssage_compare", new { from = From, edition = "ecss-1999-01-01" });
+            var reversed = await this.server.CallAsync("standardssage_compare", new { from = "ECSS-X-ST-10C Rev.1", to = From });
+            var changed = first.GetProperty("items")[0];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.GetProperty("total").GetInt32(), Is.EqualTo(3));
+                Assert.That(changed.GetProperty("differences")[0].GetString(), Is.EqualTo("text"));
+                Assert.That(changed.GetProperty("pairedBy").GetString(), Is.EqualTo("source-id"));
+                Assert.That(changed.GetProperty("from").GetProperty("text").GetString(), Is.EqualTo("The gizmo is red."));
+                Assert.That((second.GetProperty("position").GetInt32(), second.GetProperty("items").GetArrayLength()), Is.EqualTo((3, 1)));
+                Assert.That(same.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("revision"));
+                Assert.That((edition.IsError, reversed.IsError), Is.EqualTo((true, true)));
+                Assert.That(reversed.Text, Does.Contain("is newer than"));
+            });
+        }
+
+        [Test]
         public async Task Every_answer_that_carries_text_carries_the_copyright_notice()
         {
             var answers = new[]
@@ -225,6 +249,7 @@ namespace StandardsSage.Mcp.Tests
                 await this.server.AskAsync("standardssage_lookup", new { standard = "ECSS-X-ST-10", number = "5.1a" }),
                 await this.server.AskAsync("standardssage_search", new { text = "gizmo" }),
                 await this.server.AskAsync("standardssage_checklist", new { standard = "ECSS-X-ST-10" }),
+                await this.server.AskAsync("standardssage_compare", new { from = "ECSS-X-ST-10C" }),
                 await this.server.AskAsync("standardssage_verify", new { standard = "ECSS-X-ST-10", items = Array.Empty<object>() }),
             };
 
@@ -274,6 +299,7 @@ namespace StandardsSage.Mcp.Tests
                 await empty.CallAsync("standardssage_lookup", new { standard, number = "5.1a" }),
                 await empty.CallAsync("standardssage_search", new { text = "gizmo" }),
                 await empty.CallAsync("standardssage_find", new { topic = "gizmo" }),
+                await empty.CallAsync("standardssage_compare", new { from = "ECSS-X-ST-10C" }),
                 await empty.CallAsync("standardssage_checklist", new { standard }),
                 await empty.CallAsync("standardssage_verify", new { standard, items = Array.Empty<object>() }),
                 await this.server.CallAsync("standardssage_search", new { text = "gizmo", edition = "ecss-1999-01-01" }),

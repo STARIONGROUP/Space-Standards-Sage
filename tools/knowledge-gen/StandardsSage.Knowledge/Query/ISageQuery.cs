@@ -161,6 +161,28 @@ namespace StandardsSage.Knowledge.Query
         /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
         QueryResult<ReviewCheck> VerifyReview(ReviewScope scope, IReadOnlyList<ReviewItem> items);
 
+        /// <summary>
+        /// Compares two revisions of a standard: which requirements were added, removed, renumbered or changed. Tables, figures and
+        /// definitions are not compared.
+        /// </summary>
+        /// <param name="from">The older revision, such as <c>ECSS-E-ST-10-02C</c>.</param>
+        /// <param name="to">The newer revision, such as <c>ECSS-E-ST-10-02C Rev.1</c>; <c>null</c> for the one in force.</param>
+        /// <param name="cursor">
+        /// <see cref="ComparisonAnswer.NextCursor"/> of the page before; <c>null</c> for the first page.
+        /// </param>
+        /// <param name="limit">How many differences a page has, from 1 to <see cref="SageQuery.MaximumPage"/>.</param>
+        /// <param name="edition">The edition; <c>null</c> for the default one.</param>
+        /// <returns>
+        /// The page. It is a miss when one of the revisions is not there, when both are the same one, or when the cursor is of
+        /// another comparison.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// <paramref name="from"/> is blank, or newer than <paramref name="to"/>, or they are of different standards;
+        /// <paramref name="limit"/> is out of range.
+        /// </exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
+        QueryResult<ComparisonAnswer> Compare(string from, string? to = null, string? cursor = null, int limit = 25, string? edition = null);
+
         /// <summary>Gives what a <c>standardssage://</c> address names.</summary>
         /// <param name="address">The address.</param>
         /// <param name="row">For a large table: the first row to give, counted from 1 after the headings.</param>
