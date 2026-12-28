@@ -157,6 +157,29 @@ namespace StandardsSage.Mcp.Tools
             [Description(Describe.Edition)] string? edition = null) =>
             Answer.Of(() => this.query.FindStandards(topic, branch, discipline, limit, edition));
 
+        /// <summary>Compares two revisions of a standard.</summary>
+        /// <param name="from">The older revision.</param>
+        /// <param name="to">The newer revision.</param>
+        /// <param name="cursor">Where the page starts.</param>
+        /// <param name="limit">How many differences a page has.</param>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The page, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_compare", Title = "Compare revisions", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [Description(
+            "Gives what changed between two revisions of a standard: the counts, and in pages each requirement that differs, with both texts. "
+            + "'differences' says what: added, removed, renumbered, text, notes, kind, or marked-only when the source calls it a "
+            + "normative change or deleted and nothing differs here. 'change' is what the source itself says of the newer revision; where the two disagree, give both. "
+            + "The text of a deleted placeholder can say where a requirement went. With 'pairedBy' wording, that both are the same "
+            + "requirement is an inference. For all changes ask for 'nextCursor' until it is null; for a summary the counts and the "
+            + "warnings can do. Tables, figures and definitions are not compared.")]
+        public string Compare(
+            [Description("The older revision, such as ECSS-E-ST-10-02C.")] string from,
+            [Description("The newer revision, such as \"ECSS-E-ST-10-02C Rev.1\". The one in force when left out.")] string? to = null,
+            [Description("The 'nextCursor' of the page before. Leave it out for the first page.")] string? cursor = null,
+            [Description("How many differences a page has, from 1 to 200.")] int limit = 25,
+            [Description(Describe.Edition)] string? edition = null) =>
+            Answer.Of(() => this.query.Compare(from, to, cursor, limit, edition));
+
         /// <summary>Gives what an address names.</summary>
         /// <param name="address">The address.</param>
         /// <param name="row">The first row of a large table.</param>

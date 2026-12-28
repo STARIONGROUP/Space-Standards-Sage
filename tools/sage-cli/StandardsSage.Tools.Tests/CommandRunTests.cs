@@ -335,6 +335,38 @@ namespace StandardsSage.Tools.Tests
         }
 
         [Test]
+        public async Task Two_revisions_can_be_compared_with_every_option()
+        {
+            var revisions = new SyntheticEarm()
+                .DataSheet(
+                    "Current DOORS1.0",
+                    SyntheticEarm.Row("ECSS-X-ST-10C Rev.2", "5.1a", "X_01", "The gizmo is blue."),
+                    SyntheticEarm.Row("ECSS-X-ST-10C Rev.2", "5.1b", "X_02", "The wibble is round."))
+                .DataSheet(
+                    "Superseded DOORS1.0",
+                    SyntheticEarm.Row("ECSS-X-ST-10C Rev.1", "5.1a", "X_01", "The gizmo is green.", project: "ECSS - Superseded v1.0"),
+                    SyntheticEarm.Row("ECSS-X-ST-10C", "5.1a", "X_01", "The gizmo is red.", project: "ECSS - Superseded v1.0"))
+                .Save(Path.Combine(this.workspace.FullName, "revisions.xlsx"));
+            await this.Install(Edition);
+            await this.Run("install", "--file", revisions.FullName, "--edition", Older, "--accept-licence", "--keep-default");
+            string[] command = ["query", "compare", "--from", "ECSS-X-ST-10C", "--edition", Older];
+
+            var whole = (await this.Json(command)).Document.GetProperty("value");
+            var part = (await this.Json([.. command, "--to", "ECSS-X-ST-10C Rev.1"])).Document.GetProperty("value");
+            var first = (await this.Json([.. command, "--limit", "1"])).Document.GetProperty("value");
+            var second = (await this.Json([.. command, "--limit", "1", "--cursor", first.GetProperty("nextCursor").GetString()!])).Document.GetProperty("value");
+            var elsewhere = await this.Run("query", "compare", "--from", "ECSS-X-ST-10C");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((whole.GetProperty("to").GetString(), whole.GetProperty("total").GetInt32()), Is.EqualTo(("ECSS-X-ST-10C-Rev.2", 2)));
+                Assert.That((part.GetProperty("to").GetString(), part.GetProperty("total").GetInt32()), Is.EqualTo(("ECSS-X-ST-10C-Rev.1", 1)));
+                Assert.That((first.GetProperty("items").GetArrayLength(), second.GetProperty("position").GetInt32()), Is.EqualTo((1, 2)));
+                Assert.That(elsewhere.ExitCode, Is.EqualTo(1), "the default edition has only one revision");
+            });
+        }
+
+        [Test]
         public async Task Every_question_can_be_asked()
         {
             await this.Install(Edition);

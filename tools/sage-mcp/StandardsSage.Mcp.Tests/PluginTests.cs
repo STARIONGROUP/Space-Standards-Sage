@@ -58,7 +58,7 @@ namespace StandardsSage.Mcp.Tests
             {
                 typeof(StatusAnswer), typeof(QueryResult<StandardAnswer>), typeof(QueryResult<RequirementAnswer>),
                 typeof(QueryResult<DefinitionsAnswer>), typeof(QueryResult<SearchAnswer>), typeof(QueryResult<TopicAnswer>), typeof(QueryResult<ChecklistAnswer>),
-                typeof(QueryResult<ReviewCheck>), typeof(IReadOnlyList<ReviewItem>),
+                typeof(QueryResult<ReviewCheck>), typeof(IReadOnlyList<ReviewItem>), typeof(QueryResult<ComparisonAnswer>),
             })
             {
                 this.AddProperties(answer, []);
@@ -73,7 +73,7 @@ namespace StandardsSage.Mcp.Tests
 
         [TestCase("conformance-review", "standard", "lookup", "term", "search", "find", "resolve", "checklist", "verify")]
         [TestCase("edition-management", "status", "install")]
-        [TestCase("requirement-lookup", "lookup", "term", "search", "find", "resolve", "standard", "checklist")]
+        [TestCase("requirement-lookup", "lookup", "term", "search", "find", "resolve", "standard", "checklist", "compare")]
         public void A_skill_names_the_tools_its_procedure_needs(string skill, params string[] expected)
         {
             Assert.That(
@@ -92,7 +92,7 @@ namespace StandardsSage.Mcp.Tests
         [TestCaseSource(nameof(Skills))]
         public void A_skill_names_only_arguments_and_properties_there_are(string skill)
         {
-            var known = this.names.Concat(Verdicts()).Concat(Skills).Concat(OtherWords);
+            var known = this.names.Concat(Verdicts()).Concat(Written<RequirementDifference>()).Concat(Written<RequirementPairing>()).Concat(Skills).Concat(OtherWords);
             var named = CodeIn(Read(skill)).Where(word => Name().IsMatch(word)).Distinct();
 
             Assert.That(named, Is.SubsetOf(known));
@@ -167,8 +167,10 @@ namespace StandardsSage.Mcp.Tests
 
         private static List<string> CodeIn(string text) => [.. Code().Matches(text).Select(match => match.Groups[1].Value)];
 
-        private static List<string> Verdicts() =>
-            [.. Enum.GetValues<ReviewVerdict>().Select(verdict => JsonSerializer.Serialize(verdict).Trim('"'))];
+        private static List<string> Verdicts() => Written<ReviewVerdict>();
+
+        private static List<string> Written<T>()
+            where T : struct, Enum => [.. Enum.GetValues<T>().Select(value => JsonSerializer.Serialize(value, typeof(T), QueryJsonContext.Readable).Trim('"'))];
 
         private static IEnumerable<string> PropertyNames(JsonElement schema)
         {

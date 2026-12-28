@@ -47,15 +47,12 @@ namespace StandardsSage.Knowledge.Query
 
             return this.InScope(scope, (located, covered) =>
             {
-                if (!TryStart(cursor, located, covered, out var start))
+                var list = $"{located.Edition} {located.Standard.Designation}";
+                var listed = covered.Items.Select(record => $"{record.SourceId} {record.TextHash}").ToList();
+
+                if (!TryStart(cursor, list, listed, out var start))
                 {
-                    return QueryResult<ChecklistAnswer>.Missed(
-                        new Miss(
-                            MissReason.Cursor,
-                            $"The cursor '{cursor}' is not of this checklist: the scope is another one, or the edition has changed "
-                            + "since. Start again without a cursor.",
-                            []),
-                        this.Ground(GroundingTier.Derived, located));
+                    return QueryResult<ChecklistAnswer>.Missed(OtherCursor(cursor, "checklist"), this.Ground(GroundingTier.Derived, located));
                 }
 
                 var document = this.TablesOf(located.Edition, located.Designation);
@@ -85,7 +82,7 @@ namespace StandardsSage.Knowledge.Query
                         Position = items.Count == 0 ? 0 : start + 1,
                         Items = items,
                         Tables = Describe(located, page.SelectMany(entry => entry.Tables.Found).DistinctBy(table => table.Position), all),
-                        NextCursor = next < covered.Items.Count ? CursorAt(next, located, covered) : null,
+                        NextCursor = next < covered.Items.Count ? CursorAt(next, list, listed) : null,
                         Warnings = [.. covered.Warnings, .. this.Missing(located, document, [.. page.SelectMany(entry => entry.Tables.Missing).Distinct()])],
                         Copyright = located.Source.Copyright,
                     },
@@ -155,39 +152,46 @@ namespace StandardsSage.Knowledge.Query
         }
 
         /// <summary>
-        /// Writes the cursor of a page: where it starts, and a hash of that place, the edition, the standard and
-        /// every item. A cursor of another list, or one that was changed, is thereby found out.
+        /// Writes the cursor of a page: where it starts, and a hash of that place, the list and every item. A cursor of another
+        /// list, or one that was changed, is thereby found out.
         /// </summary>
         /// <param name="start">How many items come before the page.</param>
-        /// <param name="located">The standard.</param>
-        /// <param name="covered">What is reviewed.</param>
+        /// <param name="list">What the list is of: the edition and the standards.</param>
+        /// <param name="items">What tells each item from another one, and from itself with another text.</param>
         /// <returns>The cursor.</returns>
-        private static string CursorAt(int start, Located located, Covered covered)
+        private static string CursorAt(int start, string list, IReadOnlyList<string> items)
         {
             var position = start.ToString(CultureInfo.InvariantCulture);
-            var hash = TextForm.Hash(string.Join(
-                '\n',
-                covered.Items.Select(record => $"{record.SourceId} {record.TextHash}")
-                    .Prepend($"{position} {located.Edition} {located.Standard.Designation}")));
+            var hash = TextForm.Hash(string.Join('\n', items.Prepend($"{position} {list}")));
 
             return $"{position}-{hash[..CursorHash]}";
         }
 
         /// <summary>Reads where a page starts.</summary>
         /// <param name="cursor">The cursor; <c>null</c> or blank for the first page.</param>
-        /// <param name="located">The standard.</param>
-        /// <param name="covered">What is reviewed.</param>
+        /// <param name="list">What the list is of, as for <see cref="CursorAt"/>.</param>
+        /// <param name="items">What tells its items apart, in the same way.</param>
         /// <param name="start">How many items come before the page.</param>
-        /// <returns><c>false</c> when the cursor is not one of this checklist.</returns>
-        private static bool TryStart(string? cursor, Located located, Covered covered, out int start)
+        /// <returns><c>false</c> when the cursor is not one of this list.</returns>
+        private static bool TryStart(string? cursor, string list, IReadOnlyList<string> items, out int start)
         {
             start = 0;
 
             return string.IsNullOrWhiteSpace(cursor)
                 || (int.TryParse(cursor.Split('-')[0], NumberStyles.AllowLeadingWhite, CultureInfo.InvariantCulture, out start)
-                    && start < covered.Items.Count
-                    && cursor.Trim() == CursorAt(start, located, covered));
+                    && start < items.Count
+                    && cursor.Trim() == CursorAt(start, list, items));
         }
+
+        /// <summary>Says that a cursor is of another list.</summary>
+        /// <param name="cursor">The cursor.</param>
+        /// <param name="name">What the list is called.</param>
+        /// <returns>The miss.</returns>
+        private static Miss OtherCursor(string? cursor, string name) => new(
+            MissReason.Cursor,
+            $"The cursor '{cursor}' is not of this {name}: something else is asked for than before, or the edition has changed since. Start "
+            + "again without a cursor.",
+            []);
 
         /// <summary>Whether an item of a review cites the standard under review.</summary>
         /// <param name="located">The standard under review.</param>

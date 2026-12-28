@@ -1,6 +1,6 @@
 ---
 name: requirement-lookup
-description: "Find and quote requirements of an engineering standard, starting with ECSS: what a requirement says, which requirements or standards deal with a topic, what a term means, what a standard holds, or whether a revision is still in force. Use when the user names a standard or requirement (such as ECSS-E-ST-10-02C, or requirement 5.2.1a), or asks what ECSS requires, says, recommends or means by something. To review a document or model against a standard, use conformance-review instead."
+description: "Find and quote requirements of an engineering standard, starting with ECSS: what a requirement says, which requirements or standards deal with a topic, what a term means, what a standard holds, whether a revision is still in force, or what changed between two revisions. Use when the user names a standard or requirement (such as ECSS-E-ST-10-02C, or requirement 5.2.1a), or asks what ECSS requires, says, recommends or means by something. To review a document or model against a standard, use conformance-review instead."
 ---
 
 # Requirement lookup
@@ -19,6 +19,7 @@ here without the prefix a client adds.
 | What a term means | `standardssage_term` | `term`; and `standard` when the question is about one standard |
 | What a table or figure holds | `standardssage_resolve` | `address`; for the rest of a large table `row` |
 | What a standard holds, or which revision is in force | `standardssage_standard` | `standard` |
+| What changed between two revisions of a standard | `standardssage_compare` | `from`, the older one; `to`, or nothing for the one in force |
 | Which standards there are | `standardssage_standard` | `branch`, `discipline`, `status` |
 | Every requirement of a clause or annex | `standardssage_checklist` | `standard`, `clauses` |
 
@@ -70,6 +71,19 @@ The search matches words, not meaning.
 5. `standardssage_find` gives standards, each with the `clauses` that write most about the topic. Say that a
    listed standard deals with the topic, and not that it applies: the project decides that. The last ones can
    mention it only in passing, so look at `matched` and at the titles before you name one.
+
+## Comparing two revisions
+
+`standardssage_compare` gives the counts, and in pages the requirements that differ, with both texts.
+
+1. Start with the counts and the `warnings`. For "what changed" in general, summarise and name the changes that
+   matter most; for every change, ask for the pages until `nextCursor` is null.
+2. `differences` is what Sage finds in the texts, and `change` is what the standard says of itself. Where they
+   disagree, give both. With `marked-only` nothing differs in the words: look at the tables the
+   requirement refers to, and when `change` is `deleted`, say that the text is still there.
+3. When `pairedBy` is `wording`, the standard gave the requirement another identifier. Say that they seem to
+   be the same requirement. When a requirement counts as removed, look whether a similar one was added.
+4. It does not compare tables, figures and definitions. Say so when the user asks for every change.
 
 ## When something is not found
 

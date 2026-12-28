@@ -18,7 +18,7 @@ namespace StandardsSage.Knowledge.Query
         [JsonStringEnumMemberName("standard")]
         Standard,
 
-        /// <summary>The edition holds the standard, but not that issue or revision.</summary>
+        /// <summary>The edition holds the standard, but not that issue or revision, or no other one to compare it with.</summary>
         [JsonStringEnumMemberName("revision")]
         Revision,
 
@@ -42,7 +42,7 @@ namespace StandardsSage.Knowledge.Query
         [JsonStringEnumMemberName("filter")]
         Filter,
 
-        /// <summary>The cursor is not one of the checklist that is asked for.</summary>
+        /// <summary>The cursor is not one of the checklist or comparison that is asked for.</summary>
         [JsonStringEnumMemberName("cursor")]
         Cursor,
 

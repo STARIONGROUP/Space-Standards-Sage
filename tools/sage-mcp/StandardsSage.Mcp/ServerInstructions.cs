@@ -37,6 +37,7 @@ namespace StandardsSage.Mcp
             - standardssage_term: what the standards mean by a term.
             - standardssage_search: requirements, tables and definitions by topic. It matches words, not meaning.
             - standardssage_find: which standards deal with a topic. Listed does not mean applicable.
+            - standardssage_compare: what changed between two revisions of a standard.
             - standardssage_resolve: what an address names, such as a table.
             - standardssage_checklist: every requirement to review, in pages.
             - standardssage_verify: checks a finished review.
