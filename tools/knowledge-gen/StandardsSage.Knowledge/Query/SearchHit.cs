@@ -39,6 +39,15 @@ namespace StandardsSage.Knowledge.Query
         /// </summary>
         public required IReadOnlyList<ClauseTitle> Titles { get; init; }
 
+        /// <summary>
+        /// Gets the requirement just before it in the same clause, by its number or else the source's own identifier;
+        /// <c>null</c> for the first one. A requirement often makes sense only with its neighbours.
+        /// </summary>
+        public required string? Previous { get; init; }
+
+        /// <summary>Gets the requirement just after it in the same clause, in the same way; <c>null</c> for the last one.</summary>
+        public required string? Next { get; init; }
+
         /// <summary>Gets what the requirement is.</summary>
         public required RequirementKind Kind { get; init; }
 

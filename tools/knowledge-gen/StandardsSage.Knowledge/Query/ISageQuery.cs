@@ -109,6 +109,26 @@ namespace StandardsSage.Knowledge.Query
         QueryResult<SearchAnswer> Search(string question, SearchFilter? filter = null, int limit = 10, string? edition = null);
 
         /// <summary>
+        /// Finds the standards that deal with a topic, to choose what to review against. It ranks the active standards by how much
+        /// their best-matching requirements write about it, and matches words, not meaning.
+        /// </summary>
+        /// <param name="topic">The words to look for.</param>
+        /// <param name="branch">Only this branch, such as <c>E</c>; <c>null</c> for every one.</param>
+        /// <param name="discipline">Only this discipline, such as <c>E-10</c>; <c>null</c> for every one.</param>
+        /// <param name="limit">How many standards are given, from 1 to <see cref="SageQuery.MaximumHits"/>.</param>
+        /// <param name="edition">The edition; <c>null</c> for the default one.</param>
+        /// <returns>
+        /// The standards, each with its best-matching clauses. When nothing matches there are none, and the coverage says so; it is
+        /// a miss when no standard is of the branch or discipline.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// <paramref name="topic"/> is blank, or <paramref name="limit"/> is out of range.
+        /// </exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
+        QueryResult<TopicAnswer> FindStandards(
+            string topic, string? branch = null, string? discipline = null, int limit = 10, string? edition = null);
+
+        /// <summary>
         /// Gives the complete list of requirements to review, in the order of the standard and in pages. Definitions
         /// and the placeholders of deleted requirements are left out.
         /// </summary>

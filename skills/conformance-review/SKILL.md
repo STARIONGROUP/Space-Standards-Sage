@@ -13,6 +13,10 @@ here without the prefix a client adds.
 
 - The **material**: read all of it before you judge anything. When it is long, make sure that you have
   every part.
+- **No standard named**: ask which ones the project has to follow, since a contract or a tailoring settles
+  that. When the user does not know, call `standardssage_find` with the `topic` of the material, and propose
+  one or two with the reason for each. That a standard is listed does not make it applicable, so let the
+  user choose.
 - The **standard**: call `standardssage_standard` with `standard`. Tell the user which issue and revision
   answers. When it is superseded, or is another revision than the material refers to, ask which one to
   use.

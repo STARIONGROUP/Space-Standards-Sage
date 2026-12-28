@@ -37,7 +37,7 @@ namespace StandardsSage.Tools.Tests
                     Is.EquivalentTo(new[] { "install", "import", "import-word", "generate", "list", "use", "remove", "query", "serve" }));
                 Assert.That(
                     query.Subcommands.Select(command => command.Name),
-                    Is.EquivalentTo(new[] { "standards", "standard", "requirement", "definition", "search", "checklist", "verify", "resolve" }));
+                    Is.EquivalentTo(new[] { "standards", "standard", "requirement", "definition", "search", "find", "checklist", "verify", "resolve" }));
                 Assert.That(
                     this.root.Subcommands.Where(command => command != query).Concat(query.Subcommands).Select(command => command.Action),
                     Has.All.Not.Null);
@@ -59,6 +59,7 @@ namespace StandardsSage.Tools.Tests
         [TestCase("query standard --standard ECSS-X-ST-10 --issue C --revision 1")]
         [TestCase("query requirement --standard ECSS-X-ST-10 --number 5.1a")]
         [TestCase("query search --text gizmo --kind means-of-compliance --status any --limit 50")]
+        [TestCase("query find --topic gizmo --branch E --discipline E-10 --limit 50 --edition ecss-2026-02-03")]
         [TestCase("query checklist --standard ECSS-X-ST-10 --clause 5.1 --clause A --kind requirement --kind definition")]
         [TestCase("query verify --standard ECSS-X-ST-10 --review review.json")]
         [TestCase("query resolve --address standardssage://ecss-2026-02-03/ECSS-X-ST-10C")]
@@ -105,6 +106,8 @@ namespace StandardsSage.Tools.Tests
         [TestCase("query requirement --standard ECSS-X-ST-10", "--number")]
         [TestCase("query search --text gizmo --limit 0", "--limit is from 1 to 50")]
         [TestCase("query search --text gizmo --limit 51", "--limit is from 1 to 50")]
+        [TestCase("query find --branch E", "--topic")]
+        [TestCase("query find --topic gizmo --limit 51", "--limit is from 1 to 50")]
         [TestCase("query checklist --standard ECSS-X-ST-10 --limit 201", "--limit is from 1 to 200")]
         [TestCase("query search --text gizmo --kind wish", "'wish' is none of requirement, recommendation")]
         public void A_mistake_is_named(string line, string expected)

@@ -1,6 +1,6 @@
 ---
 name: requirement-lookup
-description: "Find and quote requirements of an engineering standard, starting with ECSS: what a requirement says, which requirements deal with a topic, what a term means, what a standard holds, or whether a revision is still in force. Use when the user names a standard or requirement (such as ECSS-E-ST-10-02C, or requirement 5.2.1a), or asks what ECSS requires, says, recommends or means by something. To review a document or model against a standard, use conformance-review instead."
+description: "Find and quote requirements of an engineering standard, starting with ECSS: what a requirement says, which requirements or standards deal with a topic, what a term means, what a standard holds, or whether a revision is still in force. Use when the user names a standard or requirement (such as ECSS-E-ST-10-02C, or requirement 5.2.1a), or asks what ECSS requires, says, recommends or means by something. To review a document or model against a standard, use conformance-review instead."
 ---
 
 # Requirement lookup
@@ -15,6 +15,7 @@ here without the prefix a client adds.
 | --- | --- | --- |
 | What a requirement says | `standardssage_lookup` | `standard`, `number` |
 | Which requirements, tables or definitions deal with a topic | `standardssage_search` | `text`; to narrow it `standard` or `status`, not both, and `branch`, `discipline`, `kind` |
+| Which standards deal with a topic | `standardssage_find` | `topic`; to narrow it `branch`, `discipline` |
 | What a term means | `standardssage_term` | `term`; and `standard` when the question is about one standard |
 | What a table or figure holds | `standardssage_resolve` | `address`; for the rest of a large table `row` |
 | What a standard holds, or which revision is in force | `standardssage_standard` | `standard` |
@@ -64,6 +65,11 @@ The search matches words, not meaning.
    Do so two or three times before you say that nothing was found.
 3. The hits are the best matches, not everything. Say so when the user asks for all of them, and use the
    checklist of the clause or standard where they are.
+4. A requirement often makes sense only with the ones beside it. A hit names them in `previous` and `next`:
+   look them up when it refers to something it does not name, such as "these tests".
+5. `standardssage_find` gives standards, each with the `clauses` that write most about the topic. Say that a
+   listed standard deals with the topic, and not that it applies: the project decides that. The last ones can
+   mention it only in passing, so look at `matched` and at the titles before you name one.
 
 ## When something is not found
 

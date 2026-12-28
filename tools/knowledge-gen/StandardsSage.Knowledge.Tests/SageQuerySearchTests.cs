@@ -68,6 +68,22 @@ namespace StandardsSage.Knowledge.Tests
             });
         }
 
+        [TestCase("9.2b", "9.2a", "9.2c")]
+        [TestCase("9.2a", null, "9.2b", Description = "the one before it is in another clause")]
+        [TestCase("9.2c", "9.2b", null)]
+        [TestCase("9.1a", null, null)]
+        [TestCase("X_01", null, "5.1b", Description = "the placeholder of a deleted requirement is between them")]
+        [TestCase("X_03", "5.1a", "X_04", Description = "the number of the next one is that of this one too")]
+        [TestCase("X_04", "5.1b", null, Description = "the next one is in no clause")]
+        [TestCase("X_05", null, null, Description = "it is in no clause itself")]
+        public void A_hit_names_the_requirements_beside_it_in_its_clause(string requirement, string? previous, string? next)
+        {
+            var hits = this.query.Search("frobnicator gizmo paint cellar door", limit: SageQuery.MaximumHits).Value!.Hits;
+            var hit = hits.Single(hit => requirement == hit.SourceId || requirement == hit.Number);
+
+            Assert.That((hit.Previous, hit.Next), Is.EqualTo((previous, next)));
+        }
+
         [Test]
         public void Every_hit_has_an_address_that_gives_that_requirement()
         {
@@ -305,9 +321,11 @@ namespace StandardsSage.Knowledge.Tests
 
                 await File.WriteAllTextAsync(file.FullName, (await File.ReadAllTextAsync(file.FullName)).Replace("\"X_01\"", "\"X_gone\"", StringComparison.Ordinal));
                 Assert.That(() => sage.Search("frobnicator"), Throws.InstanceOf<KnowledgeUnreadableException>().With.Message.Contains("does not belong"));
+                Assert.That(() => sage.FindStandards("frobnicator"), Throws.InstanceOf<KnowledgeUnreadableException>().With.Message.Contains("does not belong"));
 
                 File.Delete(file.FullName);
                 Assert.That(() => sage.Search("frobnicator"), Throws.InstanceOf<KnowledgeUnreadableException>().With.Message.Contains("does not exist"));
+                Assert.That(() => sage.FindStandards("frobnicator"), Throws.InstanceOf<KnowledgeUnreadableException>().With.Message.Contains("does not exist"));
             }
             finally
             {
@@ -349,6 +367,7 @@ namespace StandardsSage.Knowledge.Tests
                         Row("5.1b", "X_03", "The gizmo has a WBS."),
                         Row("5.1b", "X_04", "The gizmo has a window."),
                         Row(null, "X_05", "The gizmo has a handle."),
+                        Row(null, "X_06", "The shed is empty."),
                         Row("6.1a", "X_11", "The gizmo of a gizmo is a gizmo."),
                         Row("6.1b", "X_12", "The wibble has a lever."),
                         Row("6.2a", "X_21", "The spring of the wibble is new."),
