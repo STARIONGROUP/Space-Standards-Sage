@@ -304,6 +304,37 @@ namespace StandardsSage.Tools.Tests
         }
 
         [Test]
+        public async Task Every_option_of_finding_standards_is_used()
+        {
+            var two = new SyntheticEarm()
+                .DataSheet(
+                    "Current DOORS1.0",
+                    SyntheticEarm.Row("ECSS-X-ST-10C", "5.1a", "X_01", "The gizmo of the gizmo is a gizmo."),
+                    SyntheticEarm.Row("ECSS-Y-ST-20C", "5.1a", "Y_01", "The gizmo is on the blue wall of the old cellar."))
+                .DataSheet("Superseded DOORS1.0")
+                .Save(Path.Combine(this.workspace.FullName, "two.xlsx"));
+            await this.Install(Edition);
+            await this.Run("install", "--file", two.FullName, "--edition", Older, "--accept-licence", "--keep-default");
+
+            var found = new[]
+            {
+                await Find(), await Find("--edition", Older), await Find("--edition", Older, "--limit", "1"),
+                await Find("--edition", Older, "--branch", "Y"), await Find("--edition", Older, "--discipline", "Y-20"),
+            };
+
+            Assert.That(
+                found,
+                Is.EqualTo(new[] { "ECSS-X-ST-10C-Rev.1", "ECSS-X-ST-10C ECSS-Y-ST-20C", "ECSS-X-ST-10C", "ECSS-Y-ST-20C", "ECSS-Y-ST-20C" }));
+
+            async Task<string> Find(params string[] options)
+            {
+                var answer = await this.Json(["query", "find", "--topic", "gizmo", .. options]);
+
+                return string.Join(' ', answer.Document.GetProperty("value").GetProperty("standards").EnumerateArray().Select(each => each.GetProperty("standard").GetString()));
+            }
+        }
+
+        [Test]
         public async Task Every_question_can_be_asked()
         {
             await this.Install(Edition);

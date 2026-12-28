@@ -13,7 +13,7 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets the standards that write most about the topic, best first.</summary>
         public required IReadOnlyList<TopicStandard> Standards { get; init; }
 
-        /// <summary>Gets how many standards hold any word of the topic. Most of them deal with something else.</summary>
+        /// <summary>Gets how many standards have a requirement with any word of the topic. Most of them deal with something else.</summary>
         public required int Total { get; init; }
 
         /// <summary>
@@ -22,7 +22,7 @@ namespace StandardsSage.Knowledge.Query
         /// </summary>
         public required SearchCoverage? Coverage { get; init; }
 
-        /// <summary>Gets the standards and abbreviations of the topic that none of the standards that were found writes about.</summary>
+        /// <summary>Gets the standards and abbreviations of the topic that no requirement of the standards given here names.</summary>
         public required IReadOnlyList<string> Unmatched { get; init; }
     }
 }

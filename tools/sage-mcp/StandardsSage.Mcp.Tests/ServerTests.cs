@@ -194,11 +194,26 @@ namespace StandardsSage.Mcp.Tests
             {
                 Assert.That(first.GetProperty("standard").GetString(), Is.EqualTo("ECSS-X-ST-10C-Rev.1"));
                 Assert.That(first.GetProperty("clauses")[0].GetProperty("address").GetString(), Does.Contain("/clause/"));
-                Assert.That(all.GetRawText(), Does.Not.Contain("The gizmo"), "no text of requirements");
                 Assert.That(one.GetProperty("value").GetProperty("standards").GetArrayLength(), Is.EqualTo(1));
                 Assert.That(branch.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("filter"));
                 Assert.That(discipline.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("filter"));
                 Assert.That((limit.IsError, edition.IsError), Is.EqualTo((true, true)));
+            });
+        }
+
+        [Test]
+        public async Task Finding_standards_gives_no_text_of_requirements()
+        {
+            const string Words = "gizmo wibble frobnicator";
+            var texts = new[] { "is blue", "is round", "is loud" };
+
+            var find = (await this.server.AskAsync("standardssage_find", new { topic = Words })).GetRawText();
+            var search = (await this.server.AskAsync("standardssage_search", new { text = Words })).GetRawText();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(texts.Where(text => find.Contains(text, StringComparison.Ordinal)), Is.Empty);
+                Assert.That(texts.Where(text => search.Contains(text, StringComparison.Ordinal)), Is.EqualTo(texts), "a search does give them");
             });
         }
 

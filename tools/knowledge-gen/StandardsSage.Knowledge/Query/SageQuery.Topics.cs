@@ -58,10 +58,10 @@ namespace StandardsSage.Knowledge.Query
             var index = this.IndexOf(id);
             var searched = standards.ToDictionary(standard => standard.Designation, StringComparer.Ordinal);
             var asked = new SearchQuestion(topic, index.Abbreviations);
-            var ranked = index.RankStandards(asked.Weights, standard => searched.ContainsKey(standard.Designation));
+            var ranked = index.RankStandards(asked, standard => searched.ContainsKey(standard.Designation));
             var found = ranked
                 .Take(limit)
-                .Select(each => this.TopicStandardOf(id, searched[each.Standard.Designation], each.Best, asked))
+                .Select(each => this.TopicStandardOf(id, searched[each.Standard.Designation], each.Best, each.Matched, asked))
                 .ToList();
             var unmatched = UnmatchedOf(asked, found.SelectMany(standard => standard.Matched));
 
@@ -80,25 +80,25 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="edition">The edition.</param>
         /// <param name="standard">The standard.</param>
         /// <param name="best">Its requirements that match best, best first.</param>
+        /// <param name="matched">The words of the topic that any of its requirements answers to.</param>
         /// <param name="asked">What the question looks for.</param>
         /// <returns>The standard with the clauses of those requirements.</returns>
         /// <exception cref="KnowledgeUnreadableException">The index names a requirement that is not there.</exception>
         private TopicStandard TopicStandardOf(
-            EditionId edition, StandardRecord standard, IReadOnlyList<IndexedDocument> best, SearchQuestion asked)
+            EditionId edition, StandardRecord standard, IReadOnlyList<IndexedDocument> best, IReadOnlyList<string> matched, SearchQuestion asked)
         {
             var designation = StandardDesignation.Parse(standard.Designation);
-            var hits = best.Select(document => this.Hit(edition, standard, document.Id, asked)).ToList();
-            var matched = hits.SelectMany(hit => hit.Matched).ToHashSet(StringComparer.Ordinal);
 
             return new TopicStandard
             {
                 Address = SageAddress.Standard(edition, designation),
                 Standard = standard.Designation,
                 Title = standard.Title,
-                Matched = [.. asked.Terms.Select(term => term.Text).Where(matched.Contains)],
+                Matched = matched,
                 Clauses =
                 [
-                    .. hits
+                    .. best
+                        .Select(document => this.Hit(edition, standard, document.Id, asked))
                         .Where(hit => hit.Clause is not null)
                         .DistinctBy(hit => hit.Clause)
                         .Take(MaximumOfClauses)
