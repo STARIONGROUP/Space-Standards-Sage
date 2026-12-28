@@ -30,19 +30,23 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>How much the same number counts when a text is like several others.</summary>
         private const double NumberBonus = 0.1;
 
-        /// <summary>Pairs the requirements of two revisions.</summary>
+        /// <summary>Pairs the requirements of two revisions, or of one revision in two editions.</summary>
         /// <remarks>
         /// The identifier of the source decides. ECSS has given all requirements of some revisions new identifiers, and has used
         /// some identifiers again for another requirement, which it then marks as created. What the identifiers leave over is
-        /// therefore paired by wording.
+        /// therefore paired by wording. In one revision the mark does not help, since it is about the revision before. There a
+        /// requirement with the same number and the same words comes first, whatever its identifier, and an identifier that has
+        /// another number and another wording is used again.
         /// </remarks>
-        /// <param name="from">The requirements of the older revision, in its order.</param>
-        /// <param name="to">The requirements of the newer revision, in its order.</param>
+        /// <param name="from">The requirements of the older side, in its order.</param>
+        /// <param name="to">The requirements of the newer side, in its order.</param>
+        /// <param name="isOneRevision">Whether both sides are the same revision, of two editions.</param>
         /// <returns>
         /// Every requirement of both, each once, in the order of the newer revision. One that only the older revision has comes
         /// after the one it followed there.
         /// </returns>
-        public static IReadOnlyList<RequirementPair> Of(IReadOnlyList<RequirementRecord> from, IReadOnlyList<RequirementRecord> to)
+        public static IReadOnlyList<RequirementPair> Of(
+            IReadOnlyList<RequirementRecord> from, IReadOnlyList<RequirementRecord> to, bool isOneRevision = false)
         {
             ArgumentNullException.ThrowIfNull(from);
             ArgumentNullException.ThrowIfNull(to);
@@ -51,7 +55,12 @@ namespace StandardsSage.Knowledge.Query
             var newer = to.Select(record => new Worded(record)).ToArray();
             var pairs = new Pairs();
 
-            PairByIdentifier(older, newer, pairs);
+            if (isOneRevision)
+            {
+                PairUnchanged(older, newer, pairs);
+            }
+
+            PairByIdentifier(older, newer, isOneRevision, pairs);
             PairByWording(older, newer, pairs);
 
             var ordered = newer
@@ -89,11 +98,49 @@ namespace StandardsSage.Knowledge.Query
             return TextForm.Comparison(string.Join(' ', record.Notes.Prepend(record.Text)));
         }
 
+        /// <summary>
+        /// Pairs the requirements that have the same number, or both none, and the same words. Those with the same identifier too come first.
+        /// </summary>
+        /// <param name="older">The requirements of the older edition.</param>
+        /// <param name="newer">Those of the newer edition.</param>
+        /// <param name="pairs">Where the pairs are added.</param>
+        private static void PairUnchanged(Worded[] older, Worded[] newer, Pairs pairs)
+        {
+            var positions = newer.Index()
+                .Where(entry => entry.Item is { IsLive: true, Length: > 0 })
+                .ToLookup(entry => (entry.Item.Record.Number, entry.Item.Whole), entry => entry.Index);
+
+            foreach (var pairing in new[] { RequirementPairing.SourceId, RequirementPairing.Wording })
+            {
+                for (var index = 0; index < older.Length; index++)
+                {
+                    var record = older[index];
+
+                    if (!record.IsLive || pairs.Newer.ContainsKey(index))
+                    {
+                        continue;
+                    }
+
+                    var mate = positions[(record.Record.Number, record.Whole)]
+                        .Where(position => !pairs.Older.ContainsKey(position)
+                            && (pairing == RequirementPairing.Wording || newer[position].Record.SourceId == record.Record.SourceId))
+                        .Select(position => (int?)position)
+                        .FirstOrDefault();
+
+                    if (mate is { } found)
+                    {
+                        pairs.Add(index, found, pairing);
+                    }
+                }
+            }
+        }
+
         /// <summary>Pairs the requirements that have the same identifier.</summary>
         /// <param name="older">The requirements of the older revision.</param>
         /// <param name="newer">Those of the newer revision.</param>
-        /// <param name="pairs">Where the pairs are added.</param>
-        private static void PairByIdentifier(Worded[] older, Worded[] newer, Pairs pairs)
+        /// <param name="isOneRevision">Whether both sides are the same revision.</param>
+        /// <param name="pairs">The pairs there are, where these are added.</param>
+        private static void PairByIdentifier(Worded[] older, Worded[] newer, bool isOneRevision, Pairs pairs)
         {
             var positions = newer.Index().ToLookup(entry => entry.Item.Record.SourceId, entry => entry.Index, StringComparer.Ordinal);
 
@@ -102,7 +149,7 @@ namespace StandardsSage.Knowledge.Query
                 var record = older[index];
                 var mate = positions[record.Record.SourceId].Where(position => !pairs.Older.ContainsKey(position)).Select(position => (int?)position).FirstOrDefault();
 
-                if (mate is { } found && !IsUsedAgain(record, newer[found]))
+                if (mate is { } found && !pairs.Newer.ContainsKey(index) && !IsUsedAgain(record, newer[found], isOneRevision))
                 {
                     pairs.Add(index, found, RequirementPairing.SourceId);
                 }
@@ -112,12 +159,15 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Whether the newer revision uses the identifier of a requirement for another one.</summary>
         /// <param name="older">The requirement.</param>
         /// <param name="newer">The one with its identifier in the newer revision.</param>
+        /// <param name="isOneRevision">Whether both sides are the same revision.</param>
         /// <returns>
-        /// <c>true</c> when the source says that it is new and the wording is another one, as it also is when the older one is the
-        /// placeholder of a deleted requirement. Without a text there is no wording that says so.
+        /// <c>true</c> when the source says that it is new, or in one revision when its number is another one, and the wording is
+        /// another one too, as it also is when the older one is the placeholder of a deleted requirement. Without a text there is
+        /// no wording that says so.
         /// </returns>
-        private static bool IsUsedAgain(Worded older, Worded newer) =>
-            newer is { IsLive: true, Record.Change: RequirementChange.Created }
+        private static bool IsUsedAgain(Worded older, Worded newer, bool isOneRevision) =>
+            newer.IsLive
+            && (isOneRevision ? older.Record.Number != newer.Record.Number : newer.Record.Change == RequirementChange.Created)
             && older.Length > 0
             && newer.Length > 0
             && Likeness(older, newer) < AlikeWithNumber;
@@ -196,7 +246,8 @@ namespace StandardsSage.Knowledge.Query
             public Worded(RequirementRecord record)
             {
                 this.Record = record;
-                this.Words = Word().Matches(Whole(record).ToLowerInvariant())
+                this.Whole = Whole(record);
+                this.Words = Word().Matches(this.Whole.ToLowerInvariant())
                     .CountBy(match => match.Value, StringComparer.Ordinal)
                     .ToDictionary(StringComparer.Ordinal);
                 this.Length = this.Words.Values.Sum();
@@ -204,6 +255,9 @@ namespace StandardsSage.Knowledge.Query
 
             /// <summary>Gets the requirement.</summary>
             public RequirementRecord Record { get; }
+
+            /// <summary>Gets its text and notes, as they are compared.</summary>
+            public string Whole { get; }
 
             /// <summary>Gets how often each word is in it.</summary>
             public Dictionary<string, int> Words { get; }

@@ -29,8 +29,35 @@ namespace StandardsSage.Tools.Commands
             this.Add(Find());
             this.Add(Checklist());
             this.Add(Verify());
-            this.Add(Compare());
+            this.Add(new CompareCommand());
             this.Add(Resolve());
+        }
+
+        /// <summary>Makes the option that names an edition.</summary>
+        /// <returns>The option.</returns>
+        internal static Option<string?> Edition() => new("--edition", "-e")
+        {
+            Description = "The installed edition to answer from. The default one when omitted.",
+        };
+
+        /// <summary>Makes the option that limits the size of an answer.</summary>
+        /// <param name="description">What it limits.</param>
+        /// <param name="usual">The number when it is omitted.</param>
+        /// <param name="most">The largest number.</param>
+        /// <returns>The option.</returns>
+        internal static Option<int> Limit(string description, int usual, int most)
+        {
+            var limit = new Option<int>("--limit") { Description = $"{description} At most {most}.", DefaultValueFactory = _ => usual };
+
+            limit.Validators.Add(result =>
+            {
+                if (result.GetValueOrDefault<int>() is var asked && (asked < 1 || asked > most))
+                {
+                    result.AddError($"--limit is from 1 to {most}.");
+                }
+            });
+
+            return limit;
         }
 
         /// <summary>Makes the command that lists the standards.</summary>
@@ -185,24 +212,6 @@ namespace StandardsSage.Tools.Commands
                 [.. scope.All, review]);
         }
 
-        /// <summary>Makes the command that compares two revisions.</summary>
-        /// <returns>The command.</returns>
-        private static QueryVerb<ComparisonAnswer> Compare()
-        {
-            var from = new Option<string>("--from") { Description = "The older revision, such as ECSS-E-ST-10-02C.", Required = true };
-            var to = new Option<string?>("--to") { Description = "The newer revision, such as \"ECSS-E-ST-10-02C Rev.1\". The one in force when omitted." };
-            var cursor = new Option<string?>("--cursor") { Description = "The nextCursor of the page before. The first page when omitted." };
-            var limit = Limit("How many differences a page has.", 25, SageQuery.MaximumPage);
-            var edition = Edition();
-
-            return new(
-                "compare",
-                "What changed between two revisions of a standard, in pages",
-                (query, line) => query.Compare(
-                    line.GetRequiredValue(from), line.GetValue(to), line.GetValue(cursor), line.GetValue(limit), line.GetValue(edition)),
-                from, to, cursor, limit, edition);
-        }
-
         /// <summary>Makes the command that resolves an address.</summary>
         /// <returns>The command.</returns>
         private static QueryVerb<ResolvedAddress> Resolve()
@@ -250,33 +259,6 @@ namespace StandardsSage.Tools.Commands
         /// <summary>Makes the option that names a revision.</summary>
         /// <returns>The option.</returns>
         private static Option<int?> Revision() => new("--revision") { Description = "The revision, such as 1." };
-
-        /// <summary>Makes the option that names an edition.</summary>
-        /// <returns>The option.</returns>
-        private static Option<string?> Edition() => new("--edition", "-e")
-        {
-            Description = "The installed edition to answer from. The default one when omitted.",
-        };
-
-        /// <summary>Makes the option that limits the size of an answer.</summary>
-        /// <param name="description">What it limits.</param>
-        /// <param name="usual">The number when it is omitted.</param>
-        /// <param name="most">The largest number.</param>
-        /// <returns>The option.</returns>
-        private static Option<int> Limit(string description, int usual, int most)
-        {
-            var limit = new Option<int>("--limit") { Description = $"{description} At most {most}.", DefaultValueFactory = _ => usual };
-
-            limit.Validators.Add(result =>
-            {
-                if (result.GetValueOrDefault<int>() is var asked && (asked < 1 || asked > most))
-                {
-                    result.AddError($"--limit is from 1 to {most}.");
-                }
-            });
-
-            return limit;
-        }
 
         /// <summary>The options that say what a review covers.</summary>
         private sealed class ScopeOptions

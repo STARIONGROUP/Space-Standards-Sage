@@ -6,16 +6,16 @@ namespace StandardsSage.Knowledge.Query
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// What differs between a requirement in two revisions of a standard. Several can hold at once, such as a new number and
-    /// another text.
+    /// What differs between a requirement in two revisions of a standard, or in one revision of two editions. Several can hold at
+    /// once, such as a new number and another text.
     /// </summary>
     public enum RequirementDifference
     {
-        /// <summary>Only the newer revision has the requirement.</summary>
+        /// <summary>Only the newer side has the requirement.</summary>
         [JsonStringEnumMemberName("added")]
         Added,
 
-        /// <summary>Only the older revision has the requirement, or the newer one has just a placeholder for it.</summary>
+        /// <summary>Only the older side has the requirement, or the newer one has just a placeholder for it.</summary>
         [JsonStringEnumMemberName("removed")]
         Removed,
 

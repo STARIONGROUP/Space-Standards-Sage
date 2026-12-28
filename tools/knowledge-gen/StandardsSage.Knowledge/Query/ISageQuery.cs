@@ -162,26 +162,47 @@ namespace StandardsSage.Knowledge.Query
         QueryResult<ReviewCheck> VerifyReview(ReviewScope scope, IReadOnlyList<ReviewItem> items);
 
         /// <summary>
-        /// Compares two revisions of a standard: which requirements were added, removed, renumbered or changed. Tables, figures and
-        /// definitions are not compared.
+        /// Compares two revisions of a standard, or one revision in two editions: which requirements were added, removed, renumbered
+        /// or changed. Tables, figures and definitions are not compared.
         /// </summary>
         /// <param name="from">The older revision, such as <c>ECSS-E-ST-10-02C</c>.</param>
-        /// <param name="to">The newer revision, such as <c>ECSS-E-ST-10-02C Rev.1</c>; <c>null</c> for the one in force.</param>
+        /// <param name="to">
+        /// The newer revision, such as <c>ECSS-E-ST-10-02C Rev.1</c>. When it is <c>null</c>, it is the one in force, and between two
+        /// editions what <paramref name="from"/> names.
+        /// </param>
         /// <param name="cursor">
         /// <see cref="ComparisonAnswer.NextCursor"/> of the page before; <c>null</c> for the first page.
         /// </param>
         /// <param name="limit">How many differences a page has, from 1 to <see cref="SageQuery.MaximumPage"/>.</param>
         /// <param name="edition">The edition; <c>null</c> for the default one.</param>
+        /// <param name="fromEdition">
+        /// The edition of <paramref name="from"/>, when it is another and older one than <paramref name="edition"/>; <c>null</c> or
+        /// blank for the same one.
+        /// </param>
         /// <returns>
-        /// The page. It is a miss when one of the revisions is not there, when both are the same one, or when the cursor is of
-        /// another comparison.
+        /// The page. It is a miss when one of the editions or revisions is not there, when both sides are the same one, or when the
+        /// cursor is of another comparison.
         /// </returns>
         /// <exception cref="ArgumentException">
         /// <paramref name="from"/> is blank, or newer than <paramref name="to"/>, or they are of different standards;
-        /// <paramref name="limit"/> is out of range.
+        /// <paramref name="fromEdition"/> is newer than <paramref name="edition"/>; <paramref name="limit"/> is out of range.
         /// </exception>
         /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
-        QueryResult<ComparisonAnswer> Compare(string from, string? to = null, string? cursor = null, int limit = 25, string? edition = null);
+        QueryResult<ComparisonAnswer> Compare(
+            string from, string? to = null, string? cursor = null, int limit = 25, string? edition = null, string? fromEdition = null);
+
+        /// <summary>
+        /// Compares two editions: which standards and revisions only one of them has, whose status differs, and in which
+        /// requirements differ, with counts and without text. A standard without requirements, such as a glossary, is left out.
+        /// </summary>
+        /// <param name="fromEdition">The older edition, such as <c>ecss-2025-11-01</c>.</param>
+        /// <param name="edition">The newer edition; <c>null</c> for the default one.</param>
+        /// <returns>The standards that differ. It is a miss when one of the editions is not installed, or when both are the same.</returns>
+        /// <exception cref="ArgumentException">
+        /// <paramref name="fromEdition"/> is blank, or newer than <paramref name="edition"/>.
+        /// </exception>
+        /// <exception cref="KnowledgeUnreadableException">The knowledge of an edition cannot be read.</exception>
+        QueryResult<EditionComparison> CompareEditions(string fromEdition, string? edition = null);
 
         /// <summary>Gives what a <c>standardssage://</c> address names.</summary>
         /// <param name="address">The address.</param>

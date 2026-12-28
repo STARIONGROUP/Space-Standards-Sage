@@ -32,12 +32,13 @@ namespace StandardsSage.Mcp
             Tools:
             - standardssage_status: what is installed. Start here when unsure.
             - standardssage_install: installs an edition from a file, when the user asks and accepts the licence.
+            - standardssage_use, standardssage_remove: set the default edition; delete one, once the user confirms.
             - standardssage_standard: lists the standards, or gives one with its clauses.
-            - standardssage_lookup: one requirement with the tables it refers to, to quote.
+            - standardssage_lookup: one requirement and its tables, to quote.
             - standardssage_term: what the standards mean by a term.
             - standardssage_search: requirements, tables and definitions by topic. It matches words, not meaning.
             - standardssage_find: which standards deal with a topic. Listed does not mean applicable.
-            - standardssage_compare: what changed between two revisions of a standard.
+            - standardssage_compare: what changed between two revisions of a standard, or two editions.
             - standardssage_resolve: what an address names, such as a table.
             - standardssage_checklist: every requirement to review, in pages.
             - standardssage_verify: checks a finished review.

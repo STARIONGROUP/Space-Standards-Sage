@@ -363,7 +363,11 @@ The text and the notes are compared as one, in the comparison form of section 5.
 
 Each item also carries ECSS's own `Change` status for the newer revision (normative change, informative change, deleted). Where that disagrees with the texts, both are shown, and a normative change or a deletion without a difference in the text is listed too. The status is about the revision directly before, so a warning names the revisions between the two sides. Another warning counts the requirements that the newer revision lacks without a placeholder, since the source then does not say that they were deleted.
 
-Both editions must be installed; when one is not, the result has no value and says which. Comparing two editions without naming a standard gives a summary: the standards that differ, with counts and no text.
+Both editions must be installed; when one is not, the result has no value and says which. The older edition is given apart from the usual one, and refused when it is the newer of the two. When only `from` names a revision, both sides are what it names: the same revision, or the one in force in each edition.
+
+One revision in two editions follows the same rules, except where they rest on the `Change` status. That status is about the revision before and not about the export before, so it is not given and nothing is listed for it. It cannot tell either that an identifier was used again, which happens within a revision too: between the exports of February 2023 and December 2024, ECSS-E-ST-20-08C Rev.1 had dozens of identifiers move to a neighbouring requirement. So there a requirement with the same number and the same words is paired first, whatever its identifier, and an identifier does not count when both the number and the wording are other ones.
+
+Comparing two editions without naming a standard gives a summary: each revision of a standard that only one edition has, whose status differs (with the revision that replaced it), or in which requirements differ, with counts and no text. From each of the four exports from February 2023 to February 2026 to the next it lists 2 to 29 standards, and 53 from the first to the last. Most are new revisions and the ones they supersede; the requirements of a published revision seldom change. A standard without requirements, the glossary, is left out: it comes from the Word files, so it differs when they were imported into only one of the editions.
 
 ### 6.5 Addresses
 
@@ -547,7 +551,7 @@ Every tool answers from a default edition unless given an `edition`; section 4.1
 | `standardssage_tailor` | Start a project's tailoring from profiles, and record the user's decisions | writes |
 | `standardssage_tailoring_check` | Checks a tailoring: what is undecided, what lacks a reason or a text, and what does not fit together | reads |
 | `standardssage_profile` | Save a tailoring as a profile, or remove one (confirm first) | writes, deletes |
-| `standardssage_compare` | What changed between two revisions of a standard, or in one revision between two editions | reads |
+| `standardssage_compare` | What changed between two revisions of a standard, or in one revision between two editions; without a standard, which standards differ between two editions | reads |
 | `standardssage_resolve` | What a `standardssage://` address names: a standard, requirement, clause, definition, table or figure | reads |
 
 Each tool declares its effect in the MCP tool annotations (`ReadOnly`, `Idempotent`, `OpenWorld`, `Destructive`), as every Hypha tool does, so a client can decide when to ask the user for permission. Only `standardssage_remove`, `standardssage_baseline` and `standardssage_profile` are destructive, and only the two network tools are open-world. A test checks that every registered tool sets all four.

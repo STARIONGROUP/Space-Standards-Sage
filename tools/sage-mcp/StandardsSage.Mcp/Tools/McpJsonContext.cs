@@ -13,6 +13,8 @@ namespace StandardsSage.Mcp.Tools
     /// </summary>
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
     [JsonSerializable(typeof(InstallAnswer))]
+    [JsonSerializable(typeof(UseAnswer))]
+    [JsonSerializable(typeof(RemoveAnswer))]
     internal sealed partial class McpJsonContext : JsonSerializerContext
     {
         /// <summary>Made on first use, from the options in the attribute above.</summary>

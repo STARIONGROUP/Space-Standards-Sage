@@ -7,50 +7,68 @@ namespace StandardsSage.Knowledge.Query
     using System.Collections.Generic;
     using System.Linq;
 
+    using StandardsSage.Knowledge.Editions;
     using StandardsSage.Knowledge.Records;
 
     /// <content>
-    /// The comparison of two revisions.
+    /// The comparison of two revisions, or of one revision in two editions.
     /// </content>
     public sealed partial class SageQuery
     {
         /// <summary>
-        /// Compares two revisions of a standard: which requirements were added, removed, renumbered or changed. Tables, figures and
-        /// definitions are not compared.
+        /// Compares two revisions of a standard, or one revision in two editions: which requirements were added, removed, renumbered
+        /// or changed. Tables, figures and definitions are not compared.
         /// </summary>
         /// <param name="from">The older revision, such as <c>ECSS-E-ST-10-02C</c>.</param>
-        /// <param name="to">The newer revision, such as <c>ECSS-E-ST-10-02C Rev.1</c>; <c>null</c> for the one in force.</param>
+        /// <param name="to">
+        /// The newer revision, such as <c>ECSS-E-ST-10-02C Rev.1</c>. When it is <c>null</c>, it is the one in force, and between two
+        /// editions what <paramref name="from"/> names.
+        /// </param>
         /// <param name="cursor">
         /// <see cref="ComparisonAnswer.NextCursor"/> of the page before; <c>null</c> for the first page.
         /// </param>
         /// <param name="limit">How many differences a page has, from 1 to <see cref="SageQuery.MaximumPage"/>.</param>
         /// <param name="edition">The edition; <c>null</c> for the default one.</param>
+        /// <param name="fromEdition">
+        /// The edition of <paramref name="from"/>, when it is another and older one than <paramref name="edition"/>; <c>null</c> or
+        /// blank for the same one.
+        /// </param>
         /// <returns>
-        /// The page. It is a miss when one of the revisions is not there, when both are the same one, or when the cursor is of
-        /// another comparison.
+        /// The page. It is a miss when one of the editions or revisions is not there, when both sides are the same one, or when the
+        /// cursor is of another comparison.
         /// </returns>
         /// <exception cref="ArgumentException">
         /// <paramref name="from"/> is blank, or newer than <paramref name="to"/>, or they are of different standards;
-        /// <paramref name="limit"/> is out of range.
+        /// <paramref name="fromEdition"/> is newer than <paramref name="edition"/>; <paramref name="limit"/> is out of range.
         /// </exception>
         /// <exception cref="KnowledgeUnreadableException">The knowledge of the edition cannot be read.</exception>
-        public QueryResult<ComparisonAnswer> Compare(string from, string? to = null, string? cursor = null, int limit = 25, string? edition = null)
+        public QueryResult<ComparisonAnswer> Compare(
+            string from, string? to = null, string? cursor = null, int limit = 25, string? edition = null, string? fromEdition = null)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, MaximumPage);
 
-            return this.InStandard(from, null, null, edition, older => this.InStandard(
-                string.IsNullOrWhiteSpace(to) ? older.Standard.Standard : to,
-                null,
-                null,
-                older.Edition.ToString(),
-                newer => this.Compare(older, newer, cursor, limit)));
+            return this.InStandard(from, null, null, string.IsNullOrWhiteSpace(fromEdition) ? edition : fromEdition, older =>
+            {
+                if (!TryEdition(this.Manifest(), edition, older.Source.Body, out var other, out var miss))
+                {
+                    return QueryResult<ComparisonAnswer>.Missed(miss, null);
+                }
+
+                var usual = other == older.Edition ? older.Standard.Standard : from;
+
+                return this.InStandard(
+                    string.IsNullOrWhiteSpace(to) ? usual : to, null, null, other.ToString(), newer => this.Compare(older, newer, cursor, limit));
+            });
         }
 
         /// <summary>Says what differs between the two sides of a requirement.</summary>
         /// <param name="pair">The requirement.</param>
+        /// <param name="isOneRevision">
+        /// Whether both sides are the same revision. What the source marks is then no difference: it is about the revision before.
+        /// </param>
         /// <returns>The differences; none when it is the same, or deleted in both.</returns>
-        private static List<RequirementDifference> DifferencesOf(RequirementPair pair)
+        private static List<RequirementDifference> DifferencesOf(RequirementPair pair, bool isOneRevision)
         {
             var older = pair.From is { Kind: not RequirementKind.Deleted } ? pair.From : null;
             var newer = pair.To is { Kind: not RequirementKind.Deleted } ? pair.To : null;
@@ -73,7 +91,7 @@ namespace StandardsSage.Knowledge.Query
             AddIf(hasOtherNotes, RequirementDifference.Notes);
             AddIf(older.Kind != newer.Kind, RequirementDifference.Kind);
             AddIf(
-                differences.Count == 0 && newer.Change is RequirementChange.NormativeChange or RequirementChange.Deleted,
+                !isOneRevision && differences.Count == 0 && newer.Change is RequirementChange.NormativeChange or RequirementChange.Deleted,
                 RequirementDifference.MarkedOnly);
 
             return differences;
@@ -118,13 +136,27 @@ namespace StandardsSage.Knowledge.Query
             static string NotesOf(RequirementRecord record) => TextForm.Comparison(string.Join(' ', record.Notes));
         }
 
-        /// <summary>Compares two revisions that are there.</summary>
-        /// <param name="older">The older one.</param>
-        /// <param name="newer">The newer one.</param>
+        /// <summary>Refuses to compare from a newer edition to an older one.</summary>
+        /// <param name="older">What was given as the older edition.</param>
+        /// <param name="newer">What was given as the newer one.</param>
+        /// <exception cref="ArgumentException">The first is the newer one.</exception>
+        private static void RequireOrder(EditionId older, EditionId newer)
+        {
+            if (older.Date > newer.Date)
+            {
+                throw new ArgumentException($"Edition {older} is newer than {newer}. Give the older edition as 'fromEdition'.", nameof(older));
+            }
+        }
+
+        /// <summary>Compares two revisions that are there, or one in two editions.</summary>
+        /// <param name="older">The older side.</param>
+        /// <param name="newer">The newer side.</param>
         /// <param name="cursor">Where the page starts.</param>
         /// <param name="limit">How many differences it has.</param>
         /// <returns>The page or the miss.</returns>
-        /// <exception cref="ArgumentException">They are of different standards, or the first is the newer one.</exception>
+        /// <exception cref="ArgumentException">
+        /// They are of different standards, or the first is the newer revision or of the newer edition.
+        /// </exception>
         private QueryResult<ComparisonAnswer> Compare(Located older, Located newer, string? cursor, int limit)
         {
             var grounding = this.Ground(GroundingTier.Derived, newer);
@@ -135,7 +167,10 @@ namespace StandardsSage.Knowledge.Query
                     $"{older.Standard.Standard} and {newer.Standard.Standard} are different standards. Give two revisions of one.", nameof(newer));
             }
 
+            RequireOrder(older.Edition, newer.Edition);
+
             var order = older.Designation.CompareTo(newer.Designation);
+            var isOneRevision = order == 0;
 
             if (order > 0)
             {
@@ -148,15 +183,16 @@ namespace StandardsSage.Knowledge.Query
                 .OrderByDescending(record => StandardDesignation.Parse(record.Designation))
                 .ToList();
 
-            if (order == 0)
+            if (isOneRevision && older.Edition == newer.Edition)
             {
                 return QueryResult<ComparisonAnswer>.Missed(NothingToCompare(newer, others), grounding);
             }
 
-            var pairs = RequirementPair.Of(this.RequirementsOf(older), this.RequirementsOf(newer));
-            var compared = pairs.Select(pair => (Pair: pair, Differences: DifferencesOf(pair))).ToList();
+            var pairs = RequirementPair.Of(this.RequirementsOf(older), this.RequirementsOf(newer), isOneRevision);
+            var compared = pairs.Select(pair => (Pair: pair, Differences: DifferencesOf(pair, isOneRevision))).ToList();
             var all = compared.Where(entry => entry.Differences.Count > 0).ToList();
-            var list = $"{newer.Edition} {older.Standard.Designation} {newer.Standard.Designation}";
+            var counts = RequirementCounts.Of(all.Select(entry => entry.Differences));
+            var list = $"{older.Edition} {newer.Edition} {older.Standard.Designation} {newer.Standard.Designation}";
             var items = all.ConvertAll(entry => $"{entry.Pair.From?.SourceId} {entry.Pair.From?.TextHash} {entry.Pair.To?.SourceId} {entry.Pair.To?.TextHash}");
 
             if (!TryStart(cursor, list, items, out var start))
@@ -167,7 +203,7 @@ namespace StandardsSage.Knowledge.Query
             var page = all.Skip(start).Take(limit).Select(entry => new ComparisonItem
             {
                 Differences = entry.Differences,
-                Change = entry.Pair.To?.Change,
+                Change = isOneRevision ? null : entry.Pair.To?.Change,
                 PairedBy = entry.Pair.PairedBy,
                 From = this.SideOf(older, entry.Pair.From),
                 To = this.SideOf(newer, entry.Pair.To),
@@ -178,23 +214,23 @@ namespace StandardsSage.Knowledge.Query
                 new ComparisonAnswer
                 {
                     From = older.Standard.Designation,
+                    FromEdition = older.Edition.ToString(),
                     To = newer.Standard.Designation,
+                    ToEdition = newer.Edition.ToString(),
                     Total = all.Count,
-                    Added = CountOf(RequirementDifference.Added),
-                    Removed = CountOf(RequirementDifference.Removed),
-                    Renumbered = CountOf(RequirementDifference.Renumbered),
-                    Changed = CountOf(RequirementDifference.Text, RequirementDifference.Notes, RequirementDifference.Kind),
-                    MarkedOnly = CountOf(RequirementDifference.MarkedOnly),
+                    Added = counts.Added,
+                    Removed = counts.Removed,
+                    Renumbered = counts.Renumbered,
+                    Changed = counts.Changed,
+                    MarkedOnly = all.Count(entry => entry.Differences.Contains(RequirementDifference.MarkedOnly)),
                     Unchanged = compared.Count(entry => entry.Differences.Count == 0 && entry.Pair.To is { Kind: not RequirementKind.Deleted }),
                     Position = page.Count == 0 ? 0 : start + 1,
                     Items = page,
                     NextCursor = next < all.Count ? CursorAt(next, list, items) : null,
-                    Warnings = [.. Supersession(newer), .. Between(older, newer, others), .. Doubts(pairs)],
+                    Warnings = [.. Supersession(newer), .. Between(older, newer, others), .. Doubts(pairs, isOneRevision ? "edition" : "revision")],
                     Copyright = newer.Source.Copyright,
                 },
                 grounding);
-
-            int CountOf(params RequirementDifference[] differences) => all.Count(entry => entry.Differences.Intersect(differences).Any());
         }
 
         /// <summary>Says that both sides are the same revision.</summary>
@@ -227,9 +263,10 @@ namespace StandardsSage.Knowledge.Query
         }
 
         /// <summary>Warns about what cannot be compared with certainty.</summary>
-        /// <param name="pairs">The requirements of both revisions.</param>
+        /// <param name="pairs">The requirements of both sides.</param>
+        /// <param name="side">What the sides are: revisions or editions.</param>
         /// <returns>The warnings.</returns>
-        private static IEnumerable<string> Doubts(IReadOnlyList<RequirementPair> pairs)
+        private static IEnumerable<string> Doubts(IReadOnlyList<RequirementPair> pairs, string side)
         {
             var worded = pairs.Count(pair => pair.PairedBy == RequirementPairing.Wording);
             var gone = pairs.Count(pair => pair is { From.Kind: not RequirementKind.Deleted, To: null });
@@ -237,19 +274,19 @@ namespace StandardsSage.Knowledge.Query
 
             if (worded > 0)
             {
-                yield return $"{worded} requirements have another identifier in the newer revision and were paired by their wording. That is "
+                yield return $"{worded} requirements have another identifier in the newer {side} and were paired by their wording. That is "
                     + "an inference: 'pairedBy' is 'wording' where they differ. One that was reworded a lot counts as removed and added.";
             }
 
             if (gone > 0)
             {
-                yield return $"{gone} requirements of the older revision are not in the newer one, not even as deleted. The source does not say "
+                yield return $"{gone} requirements of the older {side} are not in the newer one, not even as deleted. The source does not say "
                     + "what became of them: they can have been removed or reworded, or be missing from it.";
             }
 
             if (empty > 0)
             {
-                yield return $"{empty} requirements have no text in one of the revisions, because the source lacks it. Read the standard itself for those.";
+                yield return $"{empty} requirements have no text in one of the {side}s, because the source lacks it. Read the standard itself for those.";
             }
 
             static bool IsEmpty(RequirementRecord? record) => record?.Flags.Contains(RequirementFlag.NoText) == true;

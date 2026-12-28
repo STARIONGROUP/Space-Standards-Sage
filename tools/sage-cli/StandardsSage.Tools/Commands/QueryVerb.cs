@@ -10,8 +10,6 @@ namespace StandardsSage.Tools.Commands
 
     using Microsoft.Extensions.DependencyInjection;
 
-    using Spectre.Console;
-
     using StandardsSage.Knowledge.Query;
 
     /// <summary>
@@ -47,40 +45,7 @@ namespace StandardsSage.Tools.Commands
         /// <param name="parseResult">The command line.</param>
         /// <param name="cancellationToken">Cancels the run.</param>
         /// <returns>0, or 1 when there is no answer.</returns>
-        protected override async Task<int> RunAsync(
-            IServiceProvider services, ParseResult parseResult, CancellationToken cancellationToken)
-        {
-            var result = this.ask(services.GetRequiredService<ISageQuery>(), parseResult);
-            var exitCode = result.Value is null ? 1 : 0;
-
-            if (JsonOutput.IsRequested(parseResult))
-            {
-                await JsonOutput.WriteAsync(JsonOutput.Node(result));
-
-                return exitCode;
-            }
-
-            if (result.Value is not null)
-            {
-                await JsonOutput.WriteIndentedAsync(JsonOutput.Node(result)["value"]!);
-            }
-
-            if ((result.Miss?.Message ?? result.Unavailable) is { } reason)
-            {
-                AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(reason)}[/]");
-            }
-
-            if (result.Miss is { Suggestions.Count: > 0 } miss)
-            {
-                AnsiConsole.MarkupLine($"Suggestions: {Markup.Escape(string.Join(", ", miss.Suggestions))}");
-            }
-
-            if (result.Grounding is { } grounding)
-            {
-                AnsiConsole.MarkupLine($"[grey]From {Markup.Escape(grounding.Source)}, edition {Markup.Escape(grounding.Edition)}.[/]");
-            }
-
-            return exitCode;
-        }
+        protected override Task<int> RunAsync(IServiceProvider services, ParseResult parseResult, CancellationToken cancellationToken) =>
+            QueryOutput.WriteAsync(this.ask(services.GetRequiredService<ISageQuery>(), parseResult), parseResult);
     }
 }

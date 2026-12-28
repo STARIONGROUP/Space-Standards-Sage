@@ -30,6 +30,8 @@ namespace StandardsSage.Mcp.Tests
         [
             "standardssage_status",
             "standardssage_install",
+            "standardssage_use",
+            "standardssage_remove",
             "standardssage_standard",
             "standardssage_lookup",
             "standardssage_term",
@@ -94,7 +96,7 @@ namespace StandardsSage.Mcp.Tests
         }
 
         [Test]
-        public void Every_tool_sets_all_four_annotations_and_only_the_install_writes()
+        public void Every_tool_sets_all_four_annotations_and_only_those_that_change_editions_write()
         {
             Assert.Multiple(() =>
             {
@@ -106,7 +108,11 @@ namespace StandardsSage.Mcp.Tests
                         new[] { annotations.ReadOnlyHint, annotations.IdempotentHint, annotations.DestructiveHint, annotations.OpenWorldHint },
                         Has.All.Not.Null,
                         tool.Name);
-                    Assert.That(annotations.ReadOnlyHint, Is.EqualTo(tool.Name != "standardssage_install"), tool.Name);
+                    Assert.That(
+                        annotations.ReadOnlyHint,
+                        Is.EqualTo(tool.Name is not ("standardssage_install" or "standardssage_use" or "standardssage_remove")),
+                        tool.Name);
+                    Assert.That(annotations.DestructiveHint, Is.EqualTo(tool.Name == "standardssage_remove"), tool.Name);
                 }
             });
         }
@@ -118,12 +124,14 @@ namespace StandardsSage.Mcp.Tests
             {
                 ["standardssage_status"] = [],
                 ["standardssage_install"] = ["file", "acceptLicence"],
+                ["standardssage_use"] = ["edition"],
+                ["standardssage_remove"] = ["edition"],
                 ["standardssage_standard"] = [],
                 ["standardssage_lookup"] = ["standard", "number"],
                 ["standardssage_term"] = ["term"],
                 ["standardssage_search"] = ["text"],
                 ["standardssage_find"] = ["topic"],
-                ["standardssage_compare"] = ["from"],
+                ["standardssage_compare"] = [],
                 ["standardssage_resolve"] = ["address"],
                 ["standardssage_checklist"] = ["standard"],
                 ["standardssage_verify"] = ["standard", "items"],

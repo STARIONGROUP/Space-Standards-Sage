@@ -14,11 +14,8 @@ namespace StandardsSage.Knowledge.Tests
     using NUnit.Framework;
 
     using StandardsSage.Knowledge.Editions;
-    using StandardsSage.Knowledge.Generation;
-    using StandardsSage.Knowledge.Layout;
     using StandardsSage.Knowledge.Query;
     using StandardsSage.Knowledge.Records;
-    using StandardsSage.Knowledge.Sources.Ecss;
 
     /// <summary>
     /// Tests <see cref="SageQuery.Checklist"/> and <see cref="SageQuery.VerifyReview"/> on a synthetic edition,
@@ -467,22 +464,6 @@ namespace StandardsSage.Knowledge.Tests
             return pages;
         }
 
-        private async Task Install(EditionId edition, SyntheticEarm workbook)
-        {
-            var sources = this.provider.GetRequiredService<ISageLayout>().Sources(edition);
-            sources.Create();
-            workbook.Save(Path.Combine(sources.FullName, EcssSource.WorkbookFileName));
-
-            var build = await this.provider.GetRequiredService<ISageBuilder>().BuildAsync(edition);
-            Assert.That(build.Refusal, Is.Null);
-
-            var manifests = this.provider.GetRequiredService<IEditionManifestStore>();
-            manifests.Write(manifests.Read().WithEdition(new InstalledEdition
-            {
-                Edition = edition.ToString(),
-                LicenceAcceptedOn = new DateOnly(2026, 12, 1),
-                Source = new EditionFile { FileName = "earm.xlsx", Sha256 = new string('0', 64), Verified = false },
-            }));
-        }
+        private Task Install(EditionId edition, SyntheticEarm workbook) => SyntheticEdition.InstallAsync(this.provider, edition, workbook);
     }
 }
