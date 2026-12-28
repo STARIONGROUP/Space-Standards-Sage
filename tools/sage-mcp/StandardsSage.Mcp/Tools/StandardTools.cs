@@ -44,7 +44,7 @@ namespace StandardsSage.Mcp.Tools
             "With 'standard': that standard, whether it is in force and what supersedes it, how many terms it defines, and its clauses "
             + "and annexes with the title and the number of requirements of each. An annex often has the name of the document it defines. Without it: the "
             + "list of standards, limited by 'branch', 'discipline' and 'status'. A title is null when it is not known, such as when "
-            + "the Word files are not imported; then find a standard by topic with standardssage_search.")]
+            + "the Word files are not imported; then find a standard by topic with standardssage_find.")]
         public string Standard(
             [Description(Describe.Standard + " Leave it out for the list.")] string? standard = null,
             [Description(Describe.Issue)] string? issue = null,
@@ -116,7 +116,8 @@ namespace StandardsSage.Mcp.Tools
             + "a document finds the annex that defines it. 'coverage' says when the hits are weak or there are "
             + "none, and 'unmatched' which abbreviations and standards were not found. The hits are not a complete list; for that "
             + "use standardssage_checklist. An excerpt can be shortened: read the requirement with standardssage_lookup, or the "
-            + "table or definition with standardssage_resolve, before you quote it. 'withoutTables' counts the searched standards whose "
+            + "table or definition with standardssage_resolve, before you quote it. 'previous' and 'next' are the requirements beside it in "
+            + "the same clause: read them too when it does not make sense alone. 'withoutTables' counts the searched standards whose "
             + "tables and definitions are not known here.")]
         public string Search(
             [Description("The words to look for, such as: verification by test of flight equipment.")] string text,
@@ -132,6 +133,29 @@ namespace StandardsSage.Mcp.Tools
                 new SearchFilter { Standard = standard, Branch = branch, Discipline = discipline, Kind = kind, Status = status },
                 limit,
                 edition));
+
+        /// <summary>Finds the standards that deal with a topic.</summary>
+        /// <param name="topic">The words.</param>
+        /// <param name="branch">Only this branch.</param>
+        /// <param name="discipline">Only this discipline.</param>
+        /// <param name="limit">How many standards.</param>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The standards, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_find", Title = "Find standards", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [Description(
+            "Finds the standards in force that deal with a topic, best first, each with the clauses that write most about it. Use it to "
+            + "answer which standards deal with something, or to choose what to review against. A standard that is listed treats the topic; "
+            + "that does not make it applicable to a project, which the project decides. It matches words, not meaning: use the terms a "
+            + "standard would use, and try synonyms too. The last ones can mention the topic only in passing: 'matched' has the words that "
+            + "were found, and the titles tell what a clause is about. It gives no text of requirements: find those with "
+            + "standardssage_search and 'standard'.")]
+        public string Find(
+            [Description("The words to look for, such as: fracture control. A few words work best.")] string topic,
+            [Description("Only this branch, such as E.")] string? branch = null,
+            [Description("Only this discipline, such as E-10.")] string? discipline = null,
+            [Description("How many standards to give, from 1 to 50.")] int limit = 10,
+            [Description(Describe.Edition)] string? edition = null) =>
+            Answer.Of(() => this.query.FindStandards(topic, branch, discipline, limit, edition));
 
         /// <summary>Gives what an address names.</summary>
         /// <param name="address">The address.</param>

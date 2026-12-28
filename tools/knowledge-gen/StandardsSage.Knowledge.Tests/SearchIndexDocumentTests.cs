@@ -43,6 +43,48 @@ namespace StandardsSage.Knowledge.Tests
                 Is.EqualTo(new[] { "X_1", "X_2" }));
         }
 
+        [Test]
+        public void A_standard_with_one_requirement_is_not_behind_one_that_only_has_more() =>
+            Assert.That(
+                RankedStandards("gizmo", ["The gizmo is blue."], [.. Enumerable.Repeat("The gizmo is on the blue wall of the old and dry cellar.", 8)]),
+                Is.EqualTo(new[] { "ECSS-X-ST-10C", "ECSS-X-ST-11C" }));
+
+        [Test]
+        public void A_standard_that_mentions_a_topic_once_is_behind_one_that_often_writes_about_it() =>
+            Assert.That(
+                RankedStandards(
+                    "gizmo",
+                    ["The gizmo is blue.", .. Enumerable.Repeat("The lever is long.", 30)],
+                    [.. Enumerable.Repeat("The gizmo is on the blue wall of the old and dry cellar.", 8)]),
+                Is.EqualTo(new[] { "ECSS-X-ST-11C", "ECSS-X-ST-10C" }));
+
+        [Test]
+        public void What_else_a_standard_deals_with_does_not_count_against_it() =>
+            Assert.That(
+                RankedStandards(
+                    "gizmo",
+                    [.. Enumerable.Repeat("The gizmo is on the blue wall of the old and dry cellar.", 3)],
+                    [.. Enumerable.Repeat("The gizmo is blue.", 12), .. Enumerable.Repeat("The lever is long.", 100)]),
+                Is.EqualTo(new[] { "ECSS-X-ST-11C", "ECSS-X-ST-10C" }));
+
+        private static IReadOnlyList<string> RankedStandards(string question, params string[][] standards)
+        {
+            // Every requirement has a clause of its own, so that no clause counts for another requirement.
+            var documents = standards.Select((texts, index) => new RequirementsDocument
+            {
+                SchemaVersion = RequirementsDocument.CurrentSchemaVersion,
+                Edition = "ecss-2026-02-03",
+                Designation = $"ECSS-X-ST-1{index}C",
+                Clauses = [],
+                Requirements = [.. texts.Select((text, number) => SyntheticRecord.Of($"X_{index}_{number}", text, $"{number + 1}"))],
+            });
+            var weights = Tokenizer.Terms(question).ToDictionary(term => term.Value, _ => 1.0);
+            var index = SearchIndexDocument.Build(
+                "ecss-2026-02-03", documents.Select(document => ((string?)null, document, (TablesDocument?)null, (DefinitionsDocument?)null)));
+
+            return [.. index.RankStandards(weights, _ => true).Select(found => found.Standard.Designation)];
+        }
+
         private static IReadOnlyList<string> Ranked(string question, IReadOnlyList<ClauseTitle> titles, params (string Clause, string Text)[] requirements)
         {
             var document = new RequirementsDocument

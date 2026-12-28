@@ -180,6 +180,29 @@ namespace StandardsSage.Mcp.Tests
         }
 
         [Test]
+        public async Task Finding_standards_uses_every_argument()
+        {
+            var all = await this.server.AskAsync("standardssage_find", new { topic = "gizmo frobnicator" });
+            var one = await this.server.AskAsync("standardssage_find", new { topic = "gizmo frobnicator", branch = "X", discipline = "X-10", limit = 1, edition = Edition });
+            var branch = await this.server.AskAsync("standardssage_find", new { topic = "gizmo", branch = "Q" });
+            var discipline = await this.server.AskAsync("standardssage_find", new { topic = "gizmo", discipline = "Q-10" });
+            var limit = await this.server.CallAsync("standardssage_find", new { topic = "gizmo", limit = 51 });
+            var edition = await this.server.CallAsync("standardssage_find", new { topic = "gizmo", edition = "ecss-1999-01-01" });
+            var first = all.GetProperty("value").GetProperty("standards")[0];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.GetProperty("standard").GetString(), Is.EqualTo("ECSS-X-ST-10C-Rev.1"));
+                Assert.That(first.GetProperty("clauses")[0].GetProperty("address").GetString(), Does.Contain("/clause/"));
+                Assert.That(all.GetRawText(), Does.Not.Contain("The gizmo"), "no text of requirements");
+                Assert.That(one.GetProperty("value").GetProperty("standards").GetArrayLength(), Is.EqualTo(1));
+                Assert.That(branch.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("filter"));
+                Assert.That(discipline.GetProperty("miss").GetProperty("reason").GetString(), Is.EqualTo("filter"));
+                Assert.That((limit.IsError, edition.IsError), Is.EqualTo((true, true)));
+            });
+        }
+
+        [Test]
         public async Task Every_answer_that_carries_text_carries_the_copyright_notice()
         {
             var answers = new[]
@@ -235,6 +258,7 @@ namespace StandardsSage.Mcp.Tests
                 await empty.CallAsync("standardssage_standard", new { standard }),
                 await empty.CallAsync("standardssage_lookup", new { standard, number = "5.1a" }),
                 await empty.CallAsync("standardssage_search", new { text = "gizmo" }),
+                await empty.CallAsync("standardssage_find", new { topic = "gizmo" }),
                 await empty.CallAsync("standardssage_checklist", new { standard }),
                 await empty.CallAsync("standardssage_verify", new { standard, items = Array.Empty<object>() }),
                 await this.server.CallAsync("standardssage_search", new { text = "gizmo", edition = "ecss-1999-01-01" }),

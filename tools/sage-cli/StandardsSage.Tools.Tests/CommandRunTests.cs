@@ -313,6 +313,8 @@ namespace StandardsSage.Tools.Tests
             var standard = await this.Json("query", "standard", "--standard", "ECSS-X-ST-10");
             var search = await this.Json("query", "search", "--text", "gizmo", "--kind", "requirement");
             var filtered = await this.Json("query", "search", "--text", "gizmo", "--kind", "permission");
+            var find = await this.Json("query", "find", "--topic", "gizmo", "--branch", "X", "--discipline", "X-10", "--limit", "1", "--edition", Edition);
+            var elsewhere = await this.Run("query", "find", "--topic", "gizmo", "--discipline", "X-99");
             var checklist = await this.Json("query", "checklist", "--standard", "ECSS-X-ST-10", "--clause", "5", "--limit", "1");
             var cursor = checklist.Document.GetProperty("value").GetProperty("nextCursor").GetString()!;
             var rest = await this.Json("query", "checklist", "--standard", "ECSS-X-ST-10", "--clause", "5", "--limit", "1", "--cursor", cursor);
@@ -323,9 +325,11 @@ namespace StandardsSage.Tools.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(
-                    new[] { standard, search, filtered, checklist, rest, verify, resolve }.Select(answer => answer.ExitCode), Has.All.Zero);
+                    new[] { standard, search, filtered, find, checklist, rest, verify, resolve }.Select(answer => answer.ExitCode), Has.All.Zero);
                 Assert.That(search.Document.ToString(), Does.Contain("5.1a"));
                 Assert.That(filtered.Document.ToString(), Does.Not.Contain("5.1a"));
+                Assert.That(find.Document.ToString(), Does.Contain("ECSS-X-ST-10C").And.Contain("/clause/5"));
+                Assert.That(elsewhere.ExitCode, Is.EqualTo(1), "no standard is of that discipline");
                 Assert.That(checklist.Document.ToString(), Does.Contain("5.1a").And.Not.Contain("5.1b"));
                 Assert.That(rest.Document.ToString(), Does.Contain("5.1b").And.Not.Contain("5.1a"));
                 Assert.That(verify.Document.ToString(), Does.Contain("5.1b"), "the requirement the review left out");

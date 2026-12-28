@@ -83,6 +83,18 @@ namespace StandardsSage.Knowledge.Query
             return unmatched > 0 ? SearchCoverage.Weak : null;
         }
 
+        /// <summary>Gives the standards and abbreviations of a question that were not found.</summary>
+        /// <param name="asked">What the question looks for.</param>
+        /// <param name="matched">The words of it that were found.</param>
+        /// <returns>The others, as they were asked. An ordinary word is not among them.</returns>
+        private static List<string> UnmatchedOf(SearchQuestion asked, IEnumerable<string> matched) =>
+        [
+            .. asked.Terms
+                .Where(term => term.IsDesignation || SearchQuestion.IsAbbreviation(term))
+                .Select(term => term.Text)
+                .Except(matched, StringComparer.Ordinal),
+        ];
+
         /// <summary>Limits standards to a status, a branch and a discipline.</summary>
         /// <param name="standards">The standards.</param>
         /// <param name="branch">The branch, or nothing.</param>
@@ -143,6 +155,45 @@ namespace StandardsSage.Knowledge.Query
                     [.. standards.Select(valueOf).OfType<string>().Distinct().Order(StringComparer.Ordinal)]);
         }
 
+        /// <summary>Gives the name of the requirement beside another one in its clause.</summary>
+        /// <param name="requirements">The requirements of the standard, in its order.</param>
+        /// <param name="position">The position of the other one.</param>
+        /// <param name="step">Where to look: 1 for the one after it, -1 for the one before it.</param>
+        /// <returns>
+        /// The number, or the source's own identifier when that number is not its own; <c>null</c> when there is none in the same
+        /// clause. The placeholder of a deleted requirement is passed over.
+        /// </returns>
+        private static string? NeighbourOf(IReadOnlyList<RequirementRecord> requirements, int position, int step)
+        {
+            var clause = requirements[position].Clause;
+
+            for (var index = position + step; clause is not null && index >= 0 && index < requirements.Count; index += step)
+            {
+                var record = requirements[index];
+
+                if (record.Clause != clause)
+                {
+                    return null;
+                }
+
+                if (record.Kind != RequirementKind.Deleted)
+                {
+                    return IsNamedByNumber(record, requirements) ? record.Number : record.SourceId;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Reads the search index of an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The index.</returns>
+        /// <exception cref="KnowledgeUnreadableException">It cannot be read.</exception>
+        private SearchIndexDocument IndexOf(EditionId edition) => this.documents.Get(
+            this.layout.SearchIndex(edition),
+            SearchIndexJsonContext.Default.SearchIndexDocument,
+            document => document.SchemaVersion == SearchIndexDocument.CurrentSchemaVersion);
+
         /// <summary>Searches standards.</summary>
         /// <param name="question">The words to look for.</param>
         /// <param name="filter">What the search is limited to.</param>
@@ -161,8 +212,7 @@ namespace StandardsSage.Knowledge.Query
             IReadOnlyList<StandardRecord> standards,
             IReadOnlyList<string> warnings)
         {
-            var file = this.layout.SearchIndex(edition);
-            var grounding = this.Ground(GroundingTier.Derived, edition, file);
+            var grounding = this.Ground(GroundingTier.Derived, edition, this.layout.SearchIndex(edition));
 
             // Without a status there is one standard, which was named, so its own status does not matter.
             if (Limit(standards, filter.Branch, filter.Discipline, filter.Status ?? SearchStatus.Any, out standards) is { } miss)
@@ -170,10 +220,7 @@ namespace StandardsSage.Knowledge.Query
                 return QueryResult<SearchAnswer>.Missed(miss, grounding);
             }
 
-            var index = this.documents.Get(
-                file,
-                SearchIndexJsonContext.Default.SearchIndexDocument,
-                document => document.SchemaVersion == SearchIndexDocument.CurrentSchemaVersion);
+            var index = this.IndexOf(edition);
             var searched = standards.ToDictionary(standard => standard.Designation, StringComparer.Ordinal);
             var asked = new SearchQuestion(question, index.Abbreviations);
             var ranked = index.Rank(
@@ -199,14 +246,11 @@ namespace StandardsSage.Knowledge.Query
                     .ToList()
                 : [];
             var without = isDefinition ? index.Standards.Count(standard => standard.Tables is null && searched.ContainsKey(standard.Designation)) : 0;
-            var matched = hits.SelectMany(hit => hit.Matched)
-                .Concat(tables.SelectMany(hit => hit.Matched))
-                .Concat(definitions.SelectMany(hit => hit.Matched))
-                .ToHashSet(StringComparer.Ordinal);
-            var unmatched = asked.Terms
-                .Where(term => (term.IsDesignation || SearchQuestion.IsAbbreviation(term)) && !matched.Contains(term.Text))
-                .Select(term => term.Text)
-                .ToList();
+            var unmatched = UnmatchedOf(
+                asked,
+                hits.SelectMany(hit => hit.Matched)
+                    .Concat(tables.SelectMany(hit => hit.Matched))
+                    .Concat(definitions.SelectMany(hit => hit.Matched)));
 
             return QueryResult<SearchAnswer>.Found(
                 new SearchAnswer
@@ -338,9 +382,15 @@ namespace StandardsSage.Knowledge.Query
             var designation = StandardDesignation.Parse(standard.Designation);
             var document = this.DocumentOf(edition, designation);
             var requirements = document.Requirements;
-            var record = requirements.FirstOrDefault(record => record.SourceId == sourceId)
-                ?? throw new KnowledgeUnreadableException(
+            var position = requirements.Index().Where(entry => entry.Item.SourceId == sourceId).Select(entry => entry.Index).FirstOrDefault(-1);
+
+            if (position < 0)
+            {
+                throw new KnowledgeUnreadableException(
                     $"The search index of {edition} does not belong to its requirements. {GeneratedFiles.Remedy}");
+            }
+
+            var record = requirements[position];
             var texts = record.Notes.Prepend(record.Text).ToList();
             var titles = TitlesOf(document, record.Clause);
             var terms = texts.Concat(titles.Select(title => title.Title)).Append(standard.Title ?? string.Empty)
@@ -358,6 +408,8 @@ namespace StandardsSage.Knowledge.Query
                 SourceId = record.SourceId,
                 Clause = record.Clause,
                 Titles = titles,
+                Previous = NeighbourOf(requirements, position, -1),
+                Next = NeighbourOf(requirements, position, 1),
                 Kind = record.Kind,
                 Excerpt = Excerpt.Of(texts, asked.Weights.Keys.ToHashSet(StringComparer.Ordinal)),
                 Matched = [.. asked.MatchedBy(terms).Select(term => term.Text)],

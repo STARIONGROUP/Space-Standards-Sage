@@ -25,6 +25,7 @@ namespace StandardsSage.Knowledge.Query
     [JsonSerializable(typeof(QueryResult<RequirementAnswer>))]
     [JsonSerializable(typeof(QueryResult<DefinitionsAnswer>))]
     [JsonSerializable(typeof(QueryResult<SearchAnswer>))]
+    [JsonSerializable(typeof(QueryResult<TopicAnswer>))]
     [JsonSerializable(typeof(QueryResult<ChecklistAnswer>))]
     [JsonSerializable(typeof(QueryResult<ReviewCheck>))]
     [JsonSerializable(typeof(QueryResult<ResolvedAddress>))]

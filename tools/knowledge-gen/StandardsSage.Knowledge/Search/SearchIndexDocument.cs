@@ -27,6 +27,12 @@ namespace StandardsSage.Knowledge.Search
         /// <summary>How often the terms of a caption count, or of a term that is defined. It says what the rest is about.</summary>
         private const int NameWeight = 3;
 
+        /// <summary>
+        /// How many of its best requirements say how much a standard writes about a topic. With fewer, one that mentions it once
+        /// comes before the one that is about it; with more, a standard with many requirements has the advantage.
+        /// </summary>
+        private const int BestOfStandard = 10;
+
         /// <summary>Gets the version of the document's shape.</summary>
         public string SchemaVersion { get; init; } = CurrentSchemaVersion;
 
@@ -288,6 +294,32 @@ namespace StandardsSage.Knowledge.Search
         }
 
         /// <summary>
+        /// Ranks the standards that write about any of the terms: by the average score of the best requirements of each. A sum
+        /// would leave a standard with only a few requirements behind, and an average of all would do so with a standard that
+        /// deals with more than the topic.
+        /// </summary>
+        /// <param name="weights">The terms, and how much each counts.</param>
+        /// <param name="isSearched">Whether a standard is searched.</param>
+        /// <returns>The standards, best first, each with those requirements, best first.</returns>
+        public IReadOnlyList<(IndexedStandard Standard, IReadOnlyList<IndexedDocument> Best)> RankStandards(
+            IReadOnlyDictionary<string, double> weights, Func<IndexedStandard, bool> isSearched) =>
+        [
+            .. this.Score(weights, (standard, _) => isSearched(standard))
+                .GroupBy(found => found.Standard.Designation, StringComparer.Ordinal)
+                .Select(found => (found.First().Standard, Best: found.Take(BestOfStandard).ToList()))
+                .OrderByDescending(found => found.Best.Sum(each => each.Score) / Math.Min(BestOfStandard, found.Standard.Documents.Count))
+                .Select(found => (found.Standard, (IReadOnlyList<IndexedDocument>)found.Best.ConvertAll(each => each.Document))),
+        ];
+
+        /// <summary>Ranks the requirements that hold any of the terms.</summary>
+        /// <param name="weights">The terms, and how much each counts.</param>
+        /// <param name="isSearched">Whether a requirement is searched.</param>
+        /// <returns>The requirements with their standard, best first, and in the order of the standards when equal.</returns>
+        public IReadOnlyList<(IndexedStandard Standard, IndexedDocument Document)> Rank(
+            IReadOnlyDictionary<string, double> weights, Func<IndexedStandard, IndexedDocument, bool> isSearched) =>
+            [.. this.Score(weights, isSearched).Select(found => (found.Standard, found.Document))];
+
+        /// <summary>
         /// Ranks the requirements that hold any of the terms with BM25: a rare term counts for more than a common
         /// one, a repeated one for a little more, and one in a long text for less. The clause a requirement is in
         /// is ranked in the same way, and counts for a part: a requirement often leaves out what its clause is
@@ -295,8 +327,10 @@ namespace StandardsSage.Knowledge.Search
         /// </summary>
         /// <param name="weights">The terms, and how much each counts.</param>
         /// <param name="isSearched">Whether a requirement is searched.</param>
-        /// <returns>The requirements with their standard, best first, and in the order of the standards when equal.</returns>
-        public IReadOnlyList<(IndexedStandard Standard, IndexedDocument Document)> Rank(
+        /// <returns>
+        /// The requirements with their standard and score, best first, and in the order of the standards when equal.
+        /// </returns>
+        private IEnumerable<(IndexedStandard Standard, IndexedDocument Document, double Score)> Score(
             IReadOnlyDictionary<string, double> weights, Func<IndexedStandard, IndexedDocument, bool> isSearched)
         {
             // How much the clause counts beside the requirement itself.
@@ -343,18 +377,15 @@ namespace StandardsSage.Knowledge.Search
                 Add(clauseScores, clauseCounts, clauseLengths, weight);
             }
 
-            return
-            [
-                .. all.Index()
-                    .Where(entry => scores.ContainsKey(entry.Index) || titleScores.ContainsKey(entry.Item.Document.Clause))
-                    .Where(entry => isSearched(entry.Item.Standard, entry.Item.Document))
-                    .Select(entry => (Number: entry.Index, Score: scores.GetValueOrDefault(entry.Index)
-                        + (ClauseWeight * clauseScores.GetValueOrDefault(entry.Item.Document.Clause))
-                        + (TitleWeight * titleScores.GetValueOrDefault(entry.Item.Document.Clause))))
-                    .OrderByDescending(found => found.Score)
-                    .ThenBy(found => found.Number)
-                    .Select(found => all[found.Number]),
-            ];
+            return all.Index()
+                .Where(entry => scores.ContainsKey(entry.Index) || titleScores.ContainsKey(entry.Item.Document.Clause))
+                .Where(entry => isSearched(entry.Item.Standard, entry.Item.Document))
+                .Select(entry => (Number: entry.Index, Score: scores.GetValueOrDefault(entry.Index)
+                    + (ClauseWeight * clauseScores.GetValueOrDefault(entry.Item.Document.Clause))
+                    + (TitleWeight * titleScores.GetValueOrDefault(entry.Item.Document.Clause))))
+                .OrderByDescending(found => found.Score)
+                .ThenBy(found => found.Number)
+                .Select(found => (all[found.Number].Standard, all[found.Number].Document, found.Score));
         }
 
         /// <summary>Reads the pairs of a term.</summary>

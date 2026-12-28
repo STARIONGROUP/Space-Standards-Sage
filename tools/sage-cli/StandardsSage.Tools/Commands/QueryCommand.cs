@@ -26,6 +26,7 @@ namespace StandardsSage.Tools.Commands
             this.Add(Requirement());
             this.Add(Definition());
             this.Add(Search());
+            this.Add(Find());
             this.Add(Checklist());
             this.Add(Verify());
             this.Add(Resolve());
@@ -129,6 +130,24 @@ namespace StandardsSage.Tools.Commands
                     line.GetValue(limit),
                     line.GetValue(edition)),
                 text, standard, branch, discipline, kind, status, limit, edition);
+        }
+
+        /// <summary>Makes the command that finds standards.</summary>
+        /// <returns>The command.</returns>
+        private static QueryVerb<TopicAnswer> Find()
+        {
+            var topic = new Option<string>("--topic", "-t") { Description = "The words to look for.", Required = true };
+            var branch = new Option<string?>("--branch") { Description = "Only this branch, such as E." };
+            var discipline = new Option<string?>("--discipline") { Description = "Only this discipline, such as E-10." };
+            var limit = Limit("How many standards to give.", 10, SageQuery.MaximumHits);
+            var edition = Edition();
+
+            return new(
+                "find",
+                "The standards that deal with a topic, with their best-matching clauses. It matches words, not meaning",
+                (query, line) => query.FindStandards(
+                    line.GetRequiredValue(topic), line.GetValue(branch), line.GetValue(discipline), line.GetValue(limit), line.GetValue(edition)),
+                topic, branch, discipline, limit, edition);
         }
 
         /// <summary>Makes the command that gives a checklist.</summary>

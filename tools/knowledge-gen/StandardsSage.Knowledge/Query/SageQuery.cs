@@ -357,9 +357,16 @@ namespace StandardsSage.Knowledge.Query
         /// <returns>The address.</returns>
         private static string AddressOf(
             EditionId edition, StandardDesignation standard, RequirementRecord record, IReadOnlyList<RequirementRecord> requirements) =>
-            record.Number is { } number && Preferred(requirements.Where(other => other.Number == number)) == record
-                ? SageAddress.Requirement(edition, standard, number)
+            IsNamedByNumber(record, requirements)
+                ? SageAddress.Requirement(edition, standard, record.Number!)
                 : SageAddress.SourceId(edition, standard, record.SourceId);
+
+        /// <summary>Whether the number of a requirement names it, and not another one with the same number.</summary>
+        /// <param name="record">The requirement.</param>
+        /// <param name="requirements">The requirements of the standard.</param>
+        /// <returns><c>true</c> when a lookup of the number gives this requirement.</returns>
+        private static bool IsNamedByNumber(RequirementRecord record, IReadOnlyList<RequirementRecord> requirements) =>
+            record.Number is { } number && Preferred(requirements.Where(other => other.Number == number)) == record;
 
         /// <summary>The record that a number names: a requirement comes before the placeholder of a deleted one.</summary>
         /// <param name="records">The records with the number.</param>
