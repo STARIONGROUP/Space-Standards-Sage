@@ -348,11 +348,12 @@ A project baseline is the project's own tailored copy of the EARM. The EARM is m
 
 ### 6.4 Comparing revisions and editions
 
-`Compare(from, to)` compares two sides, each a standard with its issue and revision and an optional edition. It answers two questions with one result shape:
+`Compare(from, to)` compares two sides, each a standard with its issue and revision and an optional edition. It answers three questions with one result shape:
 
 | The two sides | Question |
 |---|---|
 | Different revisions, same edition | What did the standard change between `C` and `C Rev.1`? |
+| Different revisions, different editions | What did the standard change since the revision an older edition had in force? |
 | Same revision, different editions | Did the published text of this revision change between two exports? This explains a baseline's drift notice (section 6.3) |
 
 It pairs requirements on their `SourceId`, which ECSS as a rule keeps the same through the revisions of a standard, and reports added, removed, renumbered, and changed, with both texts for a changed one. In the inspected export more than 10,000 identifiers occur in two to four revisions, and 335 of them changed number on the way, so pairing on the number would have reported those as removed and added.
@@ -363,7 +364,13 @@ The text and the notes are compared as one, in the comparison form of section 5.
 
 Each item also carries ECSS's own `Change` status for the newer revision (normative change, informative change, deleted). Where that disagrees with the texts, both are shown, and a normative change or a deletion without a difference in the text is listed too. The status is about the revision directly before, so a warning names the revisions between the two sides. Another warning counts the requirements that the newer revision lacks without a placeholder, since the source then does not say that they were deleted.
 
-Both editions must be installed; when one is not, the result has no value and says which. Comparing two editions without naming a standard gives a summary: the standards that differ, with counts and no text.
+Both editions must be installed; when one is not, the result has no value and says which. The older edition is given apart from the usual one, and refused when it is the newer of the two. When only `from` names a revision, both sides are what it names: the same revision, or the one in force in each edition.
+
+One revision in two editions follows the same rules, except where they rest on the `Change` status. That status is about the revision before and not about the export before, so it is not given and nothing is listed for it. It cannot tell either that an identifier was used again, which happens within a revision too: between the exports of February 2023 and December 2024, ECSS-E-ST-20-08C Rev.1 had dozens of identifiers move to a neighbouring requirement. So there a requirement with the same number and the same words is paired first, whatever its identifier, and an identifier does not count when both the number and the wording are other ones.
+
+Two revisions in two editions have both: the identifiers can have moved between the exports, and the standard was revised. The older revision is therefore first paired with itself in the newer edition, by the rule for one revision, and the identifiers it has there are the ones looked for in the newer revision. A pair found through another identifier counts as paired on its wording. When the newer edition does not hold the older revision, its own identifiers are used, and a warning says that they can have moved.
+
+Comparing two editions without naming a standard gives a summary: each revision of a standard that only one edition has, whose status differs (with the revision that replaced it), or in which requirements differ, with counts and no text. From each of the four exports from February 2023 to February 2026 to the next it lists 2 to 29 standards, and 53 from the first to the last. Most are new revisions and the ones they supersede; the requirements of a published revision seldom change. A standard without requirements, the glossary, is left out: it comes from the Word files, so it differs when they were imported into only one of the editions.
 
 ### 6.5 Addresses
 
@@ -547,7 +554,7 @@ Every tool answers from a default edition unless given an `edition`; section 4.1
 | `standardssage_tailor` | Start a project's tailoring from profiles, and record the user's decisions | writes |
 | `standardssage_tailoring_check` | Checks a tailoring: what is undecided, what lacks a reason or a text, and what does not fit together | reads |
 | `standardssage_profile` | Save a tailoring as a profile, or remove one (confirm first) | writes, deletes |
-| `standardssage_compare` | What changed between two revisions of a standard, or in one revision between two editions | reads |
+| `standardssage_compare` | What changed between two revisions of a standard, or in one revision between two editions; without a standard, which standards differ between two editions | reads |
 | `standardssage_resolve` | What a `standardssage://` address names: a standard, requirement, clause, definition, table or figure | reads |
 
 Each tool declares its effect in the MCP tool annotations (`ReadOnly`, `Idempotent`, `OpenWorld`, `Destructive`), as every Hypha tool does, so a client can decide when to ask the user for permission. Only `standardssage_remove`, `standardssage_baseline` and `standardssage_profile` are destructive, and only the two network tools are open-world. A test checks that every registered tool sets all four.

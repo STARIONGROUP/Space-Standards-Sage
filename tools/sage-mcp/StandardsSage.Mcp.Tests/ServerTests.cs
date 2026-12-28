@@ -242,6 +242,88 @@ namespace StandardsSage.Mcp.Tests
         }
 
         [Test]
+        public async Task A_second_edition_answers_beside_the_first_until_it_is_removed()
+        {
+            const string Older = "ecss-2030-01-02";
+            var file = new SyntheticEarm()
+                .DataSheet("Current DOORS1.0", SyntheticEarm.Row("ECSS-X-ST-10C Rev.1", "5.1a", "X_01", "The gizmo is green."))
+                .Save(Path.Combine(this.workspace.FullName, "older.xlsx"))
+                .FullName;
+            await using var both = await InMemoryServer.StartAsync(this.workspace.CreateSubdirectory("both"));
+            await both.AskAsync("standardssage_install", new { file, acceptLicence = true, edition = Older });
+            await both.AskAsync("standardssage_install", new { file = this.workbook, acceptLicence = true, edition = Edition });
+
+            var named = await TextOf(new { standard = "ECSS-X-ST-10", number = "5.1a", edition = Older });
+            var one = (await both.AskAsync("standardssage_compare", new { from = Standard, fromEdition = Older })).GetProperty("value");
+            var whole = (await both.AskAsync("standardssage_compare", new { fromEdition = Older, edition = Edition })).GetProperty("value");
+            var blank = (await both.AskAsync("standardssage_compare", new { from = " ", to = "", cursor = "", fromEdition = Older })).GetProperty("value");
+            var refused = await both.CallAsync("standardssage_remove", new { edition = Edition });
+            var used = await both.AskAsync("standardssage_use", new { edition = $" {Older} " });
+            var usual = await TextOf(new { standard = "ECSS-X-ST-10", number = "5.1a" });
+            var removed = await both.AskAsync("standardssage_remove", new { edition = Edition });
+            var gone = await both.CallAsync("standardssage_compare", new { from = Standard, fromEdition = Older, edition = Edition });
+            var last = await both.CallAsync("standardssage_remove", new { edition = Older });
+            var forced = await both.CallAsync("standardssage_remove", new { edition = Older, force = true });
+            var left = await both.AskAsync("standardssage_status", new { });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((named, usual), Is.EqualTo(("The gizmo is green.", "The gizmo is green.")));
+                Assert.That((one.GetProperty("fromEdition").GetString(), one.GetProperty("toEdition").GetString()), Is.EqualTo((Older, Edition)));
+                Assert.That((one.GetProperty("total").GetInt32(), one.GetProperty("added").GetInt32()), Is.EqualTo((3, 2)));
+                Assert.That(
+                    whole.GetProperty("items").EnumerateArray().Select(item => $"{item.GetProperty("designation")} {item.GetProperty("differences")[0]}"),
+                    Is.EqualTo(new[] { "ECSS-X-ST-10C added", $"{Standard} requirements" }));
+                Assert.That(whole.GetRawText(), Does.Not.Contain("gizmo"), "it gives no text");
+                Assert.That(blank.GetRawText(), Is.EqualTo(whole.GetRawText()), "a blank argument is none");
+                Assert.That((refused.IsError, last.IsError, forced.IsError), Is.EqualTo((true, true, false)));
+                Assert.That(refused.Text, Does.Contain("default edition"));
+                Assert.That((used.GetProperty("default").GetString(), used.GetProperty("previous").GetString()), Is.EqualTo((Older, Edition)));
+                Assert.That(removed.GetProperty("removed").GetString(), Is.EqualTo(Edition));
+                Assert.That(gone.IsError, Is.True);
+                Assert.That(gone.Text, Does.Contain($"'{Edition}'").And.Contain(Older));
+                Assert.That(left.GetProperty("editions").GetArrayLength(), Is.Zero);
+            });
+
+            async Task<string?> TextOf(object arguments) =>
+                (await both.AskAsync("standardssage_lookup", arguments)).GetProperty("value").GetProperty("text").GetString();
+        }
+
+        [Test]
+        public async Task A_comparison_says_what_it_needs()
+        {
+            var nothing = await this.server.CallAsync("standardssage_compare", new { });
+            var blank = await this.server.CallAsync("standardssage_compare", new { fromEdition = " " });
+            var to = await this.server.CallAsync("standardssage_compare", new { to = Standard, fromEdition = Edition });
+            var cursor = await this.server.CallAsync("standardssage_compare", new { cursor = "1-abc", fromEdition = Edition });
+            var same = await this.server.CallAsync("standardssage_compare", new { fromEdition = Edition });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(new[] { nothing, to, cursor, same }.Select(call => call.IsError), Has.All.True);
+                Assert.That(nothing.Text, Does.Contain("'from'").And.Contain("'fromEdition'"));
+                Assert.That((blank.IsError, blank.Text), Is.EqualTo((true, nothing.Text)));
+                Assert.That(new[] { to.Text, cursor.Text }, Has.All.Contains("no 'to' and no pages"));
+                Assert.That(same.Text, Does.Contain("only ECSS edition installed"));
+            });
+        }
+
+        [TestCase("standardssage_use")]
+        [TestCase("standardssage_remove")]
+        public async Task An_edition_that_is_not_there_cannot_be_used_or_removed(string tool)
+        {
+            var other = await this.server.CallAsync(tool, new { edition = "ecss-1999-01-01" });
+            var wrong = await this.server.CallAsync(tool, new { edition = "today" });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((other.IsError, wrong.IsError), Is.EqualTo((true, true)));
+                Assert.That(other.Text, Does.Contain("not installed").And.Contain(Edition));
+                Assert.That(wrong.Text, Does.Contain("'today' is not an edition"));
+            });
+        }
+
+        [Test]
         public async Task Every_answer_that_carries_text_carries_the_copyright_notice()
         {
             var answers = new[]

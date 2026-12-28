@@ -1,6 +1,6 @@
 ---
 name: edition-management
-description: "See which editions of the engineering standards (ECSS) Standards Sage has installed on this machine, and install one from a file the user downloaded. Use when the user asks which standards or editions are installed, wants to install, update, switch or remove an edition, or when another tool reports that no edition is installed."
+description: "See which editions of the engineering standards (ECSS) Standards Sage has installed on this machine, install one from a file the user downloaded, switch between them, remove one, or see which standards differ between two. Use when the user asks which standards or editions are installed, wants to install, update, switch, compare or remove an edition, or when another tool reports that no edition is installed."
 ---
 
 # Edition management
@@ -31,18 +31,33 @@ rows were read and how many records they gave.
 When the file is not recognised, the error says so: ask the user which edition it is, and give that as
 `edition`. Never guess the date.
 
-## Switching and removing
+## Several editions
 
-There is no tool for these yet. Give the user the command to run, and ask them to confirm a removal, since
-it deletes the edition's files. The server of the local plugin keeps its editions in the checkout it runs
-from, so the user runs the command in the root of that checkout:
+Editions stand side by side, and each answers when a tool is given its `edition`. Keep an older one when a
+project still works to it.
+
+- **Another default.** When the user asks to switch, call `standardssage_use` with `edition`. It changes the
+  answers of every client that uses the same home folder. For one question, give that tool the `edition` instead.
+- **What differs.** Call `standardssage_compare` with `fromEdition`, the older one, and `edition` when the newer
+  one is not the default. It gives the standards that were `added`, `removed` or superseded, and those whose
+  `requirements` differ, without text. A new revision is usually what matters: offer to compare it with the one
+  before, which the `requirement-lookup` skill explains.
+- **Removing one.** First say which edition it is and that its files are deleted without a way back, and wait for
+  the user to confirm. Then call `standardssage_remove` with `edition`. It refuses the default edition while there
+  are others. Give `force` only when it is the last one and the user knows that nothing can answer after that.
+
+## Adding the Word files
+
+The titles of clauses, the tables and the definitions come from the Word files of the standards. There is no
+tool to import them: give the user the command to run. With the option `--accept-licence` they say that they accept
+the licence, so tell them that. The server of the local plugin keeps its editions in the checkout it runs from, so
+they run it in the root of that checkout:
 
 ```sh
 dotnet run --project tools/sage-cli/StandardsSage.Tools -p:UseAppHost=false -- list
-dotnet run --project tools/sage-cli/StandardsSage.Tools -p:UseAppHost=false -- use --edition ecss-2026-02-03
-dotnet run --project tools/sage-cli/StandardsSage.Tools -p:UseAppHost=false -- remove --edition ecss-2025-11-01
+dotnet run --project tools/sage-cli/StandardsSage.Tools -p:UseAppHost=false -- import-word --file standards.zip --edition ecss-2026-02-03 --accept-licence
 ```
 
 A `standards-sage` that is installed separately uses another home folder, unless `STANDARDS_SAGE_HOME` is set to
 the same one for both. Have the user run `list` first: when it does not show the editions of
-`standardssage_status`, it is the wrong folder, and nothing may be removed there.
+`standardssage_status`, it is the wrong folder.

@@ -518,6 +518,9 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(
                     () => this.query.Requirement("ECSS-X-ST-10", "5.1a", edition: "ecss-2025-11-01"),
                     Throws.InstanceOf<KnowledgeUnreadableException>());
+                Assert.That(
+                    () => this.query.CompareEditions("ecss-2025-11-01"),
+                    Throws.InstanceOf<KnowledgeUnreadableException>().With.Message.Contains("ecss-2025-11-01"));
             });
         }
 
@@ -567,6 +570,8 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That(
                     Missed(both.Standards(), MissReason.Edition).Suggestions,
                     Is.EqualTo(new[] { "ecss-2026-02-03", "other-2026-01-01" }));
+                Assert.That(Missed(both.CompareEditions("ecss-2026-02-03"), MissReason.Edition).Suggestions, Is.Empty);
+                Assert.That(both.CompareEditions("ecss-2026-02-03").Miss!.Message, Does.Contain("the only ECSS edition installed"));
             });
         }
 

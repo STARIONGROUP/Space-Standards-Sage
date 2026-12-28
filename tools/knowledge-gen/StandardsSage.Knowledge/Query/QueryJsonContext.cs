@@ -29,6 +29,7 @@ namespace StandardsSage.Knowledge.Query
     [JsonSerializable(typeof(QueryResult<ChecklistAnswer>))]
     [JsonSerializable(typeof(QueryResult<ReviewCheck>))]
     [JsonSerializable(typeof(QueryResult<ComparisonAnswer>))]
+    [JsonSerializable(typeof(QueryResult<EditionComparison>))]
     [JsonSerializable(typeof(QueryResult<ResolvedAddress>))]
     [JsonSerializable(typeof(IReadOnlyList<ReviewItem>))]
     public sealed partial class QueryJsonContext : JsonSerializerContext

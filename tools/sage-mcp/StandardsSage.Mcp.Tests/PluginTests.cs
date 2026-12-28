@@ -59,6 +59,7 @@ namespace StandardsSage.Mcp.Tests
                 typeof(StatusAnswer), typeof(QueryResult<StandardAnswer>), typeof(QueryResult<RequirementAnswer>),
                 typeof(QueryResult<DefinitionsAnswer>), typeof(QueryResult<SearchAnswer>), typeof(QueryResult<TopicAnswer>), typeof(QueryResult<ChecklistAnswer>),
                 typeof(QueryResult<ReviewCheck>), typeof(IReadOnlyList<ReviewItem>), typeof(QueryResult<ComparisonAnswer>),
+                typeof(QueryResult<EditionComparison>),
             })
             {
                 this.AddProperties(answer, []);
@@ -72,7 +73,7 @@ namespace StandardsSage.Mcp.Tests
         }
 
         [TestCase("conformance-review", "standard", "lookup", "term", "search", "find", "resolve", "checklist", "verify")]
-        [TestCase("edition-management", "status", "install")]
+        [TestCase("edition-management", "status", "install", "use", "remove", "compare")]
         [TestCase("requirement-lookup", "lookup", "term", "search", "find", "resolve", "standard", "checklist", "compare")]
         public void A_skill_names_the_tools_its_procedure_needs(string skill, params string[] expected)
         {

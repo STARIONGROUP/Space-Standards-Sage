@@ -356,6 +356,10 @@ namespace StandardsSage.Tools.Tests
             var first = (await this.Json([.. command, "--limit", "1"])).Document.GetProperty("value");
             var second = (await this.Json([.. command, "--limit", "1", "--cursor", first.GetProperty("nextCursor").GetString()!])).Document.GetProperty("value");
             var elsewhere = await this.Run("query", "compare", "--from", "ECSS-X-ST-10C");
+            var editions = (await this.Json(["query", "compare", "--from-edition", Older, "--edition", Edition])).Document.GetProperty("value");
+            var usual = (await this.Json(["query", "compare", "--from-edition", Older])).Document.GetProperty("value");
+            var same = await this.Run("query", "compare", "--from-edition", Older, "--edition", Older);
+            var standard = (await this.Json(["query", "compare", "--from", "ECSS-X-ST-10C Rev.1", "--from-edition", Older])).Document.GetProperty("value");
 
             Assert.Multiple(() =>
             {
@@ -363,6 +367,11 @@ namespace StandardsSage.Tools.Tests
                 Assert.That((part.GetProperty("to").GetString(), part.GetProperty("total").GetInt32()), Is.EqualTo(("ECSS-X-ST-10C-Rev.1", 1)));
                 Assert.That((first.GetProperty("items").GetArrayLength(), second.GetProperty("position").GetInt32()), Is.EqualTo((1, 2)));
                 Assert.That(elsewhere.ExitCode, Is.EqualTo(1), "the default edition has only one revision");
+                Assert.That((editions.GetProperty("fromEdition").GetString(), editions.GetProperty("toEdition").GetString()), Is.EqualTo((Older, Edition)));
+                Assert.That(usual.GetRawText(), Is.EqualTo(editions.GetRawText()), "that is the default edition");
+                Assert.That(same.ExitCode, Is.EqualTo(1));
+                Assert.That(same.Output, Does.Contain("Both sides are edition"));
+                Assert.That((standard.GetProperty("fromEdition").GetString(), standard.GetProperty("toEdition").GetString()), Is.EqualTo((Older, Edition)));
             });
         }
 

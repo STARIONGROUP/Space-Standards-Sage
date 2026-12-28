@@ -7,6 +7,7 @@ namespace StandardsSage.Mcp.Tools
     using System.ComponentModel;
     using System.Diagnostics.CodeAnalysis;
 
+    using ModelContextProtocol;
     using ModelContextProtocol.Server;
 
     using StandardsSage.Knowledge.Query;
@@ -157,28 +158,36 @@ namespace StandardsSage.Mcp.Tools
             [Description(Describe.Edition)] string? edition = null) =>
             Answer.Of(() => this.query.FindStandards(topic, branch, discipline, limit, edition));
 
-        /// <summary>Compares two revisions of a standard.</summary>
-        /// <param name="from">The older revision.</param>
+        /// <summary>Compares two revisions of a standard, one revision in two editions, or two editions.</summary>
+        /// <param name="from">The older revision; <c>null</c> to compare two editions as a whole.</param>
         /// <param name="to">The newer revision.</param>
         /// <param name="cursor">Where the page starts.</param>
-        /// <param name="limit">How many differences a page has.</param>
-        /// <param name="edition">The edition.</param>
-        /// <returns>The page, as JSON.</returns>
-        [McpServerTool(Name = "standardssage_compare", Title = "Compare revisions", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+        /// <param name="limit">How many differences it has.</param>
+        /// <param name="edition">The edition; of two, the newer one.</param>
+        /// <param name="fromEdition">The older edition.</param>
+        /// <returns>What differs, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_compare", Title = "Compare revisions or editions", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
         [Description(
             "Gives what changed between two revisions of a standard: the counts, and in pages each requirement that differs, with both texts. "
             + "'differences' says what: added, removed, renumbered, text, notes, kind, or marked-only when the source calls it a "
             + "normative change or deleted and nothing differs here. 'change' is what the source itself says of the newer revision; where the two disagree, give both. "
             + "The text of a deleted placeholder can say where a requirement went. With 'pairedBy' wording, that both are the same "
             + "requirement is an inference. For all changes ask for 'nextCursor' until it is null; for a summary the counts and the "
-            + "warnings can do. Tables, figures and definitions are not compared.")]
+            + "warnings can do. Tables, figures and definitions are not compared. "
+            + "With 'fromEdition' it compares two installed editions. With 'from' too: the published text of the revision it names. Without an "
+            + "issue it is the one in force in each edition, and those can be two revisions: see 'from' and 'to' of the answer. "
+            + "Without 'from': which standards were added, removed or superseded, or have requirements that differ, with counts and no text.")]
         public string Compare(
-            [Description("The older revision, such as ECSS-E-ST-10-02C.")] string from,
-            [Description("The newer revision, such as \"ECSS-E-ST-10-02C Rev.1\". The one in force when left out.")] string? to = null,
+            [Description("The older revision, such as ECSS-E-ST-10-02C. Leave it out only to compare two editions as a whole.")] string? from = null,
+            [Description(
+                "The newer revision, such as \"ECSS-E-ST-10-02C Rev.1\". When left out: the one in force, and with 'fromEdition' what 'from' names in the newer edition.")] string? to = null,
             [Description("The 'nextCursor' of the page before. Leave it out for the first page.")] string? cursor = null,
-            [Description("How many differences a page has, from 1 to 200.")] int limit = 25,
-            [Description(Describe.Edition)] string? edition = null) =>
-            Answer.Of(() => this.query.Compare(from, to, cursor, limit, edition));
+            [Description("How many differences a page has, from 1 to 200. Without 'from' there are no pages, and it does nothing.")] int limit = 25,
+            [Description("The installed edition to answer from, such as ecss-2026-02-03; of two editions the newer one. The default one when left out.")] string? edition = null,
+            [Description("The older edition, such as ecss-2025-11-01, to compare it with 'edition'.")] string? fromEdition = null) =>
+            string.IsNullOrWhiteSpace(from)
+                ? Answer.Of(() => this.query.CompareEditions(OlderEdition(to, cursor, fromEdition), edition))
+                : Answer.Of(() => this.query.Compare(from, to, cursor, limit, edition, fromEdition));
 
         /// <summary>Gives what an address names.</summary>
         /// <param name="address">The address.</param>
@@ -192,5 +201,24 @@ namespace StandardsSage.Mcp.Tools
             [Description("The address, as another answer gives it, such as standardssage://ecss-2026-02-03/ECSS-E-ST-10-02C-Rev.1/table/5-1.")] string address,
             [Description("For a large table: the first row to give, from 1. Take 'nextRow' of the part before.")] int row = 1) =>
             Answer.Of(() => this.query.Resolve(address, row));
+
+        /// <summary>Checks the arguments of a comparison without a standard.</summary>
+        /// <param name="to">The newer revision, which must not be there.</param>
+        /// <param name="cursor">Where the page starts, which must not be there.</param>
+        /// <param name="fromEdition">The older edition.</param>
+        /// <returns>The older edition.</returns>
+        /// <exception cref="McpException">It is not clear what to compare.</exception>
+        private static string OlderEdition(string? to, string? cursor, string? fromEdition)
+        {
+            if (!string.IsNullOrWhiteSpace(to) || !string.IsNullOrWhiteSpace(cursor))
+            {
+                throw new McpException("Give the older revision as 'from'. Without it two editions are compared as a whole, which has no 'to' and no pages.");
+            }
+
+            return string.IsNullOrWhiteSpace(fromEdition)
+                ? throw new McpException(
+                    "Give 'from', the older revision of a standard, or 'fromEdition', the older of two editions to compare as a whole.")
+                : fromEdition;
+        }
     }
 }

@@ -8,7 +8,7 @@ namespace StandardsSage.Knowledge.Query
     using StandardsSage.Knowledge.Records;
 
     /// <summary>
-    /// A requirement as one of two compared revisions has it.
+    /// A requirement as one of the two sides of a comparison has it.
     /// </summary>
     public sealed record ComparedRequirement
     {

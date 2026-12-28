@@ -20,6 +20,7 @@ here without the prefix a client adds.
 | What a table or figure holds | `standardssage_resolve` | `address`; for the rest of a large table `row` |
 | What a standard holds, or which revision is in force | `standardssage_standard` | `standard` |
 | What changed between two revisions of a standard | `standardssage_compare` | `from`, the older one; `to`, or nothing for the one in force |
+| Whether the text of a revision differs between two installed editions | `standardssage_compare` | `from`, the revision with its issue, such as ECSS-E-ST-40C; `fromEdition`, the older edition; `edition`, or nothing for the default one |
 | Which standards there are | `standardssage_standard` | `branch`, `discipline`, `status` |
 | Every requirement of a clause or annex | `standardssage_checklist` | `standard`, `clauses` |
 
@@ -81,9 +82,13 @@ The search matches words, not meaning.
 2. `differences` is what Sage finds in the texts, and `change` is what the standard says of itself. Where they
    disagree, give both. With `marked-only` nothing differs in the words: look at the tables the
    requirement refers to, and when `change` is `deleted`, say that the text is still there.
-3. When `pairedBy` is `wording`, the standard gave the requirement another identifier. Say that they seem to
+3. When `pairedBy` is `wording`, the source gave the requirement another identifier. Say that they seem to
    be the same requirement. When a requirement counts as removed, look whether a similar one was added.
 4. It does not compare tables, figures and definitions. Say so when the user asks for every change.
+
+Between two editions, first see whether `from` and `to` of the answer are the same revision. When they are, `change`
+is null: say that the published text of that revision differs, and not that the standard was revised. When they are
+not, as can happen when no issue was given, the standard was revised in between: say so.
 
 ## When something is not found
 

@@ -18,7 +18,7 @@ namespace StandardsSage.Mcp.Tools
     using StandardsSage.Knowledge.Sources;
 
     /// <summary>
-    /// The tools about what is installed.
+    /// The tools about what is installed, and those that change it.
     /// </summary>
     [McpServerToolType]
     public sealed class EditionTools
@@ -26,12 +26,12 @@ namespace StandardsSage.Mcp.Tools
         /// <summary>Tells what is installed.</summary>
         private readonly ISageQuery query;
 
-        /// <summary>Installs.</summary>
+        /// <summary>Changes what is installed.</summary>
         private readonly IEditionOperations operations;
 
         /// <summary>Initializes a new instance of the <see cref="EditionTools"/> class.</summary>
         /// <param name="query">Tells what is installed.</param>
-        /// <param name="operations">Installs.</param>
+        /// <param name="operations">Changes what is installed.</param>
         public EditionTools(ISageQuery query, IEditionOperations operations)
         {
             ArgumentNullException.ThrowIfNull(query);
@@ -96,6 +96,46 @@ namespace StandardsSage.Mcp.Tools
                 }
 
                 return new InstallAnswer(setup.Edition, setup.IsDefault);
+            });
+
+        /// <summary>Makes an installed edition the default.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="cancellationToken">Cancels the call; not an argument.</param>
+        /// <returns>The default now and before, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_use", Title = "Choose the default edition", ReadOnly = false, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [Description(
+            "Makes an installed edition the one that answers when none is named, for every client on this machine that uses the same "
+            + "home folder. Only when the user asks to switch: for one question, give that tool the 'edition' instead.")]
+        public Task<string> Use(
+            [Description("The installed edition, such as ecss-2026-02-03.")] string edition,
+            CancellationToken cancellationToken = default) =>
+            Answer.OfAsync(async () =>
+            {
+                var selection = await this.operations.UseAsync(EditionId.Parse(edition?.Trim()), cancellationToken);
+
+                return new UseAnswer(selection.Edition.ToString(), selection.Previous.ToString());
+            });
+
+        /// <summary>Deletes an edition.</summary>
+        /// <param name="edition">The edition.</param>
+        /// <param name="force">Whether to remove it when it is the only one.</param>
+        /// <param name="cancellationToken">Cancels the call; not an argument.</param>
+        /// <returns>What was removed, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_remove", Title = "Remove an edition", ReadOnly = false, Idempotent = false, OpenWorld = false, Destructive = true)]
+        [Description(
+            "Deletes an installed edition from this machine: its generated knowledge and the copies of the files it was imported "
+            + "from. There is no undo, so only when the user asks to remove that edition: name it, and have them confirm first. The "
+            + "default edition cannot be removed while there are others; switch with standardssage_use first.")]
+        public Task<string> Remove(
+            [Description("The installed edition to delete, such as ecss-2025-11-01.")] string edition,
+            [Description("Remove it even when it is the only one, which leaves nothing to answer from. Only when the user confirmed that too.")] bool force = false,
+            CancellationToken cancellationToken = default) =>
+            Answer.OfAsync(async () =>
+            {
+                var removed = EditionId.Parse(edition?.Trim());
+                await this.operations.RemoveAsync(removed, force, cancellationToken);
+
+                return new RemoveAnswer(removed.ToString());
             });
 
         /// <summary>Reads the path of a file.</summary>

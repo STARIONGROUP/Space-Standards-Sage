@@ -6,7 +6,7 @@ namespace StandardsSage.Knowledge.Query
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// What tells that two requirements of two revisions are the same one.
+    /// What tells that two requirements of two revisions or editions are the same one.
     /// </summary>
     public enum RequirementPairing
     {
