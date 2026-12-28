@@ -19,11 +19,13 @@ namespace StandardsSage.Knowledge.Query
         /// <summary>Gets the title of the standard; <c>null</c> when it is not known.</summary>
         public required string? Title { get; init; }
 
-        /// <summary>Gets the words of the topic that its best-matching requirements hold, or have in the titles above them.</summary>
+        /// <summary>
+        /// Gets the words of the topic that any of its requirements holds, or has in the titles above it. There is always one.
+        /// </summary>
         public required IReadOnlyList<string> Matched { get; init; }
 
         /// <summary>
-        /// Gets the clauses and annexes that write most about the topic, best first. There are none when the source gives no
+        /// Gets the clauses and annexes of its best-matching requirements, best first. There are none when the source gives no
         /// numbers.
         /// </summary>
         public required IReadOnlyList<TopicClause> Clauses { get; init; }

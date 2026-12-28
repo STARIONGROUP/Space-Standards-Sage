@@ -55,6 +55,15 @@ namespace StandardsSage.Knowledge.Tests
                         SyntheticEarm.Row("ECSS-X-ST-20C", "5.4a", "X_35", "The gizmo has a long, thin, flat, round, clean, light and old box."),
                         SyntheticEarm.Row("ECSS-Y-ST-30C", "3a", "Y_01", "The frobnicator is as told elsewhere."),
                         SyntheticEarm.Row("ECSS-Y-ST-40C", null, "Y_11", "The lever is long."),
+                        .. Enumerable.Range(1, 10).Select(number =>
+                            SyntheticEarm.Row("ECSS-Y-ST-50C", $"4.{number}a", $"Y_5{number:00}", "The frobnicator of the frobnicator.")),
+                        SyntheticEarm.Row("ECSS-Y-ST-50C", "4.11a", "Y_511", "The WBS is on the blue wall of the old, dry, round and clean cellar."),
+                        .. Enumerable.Range(1, 30).Select(number =>
+                            SyntheticEarm.Row("ECSS-Y-ST-60C", $"4.{number}a", $"Y_6{number:00}", $"The WBS has part {number}.")),
+                        SyntheticEarm.Row("ECSS-Y-ST-70C", "4.1a", "Y_701", "The cradle test meeting (CTM) is short."),
+                        SyntheticEarm.Row("ECSS-Y-ST-71C", "4.1a", "Y_711", "A cradle test meeting is dull."),
+                        .. Enumerable.Range(1, 12).Select(number =>
+                            SyntheticEarm.Row("ECSS-Y-ST-72C", $"4.{number}a", $"Y_72{number:00}", "The test of the test is a test.")),
                     ])
                 .DataSheet(
                     "Superseded",
@@ -167,6 +176,32 @@ namespace StandardsSage.Knowledge.Tests
             var answer = this.query.FindStandards(topic, branch: "X", limit: limit).Value!;
 
             Assert.That((answer.Coverage, string.Join(' ', answer.Unmatched)), Is.EqualTo((coverage, unmatched)));
+        }
+
+        [Test]
+        public void A_word_beyond_the_best_requirements_of_a_standard_is_not_missing()
+        {
+            var answer = this.query.FindStandards("frobnicator WBS", discipline: "Y-50").Value!;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(answer.Standards.Single().Matched, Is.EqualTo(new[] { "frobnicator", "WBS" }));
+                Assert.That(answer.Standards.Single().Clauses.Select(clause => clause.Number), Has.None.EqualTo("4.11"), "it is not among the best");
+                Assert.That((answer.Coverage, answer.Unmatched.Count), Is.EqualTo(((SearchCoverage?)null, 0)));
+            });
+        }
+
+        [Test]
+        public void An_abbreviation_finds_what_has_it_in_full_and_not_what_has_one_word_of_it()
+        {
+            var answer = this.query.FindStandards("CTM").Value!;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(answer.Standards.Select(standard => standard.Standard), Is.EqualTo(new[] { "ECSS-Y-ST-70C", "ECSS-Y-ST-71C" }), "not the one that is only about a test");
+                Assert.That(answer.Standards.Select(standard => standard.Matched.Single()), Has.All.EqualTo("CTM"));
+                Assert.That((answer.Total, answer.Coverage), Is.EqualTo((2, (SearchCoverage?)null)));
+            });
         }
 
         [Test]

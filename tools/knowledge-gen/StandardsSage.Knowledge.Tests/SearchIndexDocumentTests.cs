@@ -67,7 +67,36 @@ namespace StandardsSage.Knowledge.Tests
                     [.. Enumerable.Repeat("The gizmo is blue.", 12), .. Enumerable.Repeat("The lever is long.", 100)]),
                 Is.EqualTo(new[] { "ECSS-X-ST-11C", "ECSS-X-ST-10C" }));
 
-        private static IReadOnlyList<string> RankedStandards(string question, params string[][] standards)
+        [Test]
+        public void A_small_standard_that_mentions_a_topic_once_is_behind_one_that_often_writes_about_it() =>
+            Assert.That(
+                RankedStandards(
+                    "gizmo",
+                    ["The gizmo is blue.", .. Enumerable.Repeat("The lever is long.", 7)],
+                    [.. Enumerable.Repeat("The gizmo is on the blue wall of the old and dry cellar.", 8)]),
+                Is.EqualTo(new[] { "ECSS-X-ST-11C", "ECSS-X-ST-10C" }));
+
+        [Test]
+        public void The_ten_best_requirements_of_a_standard_are_given_and_all_words_it_has()
+        {
+            // The lever is common elsewhere, so the one requirement that names it is not among the ten.
+            var found = RankStandards(
+                "lever gizmo door",
+                [.. Enumerable.Repeat("The gizmo of the gizmo.", 12), "The lever is on the blue wall of the old and dry cellar."],
+                [.. Enumerable.Repeat("The lever is long.", 40)]).Single(each => each.Standard.Designation == "ECSS-X-ST-10C");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(found.Best.Select(document => document.Id), Is.EqualTo(Enumerable.Range(0, 10).Select(number => $"X_0_{number}")));
+                Assert.That(found.Matched, Is.EqualTo(new[] { "lever", "gizmo" }), "in the order of the question");
+            });
+        }
+
+        private static IReadOnlyList<string> RankedStandards(string question, params string[][] standards) =>
+            [.. RankStandards(question, standards).Select(found => found.Standard.Designation)];
+
+        private static IReadOnlyList<(IndexedStandard Standard, IReadOnlyList<IndexedDocument> Best, IReadOnlyList<string> Matched)> RankStandards(
+            string question, params string[][] standards)
         {
             // Every requirement has a clause of its own, so that no clause counts for another requirement.
             var documents = standards.Select((texts, index) => new RequirementsDocument
@@ -78,11 +107,10 @@ namespace StandardsSage.Knowledge.Tests
                 Clauses = [],
                 Requirements = [.. texts.Select((text, number) => SyntheticRecord.Of($"X_{index}_{number}", text, $"{number + 1}"))],
             });
-            var weights = Tokenizer.Terms(question).ToDictionary(term => term.Value, _ => 1.0);
             var index = SearchIndexDocument.Build(
                 "ecss-2026-02-03", documents.Select(document => ((string?)null, document, (TablesDocument?)null, (DefinitionsDocument?)null)));
 
-            return [.. index.RankStandards(weights, _ => true).Select(found => found.Standard.Designation)];
+            return index.RankStandards(new SearchQuestion(question, index.Abbreviations), _ => true);
         }
 
         private static IReadOnlyList<string> Ranked(string question, IReadOnlyList<ClauseTitle> titles, params (string Clause, string Text)[] requirements)

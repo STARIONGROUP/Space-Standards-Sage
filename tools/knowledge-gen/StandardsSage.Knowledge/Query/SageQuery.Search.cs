@@ -161,7 +161,7 @@ namespace StandardsSage.Knowledge.Query
         /// <param name="step">Where to look: 1 for the one after it, -1 for the one before it.</param>
         /// <returns>
         /// The number, or the source's own identifier when that number is not its own; <c>null</c> when there is none in the same
-        /// clause. The placeholder of a deleted requirement is passed over.
+        /// clause. The placeholder of a deleted requirement is passed over, and so is a requirement of which the clause is not known.
         /// </returns>
         private static string? NeighbourOf(IReadOnlyList<RequirementRecord> requirements, int position, int step)
         {
@@ -171,15 +171,17 @@ namespace StandardsSage.Knowledge.Query
             {
                 var record = requirements[index];
 
+                if (record.Clause is null || record.Kind == RequirementKind.Deleted)
+                {
+                    continue;
+                }
+
                 if (record.Clause != clause)
                 {
                     return null;
                 }
 
-                if (record.Kind != RequirementKind.Deleted)
-                {
-                    return IsNamedByNumber(record, requirements) ? record.Number : record.SourceId;
-                }
+                return IsNamedByNumber(record, requirements) ? record.Number : record.SourceId;
             }
 
             return null;

@@ -76,6 +76,10 @@ namespace StandardsSage.Knowledge.Tests
         [TestCase("X_03", "5.1a", "X_04", Description = "the number of the next one is that of this one too")]
         [TestCase("X_04", "5.1b", null, Description = "the next one is in no clause")]
         [TestCase("X_05", null, null, Description = "it is in no clause itself")]
+        [TestCase("10.1a", null, "10.1b", Description = "the placeholder between them has no number")]
+        [TestCase("10.1b", "10.1a", null)]
+        [TestCase("10.2a", null, "10.2b", Description = "the clause of the one between them is not known")]
+        [TestCase("10.2b", "10.2a", null)]
         public void A_hit_names_the_requirements_beside_it_in_its_clause(string requirement, string? previous, string? next)
         {
             var hits = this.query.Search("frobnicator gizmo paint cellar door", limit: SageQuery.MaximumHits).Value!.Hits;
@@ -387,6 +391,12 @@ namespace StandardsSage.Knowledge.Tests
                         Row("9.2a", "X_92", "The cellar is dark."),
                         Row("9.2b", "X_93", "The paint is blue."),
                         Row("9.2c", "X_94", "The door is open."),
+                        Row("10.1a", "X_101", "The door is flat."),
+                        Row(null, "X_102", "<<deleted>>"),
+                        Row("10.1b", "X_103", "The door is thin."),
+                        Row("10.2a", "X_104", "The door is old."),
+                        Row(null, "X_105", "The roof is new."),
+                        Row("10.2b", "X_106", "The door is clean."),
                         .. Enumerable.Range(1, 12).Select(number => Row($"7.{number}a", $"X_7_{number}", $"The gizmo has step {number}.")),
                         SyntheticEarm.Row("ECSS-Y-ST-20C", "5.1a", "Y_01", "The gizmo is square."),
                     ])
