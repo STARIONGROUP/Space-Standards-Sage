@@ -43,16 +43,7 @@ namespace StandardsSage.Knowledge.Query
 
             if (older == newer)
             {
-                var others = manifest.GetIds().Where(id => id.Body == older.Body && id != older).Select(id => id.ToString()).ToList();
-
-                return QueryResult<EditionComparison>.Missed(
-                    new Miss(
-                        MissReason.Edition,
-                        others.Count == 0
-                            ? $"{older} is the only {older.Body.ToUpperInvariant()} edition installed, so there is nothing to compare it with."
-                            : $"Both sides are edition {older}. Name another one. Also installed: {string.Join(", ", others)}.",
-                        others),
-                    null);
+                return QueryResult<EditionComparison>.Missed(SameEdition(manifest, older), null);
             }
 
             RequireOrder(older, newer);
@@ -75,6 +66,22 @@ namespace StandardsSage.Knowledge.Query
                     Items = items,
                 },
                 this.Ground(GroundingTier.Derived, newer, this.layout.Standards(newer)));
+        }
+
+        /// <summary>Says that both sides are the same edition.</summary>
+        /// <param name="manifest">What is installed.</param>
+        /// <param name="edition">The edition.</param>
+        /// <returns>The miss, with the other editions of its body.</returns>
+        private static Miss SameEdition(EditionManifest manifest, EditionId edition)
+        {
+            var others = manifest.GetIds().Where(id => id.Body == edition.Body && id != edition).Select(id => id.ToString()).ToList();
+
+            return new Miss(
+                MissReason.Edition,
+                others.Count == 0
+                    ? $"{edition} is the only {edition.Body.ToUpperInvariant()} edition installed, so there is nothing to compare it with."
+                    : $"Both sides are edition {edition}. Name another one. Also installed: {string.Join(", ", others)}.",
+                others);
         }
 
         /// <summary>

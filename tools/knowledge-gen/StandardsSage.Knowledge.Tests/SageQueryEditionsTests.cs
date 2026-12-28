@@ -110,6 +110,35 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         [Test]
+        public void Identifiers_that_moved_between_the_editions_do_not_count_between_two_revisions()
+        {
+            var answer = this.query.Compare("ECSS-X-ST-95", fromEdition: Older).Value!;
+            var item = answer.Items.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((answer.From, answer.To, answer.Unchanged), Is.EqualTo(("ECSS-X-ST-95C", "ECSS-X-ST-95C-Rev.1", 2)));
+                Assert.That(
+                    (item.From?.SourceId, item.To?.SourceId, item.Differences.Single(), item.PairedBy),
+                    Is.EqualTo(("M_03", "M_02", RequirementDifference.Text, RequirementPairing.Wording)));
+                Assert.That(answer.Warnings.Single(), Does.StartWith("3 requirements have another identifier in the newer revision"));
+            });
+        }
+
+        [Test]
+        public void Without_the_older_revision_in_the_newer_edition_a_warning_says_that_identifiers_can_have_moved()
+        {
+            var answer = this.query.Compare("ECSS-X-ST-97", fromEdition: Older).Value!;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(answer.Items.Single().PairedBy, Is.EqualTo(RequirementPairing.SourceId));
+                Assert.That(answer.Warnings.Single(), Does.Contain($"edition {Newer} does not hold ECSS-X-ST-97C to see"));
+                Assert.That(this.query.Compare("ECSS-X-ST-20", fromEdition: Older).Value!.Warnings, Is.Empty, "it holds that one");
+            });
+        }
+
+        [Test]
         public void A_revision_that_only_the_newer_edition_has_is_named_as_between()
         {
             var answer = this.query.Compare("ECSS-X-ST-85", fromEdition: Older).Value!;
@@ -139,11 +168,17 @@ namespace StandardsSage.Knowledge.Tests
             Assert.That(this.query.Compare("ECSS-X-ST-20C", fromEdition: " ").Value?.FromEdition, Is.EqualTo(Newer));
 
         [Test]
-        public void The_older_edition_given_twice_is_one_edition()
+        public void The_same_edition_on_both_sides_needs_two_revisions()
         {
-            var answer = this.query.Compare("ECSS-X-ST-20C", edition: Newer, fromEdition: Newer).Value!;
+            var misses = new[] { this.query.Compare("ECSS-X-ST-20C", fromEdition: Newer).Miss!, this.query.Compare(Same, " ", fromEdition: Newer).Miss! };
+            var answer = this.query.Compare("ECSS-X-ST-20C", "ECSS-X-ST-20C Rev.1", fromEdition: Newer).Value!;
 
-            Assert.That((answer.FromEdition, answer.To), Is.EqualTo((Newer, "ECSS-X-ST-20C-Rev.1")), "then it is the revision in force");
+            Assert.Multiple(() =>
+            {
+                Assert.That(misses.Select(miss => (miss.Reason, miss.Suggestions.Single())), Has.All.EqualTo((MissReason.Edition, Older)));
+                Assert.That(misses.Select(miss => miss.Message), Has.All.StartsWith($"Both sides are edition {Newer}."));
+                Assert.That((answer.FromEdition, answer.ToEdition, answer.To), Is.EqualTo((Newer, Newer, "ECSS-X-ST-20C-Rev.1")));
+            });
         }
 
         [Test]
@@ -168,12 +203,14 @@ namespace StandardsSage.Knowledge.Tests
 
             Assert.Multiple(() =>
             {
-                Assert.That((answer.FromEdition, answer.ToEdition, answer.Total, answer.Unchanged), Is.EqualTo((Older, Newer, 11, 2)));
+                Assert.That((answer.FromEdition, answer.ToEdition, answer.Total, answer.Unchanged), Is.EqualTo((Older, Newer, 17, 2)));
                 Assert.That(
                     answer.Items.Select(item => $"{item.Designation} {string.Join('+', item.Differences)} {item.FromStatus}>{item.ToStatus} {item.SupersededBy}"),
                     Is.EqualTo(new[]
                     {
                         "ECSS-X-ST-10C Requirements Active>Active ",
+                        "ECSS-X-ST-11C Requirements Active>Active ",
+                        "ECSS-X-ST-12C Requirements Active>Active ",
                         "ECSS-X-ST-20C Status Active>Superseded ECSS-X-ST-20C-Rev.1",
                         "ECSS-X-ST-20C-Rev.1 Added >Active ",
                         "ECSS-X-ST-40C Removed Active> ",
@@ -184,10 +221,18 @@ namespace StandardsSage.Knowledge.Tests
                         "ECSS-X-ST-85C-Rev.1 Added >Superseded ECSS-X-ST-85C-Rev.2",
                         "ECSS-X-ST-85C-Rev.2 Added >Active ",
                         "ECSS-X-ST-90C Requirements Active>Active ",
+                        "ECSS-X-ST-95C Status Active>Superseded ECSS-X-ST-95C-Rev.1",
+                        "ECSS-X-ST-95C-Rev.1 Added >Active ",
+                        "ECSS-X-ST-97C Removed Active> ",
+                        "ECSS-X-ST-97C-Rev.1 Added >Active ",
                     }));
                 Assert.That(
                     answer.Items.Select(item => item.Requirements).OfType<RequirementCounts>(),
-                    Is.EqualTo(new RequirementCounts[] { new(2, 1, 1, 3), new(0, 0, 0, 1), new(0, 0, 0, 1), new(0, 0, 1, 0), new(0, 0, 0, 1) }));
+                    Is.EqualTo(new RequirementCounts[]
+                    {
+                        new(2, 1, 1, 3), new(1, 0, 0, 0), new(0, 1, 0, 0), new(0, 0, 0, 1), new(0, 0, 0, 1), new(0, 0, 1, 0), new(0, 0, 0, 1),
+                    }),
+                    "one more or one less at the end counts too");
                 Assert.That(
                     answer.Items.Where(item => item.Title is not null).Select(item => $"{item.Designation} {item.Title}"),
                     Is.EqualTo(new[] { "ECSS-X-ST-10C Gizmos", "ECSS-X-ST-40C Wibbles", "ECSS-X-ST-60C Cables" }),
@@ -262,7 +307,14 @@ namespace StandardsSage.Knowledge.Tests
             SyntheticEarm.Row("ECSS-X-ST-70C", "5.1a", "G_01", "The bolt is short.", "NOTE One."),
             SyntheticEarm.Row("ECSS-X-ST-80C", "5.1a", "H_01", "The chain is short."),
             SyntheticEarm.Row("ECSS-X-ST-85C", "5.1a", "I_01", "The plate is flat."),
-            SyntheticEarm.Row("ECSS-X-ST-90C", "5.1a", "J_01", "The wheel is round.", type: "Recommendation"));
+            SyntheticEarm.Row("ECSS-X-ST-90C", "5.1a", "J_01", "The wheel is round.", type: "Recommendation"),
+            SyntheticEarm.Row("ECSS-X-ST-11C", "5.1a", "K_01", "The tray is flat."),
+            SyntheticEarm.Row("ECSS-X-ST-12C", "5.1a", "L_01", "The tray is wide."),
+            SyntheticEarm.Row("ECSS-X-ST-12C", "5.1b", "L_02", "The tray is deep."),
+            SyntheticEarm.Row("ECSS-X-ST-95C", "5.1a", "M_01", "The panel is blue."),
+            SyntheticEarm.Row("ECSS-X-ST-95C", "5.1b", "M_02", "The panel is green."),
+            SyntheticEarm.Row("ECSS-X-ST-95C", "5.1c", "M_03", "The panel is red."),
+            SyntheticEarm.Row("ECSS-X-ST-97C", "5.1a", "N_01", "The table is low."));
 
         private static SyntheticEarm NewerCorpus() => new SyntheticEarm()
             .DataSheet(
@@ -282,14 +334,24 @@ namespace StandardsSage.Knowledge.Tests
                 SyntheticEarm.Row("ECSS-X-ST-70C", "5.1a", "G_01", "The bolt is short.", "NOTE Two."),
                 SyntheticEarm.Row("ECSS-X-ST-80C", "5.1b", "H_01", "The chain is short."),
                 SyntheticEarm.Row("ECSS-X-ST-85C Rev.2", "5.1a", "I_01", "The plate is flat."),
-                SyntheticEarm.Row("ECSS-X-ST-90C", "5.1a", "J_01", "The wheel is round."))
+                SyntheticEarm.Row("ECSS-X-ST-90C", "5.1a", "J_01", "The wheel is round."),
+                SyntheticEarm.Row("ECSS-X-ST-11C", "5.1a", "K_01", "The tray is flat."),
+                SyntheticEarm.Row("ECSS-X-ST-11C", "5.1b", "K_02", "The tray is heavy."),
+                SyntheticEarm.Row("ECSS-X-ST-12C", "5.1a", "L_01", "The tray is wide."),
+                SyntheticEarm.Row("ECSS-X-ST-95C Rev.1", "5.1a", "M_00", "The panel is blue."),
+                SyntheticEarm.Row("ECSS-X-ST-95C Rev.1", "5.1b", "M_01", "The panel is green."),
+                SyntheticEarm.Row("ECSS-X-ST-95C Rev.1", "5.1c", "M_02", "The panel is yellow.", change: "Normative Change"),
+                SyntheticEarm.Row("ECSS-X-ST-97C Rev.1", "5.1a", "N_01", "The table is high.", change: "Normative Change"))
             .DataSheet(
                 "Superseded",
                 SyntheticEarm.Row("ECSS-X-ST-20C", "5.1a", "B_01", "The crate is as in Table 5-1.", project: "ECSS - Superseded v1.0"),
                 SyntheticEarm.Row("ECSS-X-ST-20C", "5.1b", "B_02", "The ladder is as in Table 5-2.", project: "ECSS - Superseded v1.0"),
                 SyntheticEarm.Row("ECSS-X-ST-60C", "5.1a", "F_01", "The cable is thick.", project: "ECSS - Superseded v1.0"),
                 SyntheticEarm.Row("ECSS-X-ST-85C", "5.1a", "I_01", "The plate is flat.", project: "ECSS - Superseded v1.0"),
-                SyntheticEarm.Row("ECSS-X-ST-85C Rev.1", "5.1a", "I_01", "The plate is flat.", project: "ECSS - Superseded v1.0"));
+                SyntheticEarm.Row("ECSS-X-ST-85C Rev.1", "5.1a", "I_01", "The plate is flat.", project: "ECSS - Superseded v1.0"),
+                SyntheticEarm.Row("ECSS-X-ST-95C", "5.1a", "M_00", "The panel is blue.", project: "ECSS - Superseded v1.0"),
+                SyntheticEarm.Row("ECSS-X-ST-95C", "5.1b", "M_01", "The panel is green.", project: "ECSS - Superseded v1.0"),
+                SyntheticEarm.Row("ECSS-X-ST-95C", "5.1c", "M_02", "The panel is red.", project: "ECSS - Superseded v1.0"));
 
         /// <summary>
         /// Adds what an import of Word files adds: a title in each edition, and in the newer one a glossary, which has no requirements.

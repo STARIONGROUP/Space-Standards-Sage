@@ -203,6 +203,33 @@ namespace StandardsSage.Knowledge.Tests
                 Is.EqualTo(new[] { "X_00=-", "X_04=X_04", "-=X_09", "X_01=X_01", "X_02=-", "X_03=-" }));
 
         [Test]
+        public void Between_two_revisions_of_two_editions_the_identifiers_of_the_newer_edition_count()
+        {
+            var older = new[] { Of("X_01", "5.1a", "The gizmo is blue."), Of("X_02", "5.1b", "The gizmo is green."), Of("X_03", "5.1c", "The gizmo is red.") };
+            var through = new[] { Of("X_00", "5.1a", "The gizmo is blue."), Of("X_01", "5.1b", "The gizmo is green."), Of("X_03", "5.1c", "The gizmo is red.") };
+            var newer = new[] { Of("X_00", "5.1a", "The gizmo is blue."), Of("X_01", "6.1a", "Every chair stands."), Of("X_03", "6.1b", "A hinge has two halves.") };
+
+            Assert.That(
+                Paired(older, newer, through: through),
+                Is.EqualTo(new[] { "X_01=X_00 Wording", "X_02=X_01 Wording", "X_03=X_03 SourceId" }),
+                "another identifier was found by the wording, whatever the newer revision says");
+        }
+
+        [Test]
+        public void An_identifier_that_another_requirement_has_in_the_newer_edition_does_not_count()
+        {
+            var other = Of("X_01", "5.1b", "Every chair stands.");
+
+            Assert.That(Paired([Of("X_01", "5.1a", Long)], [other], through: [other]), Is.EqualTo(new[] { "X_01=- ", "-=X_01 " }));
+        }
+
+        [Test]
+        public void A_requirement_that_the_newer_edition_lacks_in_the_older_revision_keeps_its_identifier() =>
+            Assert.That(
+                Paired([Of("X_01", "5.1a", Long)], [Of("X_01", "6.1a", "Every chair stands.")], through: [Of("X_02", "5.1b", "A hinge has two halves.")]),
+                Is.EqualTo(new[] { "X_01=X_01 SourceId" }));
+
+        [Test]
         public void A_note_counts_the_same_within_the_text_and_beside_it()
         {
             var within = Of("X_01", "5.1a", "The gizmo is blue. NOTE  A dark one.");
@@ -212,8 +239,11 @@ namespace StandardsSage.Knowledge.Tests
         }
 
         private static List<string> Paired(
-            IReadOnlyList<RequirementRecord> from, IReadOnlyList<RequirementRecord> to, bool isOneRevision = false) =>
-            [.. RequirementPair.Of(from, to, isOneRevision).Select(pair => $"{pair.From?.SourceId ?? "-"}={pair.To?.SourceId ?? "-"} {pair.PairedBy}")];
+            IReadOnlyList<RequirementRecord> from,
+            IReadOnlyList<RequirementRecord> to,
+            bool isOneRevision = false,
+            IReadOnlyList<RequirementRecord>? through = null) =>
+            [.. RequirementPair.Of(from, to, isOneRevision, through).Select(pair => $"{pair.From?.SourceId ?? "-"}={pair.To?.SourceId ?? "-"} {pair.PairedBy}")];
 
         private static RequirementRecord Of(
             string id, string? number, string text, RequirementChange? change = null, RequirementKind kind = RequirementKind.Requirement) =>

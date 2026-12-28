@@ -34,7 +34,8 @@ namespace StandardsSage.Knowledge.Query
         /// blank for the same one.
         /// </param>
         /// <returns>
-        /// The page. It is a miss when one of the editions or revisions is not there, when both sides are the same one, or when the
+        /// The page. It is a miss when one of the editions or revisions is not there, when both sides are the same one, when
+        /// <paramref name="fromEdition"/> is the same as <paramref name="edition"/> and there is no <paramref name="to"/>, or when the
         /// cursor is of another comparison.
         /// </returns>
         /// <exception cref="ArgumentException">
@@ -50,9 +51,16 @@ namespace StandardsSage.Knowledge.Query
 
             return this.InStandard(from, null, null, string.IsNullOrWhiteSpace(fromEdition) ? edition : fromEdition, older =>
             {
-                if (!TryEdition(this.Manifest(), edition, older.Source.Body, out var other, out var miss))
+                var manifest = this.Manifest();
+
+                if (!TryEdition(manifest, edition, older.Source.Body, out var other, out var miss))
                 {
                     return QueryResult<ComparisonAnswer>.Missed(miss, null);
+                }
+
+                if (other == older.Edition && !string.IsNullOrWhiteSpace(fromEdition) && string.IsNullOrWhiteSpace(to))
+                {
+                    return QueryResult<ComparisonAnswer>.Missed(SameEdition(manifest, other), null);
                 }
 
                 var usual = other == older.Edition ? older.Standard.Standard : from;
@@ -188,7 +196,8 @@ namespace StandardsSage.Knowledge.Query
                 return QueryResult<ComparisonAnswer>.Missed(NothingToCompare(newer, others), grounding);
             }
 
-            var pairs = RequirementPair.Of(this.RequirementsOf(older), this.RequirementsOf(newer), isOneRevision);
+            var isTraceable = this.TryThrough(older, newer, out var through);
+            var pairs = RequirementPair.Of(this.RequirementsOf(older), this.RequirementsOf(newer), isOneRevision, through);
             var compared = pairs.Select(pair => (Pair: pair, Differences: DifferencesOf(pair, isOneRevision))).ToList();
             var all = compared.Where(entry => entry.Differences.Count > 0).ToList();
             var counts = RequirementCounts.Of(all.Select(entry => entry.Differences));
@@ -227,7 +236,7 @@ namespace StandardsSage.Knowledge.Query
                     Position = page.Count == 0 ? 0 : start + 1,
                     Items = page,
                     NextCursor = next < all.Count ? CursorAt(next, list, items) : null,
-                    Warnings = [.. Supersession(newer), .. Between(older, newer, others), .. Doubts(pairs, isOneRevision ? "edition" : "revision")],
+                    Warnings = [.. Supersession(newer), .. Between(older, newer, others), .. Untraceable(older, newer, isTraceable), .. Doubts(pairs, isOneRevision ? "edition" : "revision")],
                     Copyright = newer.Source.Copyright,
                 },
                 grounding);
@@ -262,6 +271,21 @@ namespace StandardsSage.Knowledge.Query
             }
         }
 
+        /// <summary>Warns when the newer edition cannot tell whether identifiers moved.</summary>
+        /// <param name="older">The older side.</param>
+        /// <param name="newer">The newer side.</param>
+        /// <param name="isTraceable">Whether it can tell.</param>
+        /// <returns>The warning, if there is one.</returns>
+        private static IEnumerable<string> Untraceable(Located older, Located newer, bool isTraceable)
+        {
+            if (!isTraceable)
+            {
+                yield return $"A newer edition can give an identifier to another requirement, and edition {newer.Edition} does not hold "
+                    + $"{older.Designation.ToCitation()} to see whether it did. Two sides with the same identifier and quite another text can be "
+                    + "different requirements.";
+            }
+        }
+
         /// <summary>Warns about what cannot be compared with certainty.</summary>
         /// <param name="pairs">The requirements of both sides.</param>
         /// <param name="side">What the sides are: revisions or editions.</param>
@@ -290,6 +314,27 @@ namespace StandardsSage.Knowledge.Query
             }
 
             static bool IsEmpty(RequirementRecord? record) => record?.Flags.Contains(RequirementFlag.NoText) == true;
+        }
+
+        /// <summary>
+        /// Looks for the older revision in the edition of the newer side, which tells what became of the identifiers between the two
+        /// editions.
+        /// </summary>
+        /// <param name="older">The older side.</param>
+        /// <param name="newer">The newer side.</param>
+        /// <param name="through">
+        /// Its requirements there; <c>null</c> when both sides are of one edition or one revision, so that it is not needed, or when
+        /// it is not there.
+        /// </param>
+        /// <returns><c>false</c> when it is not there, which is only possible when it is needed.</returns>
+        private bool TryThrough(Located older, Located newer, out IReadOnlyList<RequirementRecord>? through)
+        {
+            var isNeeded = older.Edition != newer.Edition && older.Designation != newer.Designation;
+            var isThere = newer.All.Any(record => record.Designation == older.Standard.Designation);
+
+            through = isNeeded && isThere ? this.RequirementsOf(newer.Edition, older.Designation) : null;
+
+            return isThere;
         }
 
         /// <summary>Gives a requirement as one of the revisions has it.</summary>

@@ -82,7 +82,7 @@ The search matches words, not meaning.
 2. `differences` is what Sage finds in the texts, and `change` is what the standard says of itself. Where they
    disagree, give both. With `marked-only` nothing differs in the words: look at the tables the
    requirement refers to, and when `change` is `deleted`, say that the text is still there.
-3. When `pairedBy` is `wording`, the standard gave the requirement another identifier. Say that they seem to
+3. When `pairedBy` is `wording`, the source gave the requirement another identifier. Say that they seem to
    be the same requirement. When a requirement counts as removed, look whether a similar one was added.
 4. It does not compare tables, figures and definitions. Say so when the user asks for every change.
 

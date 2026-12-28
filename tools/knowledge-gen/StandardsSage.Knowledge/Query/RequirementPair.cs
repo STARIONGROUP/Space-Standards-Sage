@@ -36,32 +36,33 @@ namespace StandardsSage.Knowledge.Query
         /// some identifiers again for another requirement, which it then marks as created. What the identifiers leave over is
         /// therefore paired by wording. In one revision the mark does not help, since it is about the revision before. There a
         /// requirement with the same number and the same words comes first, whatever its identifier, and an identifier that has
-        /// another number and another wording is used again.
+        /// another number and another wording is used again. Between two revisions of two editions, the identifiers of the older
+        /// side are first told in those of the newer edition.
         /// </remarks>
         /// <param name="from">The requirements of the older side, in its order.</param>
         /// <param name="to">The requirements of the newer side, in its order.</param>
         /// <param name="isOneRevision">Whether both sides are the same revision, of two editions.</param>
+        /// <param name="through">
+        /// The requirements of the older revision as the edition of the newer side has them; <c>null</c> when both sides are of one
+        /// edition or one revision, or when that edition does not have it.
+        /// </param>
         /// <returns>
         /// Every requirement of both, each once, in the order of the newer revision. One that only the older revision has comes
         /// after the one it followed there.
         /// </returns>
         public static IReadOnlyList<RequirementPair> Of(
-            IReadOnlyList<RequirementRecord> from, IReadOnlyList<RequirementRecord> to, bool isOneRevision = false)
+            IReadOnlyList<RequirementRecord> from,
+            IReadOnlyList<RequirementRecord> to,
+            bool isOneRevision = false,
+            IReadOnlyList<RequirementRecord>? through = null)
         {
             ArgumentNullException.ThrowIfNull(from);
             ArgumentNullException.ThrowIfNull(to);
 
             var older = from.Select(record => new Worded(record)).ToArray();
             var newer = to.Select(record => new Worded(record)).ToArray();
-            var pairs = new Pairs();
-
-            if (isOneRevision)
-            {
-                PairUnchanged(older, newer, pairs);
-            }
-
-            PairByIdentifier(older, newer, isOneRevision, pairs);
-            PairByWording(older, newer, pairs);
+            var identifiers = through is null ? [.. from.Select(record => record.SourceId)] : IdentifiersIn(through, older);
+            var pairs = PairsOf(older, newer, identifiers, isOneRevision);
 
             var ordered = newer
                 .Select((record, index) => (After: index, Order: -1, Pair: pairs.Older.TryGetValue(index, out var mate)
@@ -96,6 +97,48 @@ namespace StandardsSage.Knowledge.Query
             ArgumentNullException.ThrowIfNull(record);
 
             return TextForm.Comparison(string.Join(' ', record.Notes.Prepend(record.Text)));
+        }
+
+        /// <summary>Gives the identifiers that the requirements of a revision have in a newer edition of it.</summary>
+        /// <param name="through">The requirements of the revision in the newer edition.</param>
+        /// <param name="older">Those in the older edition.</param>
+        /// <returns>
+        /// The identifier of each. One that the newer edition lacks keeps its own, unless another requirement has that there: then
+        /// it has none, which is an empty string.
+        /// </returns>
+        private static string[] IdentifiersIn(IReadOnlyList<RequirementRecord> through, Worded[] older)
+        {
+            var own = Array.ConvertAll(older, record => record.Record.SourceId);
+            var pairs = PairsOf(older, [.. through.Select(record => new Worded(record))], own, isOneRevision: true);
+            var taken = through.Select(record => record.SourceId).ToHashSet(StringComparer.Ordinal);
+
+            return [.. own.Select((identifier, index) => (pairs.Newer.TryGetValue(index, out var mate), taken.Contains(identifier)) switch
+            {
+                (true, _) => through[mate].SourceId,
+                (false, true) => string.Empty,
+                _ => identifier,
+            })];
+        }
+
+        /// <summary>Finds which requirements of both sides are the same.</summary>
+        /// <param name="older">The requirements of the older side.</param>
+        /// <param name="newer">Those of the newer side.</param>
+        /// <param name="identifiers">The identifiers to look for in the newer side, one for each requirement of the older one.</param>
+        /// <param name="isOneRevision">Whether both sides are the same revision.</param>
+        /// <returns>The pairs.</returns>
+        private static Pairs PairsOf(Worded[] older, Worded[] newer, string[] identifiers, bool isOneRevision)
+        {
+            var pairs = new Pairs();
+
+            if (isOneRevision)
+            {
+                PairUnchanged(older, newer, pairs);
+            }
+
+            PairByIdentifier(older, newer, identifiers, isOneRevision, pairs);
+            PairByWording(older, newer, pairs);
+
+            return pairs;
         }
 
         /// <summary>
@@ -135,23 +178,27 @@ namespace StandardsSage.Knowledge.Query
             }
         }
 
-        /// <summary>Pairs the requirements that have the same identifier.</summary>
+        /// <summary>
+        /// Pairs the requirements that have the same identifier. When that is not the one the older side has itself, it was found by
+        /// the wording, and so is the pair.
+        /// </summary>
         /// <param name="older">The requirements of the older revision.</param>
         /// <param name="newer">Those of the newer revision.</param>
+        /// <param name="identifiers">The identifiers to look for, one for each of the older ones.</param>
         /// <param name="isOneRevision">Whether both sides are the same revision.</param>
         /// <param name="pairs">The pairs there are, where these are added.</param>
-        private static void PairByIdentifier(Worded[] older, Worded[] newer, bool isOneRevision, Pairs pairs)
+        private static void PairByIdentifier(Worded[] older, Worded[] newer, string[] identifiers, bool isOneRevision, Pairs pairs)
         {
             var positions = newer.Index().ToLookup(entry => entry.Item.Record.SourceId, entry => entry.Index, StringComparer.Ordinal);
 
             for (var index = 0; index < older.Length; index++)
             {
                 var record = older[index];
-                var mate = positions[record.Record.SourceId].Where(position => !pairs.Older.ContainsKey(position)).Select(position => (int?)position).FirstOrDefault();
+                var mate = positions[identifiers[index]].Where(position => !pairs.Older.ContainsKey(position)).Select(position => (int?)position).FirstOrDefault();
 
                 if (mate is { } found && !pairs.Newer.ContainsKey(index) && !IsUsedAgain(record, newer[found], isOneRevision))
                 {
-                    pairs.Add(index, found, RequirementPairing.SourceId);
+                    pairs.Add(index, found, identifiers[index] == record.Record.SourceId ? RequirementPairing.SourceId : RequirementPairing.Wording);
                 }
             }
         }

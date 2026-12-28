@@ -180,7 +180,8 @@ namespace StandardsSage.Knowledge.Query
         /// blank for the same one.
         /// </param>
         /// <returns>
-        /// The page. It is a miss when one of the editions or revisions is not there, when both sides are the same one, or when the
+        /// The page. It is a miss when one of the editions or revisions is not there, when both sides are the same one, when
+        /// <paramref name="fromEdition"/> is the same as <paramref name="edition"/> and there is no <paramref name="to"/>, or when the
         /// cursor is of another comparison.
         /// </returns>
         /// <exception cref="ArgumentException">
