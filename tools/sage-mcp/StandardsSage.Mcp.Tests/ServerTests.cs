@@ -395,6 +395,50 @@ namespace StandardsSage.Mcp.Tests
         }
 
         [Test]
+        public async Task An_edition_that_is_offered_can_be_installed_without_a_file()
+        {
+            const string Export = "EARM_ECSS_export(DOORS-v1.1_2Jan2031).xlsx";
+            using var site = new FakeSite();
+            site.List(Export).Publish(Export, new FileInfo(this.workbook));
+            await using var fresh = await InMemoryServer.StartAsync(this.workspace.CreateSubdirectory("fresh"), configure: site.Register);
+
+            var before = (await fresh.AskAsync("standardssage_editions", new { })).GetProperty("bodies")[0];
+            var refused = await fresh.CallAsync("standardssage_install", new { acceptLicence = false, edition = Edition });
+            var asked = site.Requests.Count;
+            var installed = await fresh.AskAsync("standardssage_install", new { acceptLicence = true, file = " ", edition = Edition });
+            var after = (await fresh.AskAsync("standardssage_editions", new { })).GetProperty("bodies")[0];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((before.GetProperty("body").GetString(), before.GetProperty("newer").GetString()), Is.EqualTo(("ecss", Edition)));
+                Assert.That(before.GetProperty("offered")[0].GetProperty("fileName").GetString(), Is.EqualTo(Export));
+                Assert.That(before.GetProperty("warnings").GetArrayLength(), Is.Zero);
+                Assert.That((refused.IsError, asked), Is.EqualTo((true, 1)), "only the page was asked for");
+                Assert.That(refused.Text, Does.Contain("licence"));
+                Assert.That(installed.GetProperty("edition").GetProperty("source").GetProperty("verified").GetBoolean(), Is.False);
+                Assert.That(after.GetProperty("newer").ValueKind, Is.EqualTo(JsonValueKind.Null));
+                Assert.That(after.GetProperty("default").GetString(), Is.EqualTo(Edition));
+            });
+        }
+
+        [Test]
+        public async Task A_download_that_fails_is_an_error_that_gives_another_way()
+        {
+            using var site = new FakeSite();
+            await using var fresh = await InMemoryServer.StartAsync(this.workspace.CreateSubdirectory("offline"), configure: site.Register);
+
+            var known = await fresh.CallAsync("standardssage_install", new { acceptLicence = true });
+            var offered = (await fresh.AskAsync("standardssage_editions", new { })).GetProperty("bodies")[0];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(known.IsError, Is.True);
+                Assert.That(known.Text, Does.Contain("404").And.Contain("https://ecss.nl/earm/"));
+                Assert.That(offered.GetProperty("warnings")[0].GetString(), Does.Contain("there can be newer ones"));
+            });
+        }
+
+        [Test]
         public async Task An_install_needs_the_licence_a_full_path_and_an_edition()
         {
             var calls = new[]

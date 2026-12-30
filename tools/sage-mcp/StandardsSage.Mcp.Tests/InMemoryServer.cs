@@ -40,7 +40,7 @@ namespace StandardsSage.Mcp.Tests
 
         public McpClient Client { get; }
 
-        public static async Task<InMemoryServer> StartAsync(DirectoryInfo home, ILoggerProvider? log = null)
+        public static async Task<InMemoryServer> StartAsync(DirectoryInfo home, ILoggerProvider? log = null, Action<IServiceCollection>? configure = null)
         {
             var toServer = new Pipe();
             var toClient = new Pipe();
@@ -52,6 +52,8 @@ namespace StandardsSage.Mcp.Tests
             }
 
             services.AddSageMcp().WithStreamServerTransport(toServer.Reader.AsStream(), toClient.Writer.AsStream());
+
+            configure?.Invoke(services);
 
             var provider = services.BuildServiceProvider();
             var stop = new CancellationTokenSource();

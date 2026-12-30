@@ -3,6 +3,8 @@
 
 namespace StandardsSage.Knowledge.Sources
 {
+    using System;
+
     using StandardsSage.Knowledge.Editions;
 
     /// <summary>
@@ -10,6 +12,7 @@ namespace StandardsSage.Knowledge.Sources
     /// </summary>
     /// <param name="Edition">The edition.</param>
     /// <param name="FileName">The name of the file it is published as.</param>
+    /// <param name="Address">Where the file is.</param>
     /// <param name="Verified">Whether its content can be checked against a known hash.</param>
-    public sealed record EditionOffer(EditionId Edition, string FileName, bool Verified);
+    public sealed record EditionOffer(EditionId Edition, string FileName, Uri Address, bool Verified);
 }

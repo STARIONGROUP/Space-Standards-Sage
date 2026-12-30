@@ -53,7 +53,7 @@ namespace StandardsSage.Tools.Tests
 
             Assert.Multiple(() =>
             {
-                Assert.That(tools, Has.Count.EqualTo(13));
+                Assert.That(tools, Has.Count.EqualTo(14));
                 Assert.That(status.IsError, Is.Not.True);
             });
         }

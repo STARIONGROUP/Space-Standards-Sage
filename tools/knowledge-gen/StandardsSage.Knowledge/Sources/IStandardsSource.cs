@@ -4,7 +4,6 @@
 namespace StandardsSage.Knowledge.Sources
 {
     using System;
-    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -37,19 +36,23 @@ namespace StandardsSage.Knowledge.Sources
         /// <returns><c>true</c> when it is.</returns>
         bool Owns(string standardIdentifier);
 
-        /// <summary>Asks the body which editions it offers.</summary>
+        /// <summary>Asks the body which editions it offers. This uses the network.</summary>
         /// <param name="cancellationToken">Cancels the request.</param>
-        /// <returns>The editions, newest first.</returns>
-        Task<IReadOnlyList<EditionOffer>> DiscoverAsync(CancellationToken cancellationToken = default);
+        /// <returns>
+        /// The editions. When the body cannot be asked, they are those that are known without it, and a warning says why.
+        /// </returns>
+        Task<EditionOffers> DiscoverAsync(CancellationToken cancellationToken = default);
 
-        /// <summary>Downloads an edition into its sources folder.</summary>
-        /// <param name="edition">The edition.</param>
-        /// <param name="licenceAccepted">Whether the user accepted the body's licence for this download.</param>
-        /// <param name="cancellationToken">Cancels the download.</param>
+        /// <summary>Downloads an edition into its sources folder, replacing an earlier copy. This uses the network.</summary>
+        /// <param name="request">The edition and the licence acceptance.</param>
+        /// <param name="progress">Told how much is there.</param>
+        /// <param name="cancellationToken">Cancels the download, leaving an earlier copy as it was.</param>
         /// <returns>What to record in the manifest.</returns>
-        /// <exception cref="SourceRefusedException">The licence was not accepted, or the edition is not offered.</exception>
+        /// <exception cref="SourceRefusedException">
+        /// The licence was not accepted, the edition is not offered, or what comes in is not what was published.
+        /// </exception>
         Task<InstalledEdition> FetchAsync(
-            EditionId edition, bool licenceAccepted, CancellationToken cancellationToken = default);
+            FetchRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default);
 
         /// <summary>Copies a file the user already has into the edition's sources folder, replacing an earlier copy.</summary>
         /// <param name="request">The file, its edition and the licence acceptance.</param>

@@ -52,7 +52,7 @@ namespace StandardsSage.Tools.Commands
             /// <summary>Lets one report in at a time.</summary>
             private readonly Lock gate = new();
 
-            /// <summary>What moves from the start, since reading a file takes a while and reports nothing.</summary>
+            /// <summary>What moves from the start, since the start can take a while and reports nothing.</summary>
             private ProgressTask? start;
 
             /// <summary>Initializes a new instance of the <see cref="Reporter"/> class.</summary>
@@ -60,7 +60,7 @@ namespace StandardsSage.Tools.Commands
             public Reporter(ProgressContext context)
             {
                 this.context = context;
-                this.start = context.AddTask("reading").IsIndeterminate();
+                this.start = context.AddTask("starting").IsIndeterminate();
             }
 
             /// <summary>Moves the bar of an edition, and adds it when it is the first report of that edition.</summary>
@@ -76,7 +76,7 @@ namespace StandardsSage.Tools.Commands
                         this.bars[value.Step] = bar;
                     }
 
-                    bar.IsIndeterminate(false);
+                    bar.IsIndeterminate(value.Total == 0);
                     bar.MaxValue = Math.Max(value.Total, 1);
                     bar.Value = value.Done;
                     bar.Description = Markup.Escape($"{value.Step}: {value.Message}");

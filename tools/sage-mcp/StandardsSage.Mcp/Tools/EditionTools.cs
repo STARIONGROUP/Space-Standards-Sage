@@ -29,16 +29,22 @@ namespace StandardsSage.Mcp.Tools
         /// <summary>Changes what is installed.</summary>
         private readonly IEditionOperations operations;
 
+        /// <summary>Tells what is offered.</summary>
+        private readonly IEditionCheck check;
+
         /// <summary>Initializes a new instance of the <see cref="EditionTools"/> class.</summary>
         /// <param name="query">Tells what is installed.</param>
         /// <param name="operations">Changes what is installed.</param>
-        public EditionTools(ISageQuery query, IEditionOperations operations)
+        /// <param name="check">Tells what is offered.</param>
+        public EditionTools(ISageQuery query, IEditionOperations operations, IEditionCheck check)
         {
             ArgumentNullException.ThrowIfNull(query);
             ArgumentNullException.ThrowIfNull(operations);
+            ArgumentNullException.ThrowIfNull(check);
 
             this.query = query;
             this.operations = operations;
+            this.check = check;
         }
 
         /// <summary>Tells what is installed.</summary>
@@ -49,41 +55,55 @@ namespace StandardsSage.Mcp.Tools
             + "generated for it. Without any edition the other tools cannot answer: tell the user, and offer standardssage_install.")]
         public string Status() => Answer.Plain(this.query.Status);
 
+        /// <summary>Tells which editions are offered for download.</summary>
+        /// <param name="cancellationToken">Cancels the call; not an argument.</param>
+        /// <returns>The editions, beside those installed, as JSON.</returns>
+        [McpServerTool(Name = "standardssage_editions", Title = "Which editions are offered", ReadOnly = true, Idempotent = true, OpenWorld = true, Destructive = false)]
+        [Description(
+            "Asks the website of ECSS (https://ecss.nl/earm/) which editions it offers, and compares them with the installed ones. "
+            + "'newer' is the newest one offered, when it is newer than every installed one. With 'warnings' the site could not be read "
+            + "or understood, so there can be newer ones: say so. Uses the network, so only when the user asks what is offered or "
+            + "whether there is something newer.")]
+        public Task<string> Editions(CancellationToken cancellationToken = default) =>
+            Answer.OfAsync(() => this.check.RunAsync(cancellationToken));
+
         /// <summary>Installs an edition.</summary>
-        /// <param name="file">The file.</param>
         /// <param name="acceptLicence">Whether the user accepts the licence.</param>
-        /// <param name="edition">The edition the file holds.</param>
+        /// <param name="file">The file, for who has one.</param>
+        /// <param name="edition">The edition to download, or the one the file holds.</param>
         /// <param name="makeDefault">Whether it becomes the default.</param>
         /// <param name="context">The call, to send progress to; not an argument.</param>
         /// <param name="cancellationToken">Cancels the call; not an argument.</param>
         /// <returns>What was installed, as JSON.</returns>
-        [McpServerTool(Name = "standardssage_install", Title = "Install an edition", ReadOnly = false, Idempotent = true, OpenWorld = false, Destructive = false)]
+        [McpServerTool(Name = "standardssage_install", Title = "Install an edition", ReadOnly = false, Idempotent = true, OpenWorld = true, Destructive = false)]
         [Description(
-            "Installs an edition of the standards from a file the user has: for ECSS the EARM workbook (.xlsx) from "
-            + "https://ecss.nl/earm/. It copies the file, generates the knowledge the other tools answer from, and makes the "
-            + "edition the default. Only when the user asks for it. It takes about ten seconds and reports progress. Installing an "
-            + "edition again replaces it.")]
+            "Installs an edition of the standards: for ECSS the EARM workbook (.xlsx) of https://ecss.nl/earm/. Without 'file' it "
+            + "downloads the edition, about 10 MB; with 'file' it copies one the user has, without the network. It generates the "
+            + "knowledge the other tools answer from, and makes the edition the default. Only when the user asks for it. It takes "
+            + "some ten seconds and reports progress. Installing an edition again replaces it.")]
         public Task<string> Install(
-            [Description("The full path of the file.")] string file,
             [Description(
                 "Whether the user accepts the licence of the standards, for ECSS https://ecss.nl/license-agreement-disclaimer/. "
                 + "Ask the user each time, and give true only when they said yes.")] bool acceptLicence,
-            [Description("The edition the file holds, such as ecss-2026-02-03. Only needed when the file is not recognised.")] string? edition = null,
+            [Description("The full path of a file the user has. Leave it out to download the edition.")] string? file = null,
+            [Description(
+                "The edition to download, such as ecss-2026-02-03; when left out, the newest one Standards Sage knows. With 'file': the "
+                + "edition the file holds, only needed when the file is not recognised.")] string? edition = null,
             [Description("Whether it becomes the edition that answers when none is named.")] bool makeDefault = true,
             RequestContext<CallToolRequestParams>? context = null,
             CancellationToken cancellationToken = default) =>
             Answer.OfAsync(async () =>
             {
-                var request = new ImportRequest
-                {
-                    File = FullPath(file),
-                    Edition = string.IsNullOrWhiteSpace(edition) ? null : EditionId.Parse(edition.Trim()),
-                    LicenceAccepted = acceptLicence,
-                };
+                var named = string.IsNullOrWhiteSpace(edition) ? null : EditionId.Parse(edition.Trim());
+                var copy = string.IsNullOrWhiteSpace(file) ? null : FullPath(file);
 
                 await using var progress = new ProgressForwarder(
                     Sender(context, cancellationToken), "installing, after any other change of the editions");
-                var setup = await this.operations.InstallAsync(request, makeDefault, progress, cancellationToken);
+                var setup = copy is null
+                    ? await this.operations.InstallAsync(
+                        new FetchRequest { Edition = named, LicenceAccepted = acceptLicence }, makeDefault, progress, cancellationToken)
+                    : await this.operations.InstallAsync(
+                        new ImportRequest { File = copy, Edition = named, LicenceAccepted = acceptLicence }, makeDefault, progress, cancellationToken);
 
                 if (setup.Build.Refusal is { } refusal)
                 {

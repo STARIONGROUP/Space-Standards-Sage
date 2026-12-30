@@ -53,6 +53,8 @@ namespace StandardsSage.Tools.Hosting
                 services.AddSageMcp().WithStdioServerTransport();
             }
 
+            (parseResult.InvocationConfiguration as SageInvocation)?.Services?.Invoke(services);
+
             return services.BuildServiceProvider();
         }
 
@@ -64,10 +66,13 @@ namespace StandardsSage.Tools.Hosting
             var level = parseResult.GetValue(GlobalOptions.LogLevel);
             var configuration = new LoggerConfiguration().MinimumLevel.Is(level);
 
-            // The SDK writes a line for each message. A client shows them all to the user.
+            // The SDK writes a line for each message, and the HTTP client several for each request. A client shows them all to the user.
             if (level == LogEventLevel.Information)
             {
-                configuration.MinimumLevel.Override("ModelContextProtocol", LogEventLevel.Warning);
+                foreach (var source in new[] { "ModelContextProtocol", "System.Net.Http", "Polly" })
+                {
+                    configuration.MinimumLevel.Override(source, LogEventLevel.Warning);
+                }
             }
 
             // Standard output holds the JSON document, or the messages of the protocol, and nothing else.

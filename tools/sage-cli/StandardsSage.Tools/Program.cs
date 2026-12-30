@@ -8,6 +8,8 @@ namespace StandardsSage.Tools
     using System.Linq;
     using System.Threading.Tasks;
 
+    using Microsoft.Extensions.DependencyInjection;
+
     using StandardsSage.Tools.Commands;
     using StandardsSage.Tools.Hosting;
 
@@ -19,7 +21,13 @@ namespace StandardsSage.Tools
         /// <summary>Runs the command line application.</summary>
         /// <param name="args">The command line, without the program name.</param>
         /// <returns>The exit code of the command that ran.</returns>
-        public static async Task<int> Main(string[] args)
+        public static Task<int> Main(string[] args) => RunAsync(args);
+
+        /// <summary>Runs the command line application, with a say in its services.</summary>
+        /// <param name="args">The command line, without the program name.</param>
+        /// <param name="services">Changes the services after they are registered; <c>null</c> to leave them as they are.</param>
+        /// <returns>The exit code of the command that ran.</returns>
+        internal static async Task<int> RunAsync(string[] args, Action<IServiceCollection>? services = null)
         {
             ArgumentNullException.ThrowIfNull(args);
 
@@ -35,7 +43,7 @@ namespace StandardsSage.Tools
                 return 1;
             }
 
-            return await parseResult.InvokeAsync();
+            return await parseResult.InvokeAsync(new SageInvocation { Services = services });
         }
 
         /// <summary>
@@ -52,10 +60,13 @@ namespace StandardsSage.Tools
             GlobalOptions.LogLevel,
             GlobalOptions.NoLogo,
             new InstallCommand(),
+            new FetchCommand(),
             new ImportCommand(),
             new ImportWordCommand(),
             new GenerateCommand(),
             new ListCommand(),
+            new DiscoverCommand(),
+            new CheckCommand(),
             new UseCommand(),
             new RemoveCommand(),
             new QueryCommand(),

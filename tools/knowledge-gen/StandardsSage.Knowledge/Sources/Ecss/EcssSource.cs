@@ -35,13 +35,16 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             LoggerMessage.Define<string, string>(
                 LogLevel.Warning,
                 new EventId(1, "UnverifiedExport"),
-                "'{FileName}' is not an export Standards Sage knows, so {Edition} is imported as unverified");
+                "'{FileName}' is not an export Standards Sage knows, so {Edition} is not verified");
 
         /// <summary>Where the sources go.</summary>
         private readonly ISageLayout layout;
 
         /// <summary>The known exports.</summary>
         private readonly EcssCatalog catalog;
+
+        /// <summary>Downloads the exports.</summary>
+        private readonly EcssSite site;
 
         /// <summary>Checks the workbook.</summary>
         private readonly IEarmReader reader;
@@ -58,6 +61,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         /// <summary>Initializes a new instance of the <see cref="EcssSource"/> class.</summary>
         /// <param name="layout">Says where the sources go.</param>
         /// <param name="catalog">The known exports.</param>
+        /// <param name="site">Downloads the exports.</param>
         /// <param name="reader">Checks the workbook.</param>
         /// <param name="wordFiles">Imports the Word files.</param>
         /// <param name="clock">Gives the date of the licence acceptance.</param>
@@ -65,6 +69,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         public EcssSource(
             ISageLayout layout,
             EcssCatalog catalog,
+            EcssSite site,
             IEarmReader reader,
             WordImporter wordFiles,
             TimeProvider clock,
@@ -72,6 +77,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         {
             ArgumentNullException.ThrowIfNull(layout);
             ArgumentNullException.ThrowIfNull(catalog);
+            ArgumentNullException.ThrowIfNull(site);
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentNullException.ThrowIfNull(wordFiles);
             ArgumentNullException.ThrowIfNull(clock);
@@ -79,6 +85,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
 
             this.layout = layout;
             this.catalog = catalog;
+            this.site = site;
             this.reader = reader;
             this.wordFiles = wordFiles;
             this.clock = clock;
@@ -104,22 +111,84 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             return standardIdentifier.StartsWith("ECSS-", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Asks ECSS which editions it offers. This is not built yet.</summary>
+        /// <summary>
+        /// Tells which editions ECSS offers: the known exports, and what its EARM page lists that is newer. This uses the network.
+        /// </summary>
         /// <param name="cancellationToken">Cancels the request.</param>
-        /// <returns>Nothing: it always throws.</returns>
-        /// <exception cref="NotSupportedException">Always: discovery is not built yet.</exception>
-        public Task<IReadOnlyList<EditionOffer>> DiscoverAsync(CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException("looking for ECSS editions online is not available yet");
+        /// <returns>The editions. When the page cannot be read or understood, a warning says so.</returns>
+        public async Task<EditionOffers> DiscoverAsync(CancellationToken cancellationToken = default)
+        {
+            var known = this.catalog.Entries.Select(entry => new EditionOffer(
+                entry.Edition, EarmLinks.FileNameOf(entry.Address), entry.Address, Verified: true)).ToList();
+            var latest = this.catalog.Newest?.Edition.Date ?? DateOnly.MinValue;
 
-        /// <summary>Downloads an edition into its sources folder. This is not built yet.</summary>
-        /// <param name="edition">The edition.</param>
-        /// <param name="licenceAccepted">Whether the user accepted the ECSS licence for this download.</param>
-        /// <param name="cancellationToken">Cancels the download.</param>
-        /// <returns>Nothing: it always throws.</returns>
-        /// <exception cref="NotSupportedException">Always: downloading is not built yet.</exception>
-        public Task<InstalledEdition> FetchAsync(
-            EditionId edition, bool licenceAccepted, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException("downloading an ECSS edition is not available yet; import a copy of the EARM");
+            try
+            {
+                var links = await this.site.ReadLinksAsync(cancellationToken);
+                var newer = links.Where(link => link.IsExpected && link.Edition?.Date > latest).DistinctBy(link => link.Edition)
+                    .Select(link => new EditionOffer(link.Edition!, link.FileName, link.Address, Verified: false)).ToList();
+                var unclear = Unclear(links, [.. known, .. newer], latest);
+                var warnings = new List<string>();
+
+                if (!links.Any(link => link.IsExpected))
+                {
+                    warnings.Add($"{EcssSite.Page} lists no EARM export that Standards Sage recognises, so there can be newer editions. Look at the page.");
+                }
+
+                if (unclear.Count > 0)
+                {
+                    warnings.Add(
+                        $"{EcssSite.Page} also lists {string.Join(", ", unclear)}, which can be a newer edition. Standards Sage does not offer "
+                        + "it, since its address, its name or the date in it is not as expected. Look at the page.");
+                }
+
+                return new EditionOffers([.. newer.Concat(known).OrderByDescending(offer => offer.Edition.Date)], warnings);
+            }
+            catch (SourceRefusedException exception)
+            {
+                return new EditionOffers(
+                    [.. known.OrderByDescending(offer => offer.Edition.Date)],
+                    [$"{exception.Message}. These are the editions Standards Sage knows; there can be newer ones."]);
+            }
+        }
+
+        /// <summary>
+        /// Downloads an edition into its sources folder, replacing an earlier copy. This uses the network. A known export must have
+        /// the content it had when it became known. A newer one is not verified.
+        /// </summary>
+        /// <param name="request">The edition, or none for the newest known export, and the licence acceptance.</param>
+        /// <param name="progress">Told how much is there.</param>
+        /// <param name="cancellationToken">Cancels the download, leaving an earlier copy as it was.</param>
+        /// <returns>What to record in the manifest.</returns>
+        /// <exception cref="SourceRefusedException">
+        /// The licence was not accepted, the edition is not offered, or what comes in is not what was published or cannot be read.
+        /// </exception>
+        public async Task<InstalledEdition> FetchAsync(
+            FetchRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            RequireLicence(request.LicenceAccepted);
+            RequireBody(request.Edition);
+
+            var entry = request.Edition is { } named ? this.catalog.FindByEdition(named) : this.catalog.Newest;
+            var (edition, address) = entry is null ? await this.OfferedAsync(request.Edition, cancellationToken) : (entry.Edition, entry.Address);
+
+            return await this.KeepAsync(
+                EarmLinks.FileNameOf(address),
+                edition,
+                async copy =>
+                {
+                    var hash = await this.site.DownloadAsync(address, copy, edition.ToString(), progress, cancellationToken);
+
+                    return entry is null || entry.Sha256 == hash
+                        ? hash
+                        : throw new SourceRefusedException(
+                            $"what {address} gives is not the export Standards Sage knows as {edition}: it was damaged on the way, or ECSS "
+                            + $"replaced it. Try again, or look at {EcssSite.Page}");
+                },
+                cancellationToken);
+        }
 
         /// <summary>Copies a file the user already has into the edition's sources folder, replacing an earlier copy.</summary>
         /// <param name="request">The file, its edition and the licence acceptance.</param>
@@ -132,51 +201,12 @@ namespace StandardsSage.Knowledge.Sources.Ecss
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            RequireLicence(request);
+            RequireLicence(request.LicenceAccepted);
+            RequireBody(request.Edition);
 
-            if (request.Edition is { } named && !string.Equals(named.Body, BodyName, StringComparison.Ordinal))
-            {
-                throw new SourceRefusedException($"'{named}' is not an ECSS edition, such as ecss-2026-02-03");
-            }
-
-            if (!request.File.Exists)
-            {
-                throw new SourceRefusedException($"there is no file '{request.File.FullName}'");
-            }
-
-            // The copy is hashed and checked rather than the original, so what is checked is what is kept.
-            var sources = Directory.CreateDirectory(Path.Combine(this.layout.Root.FullName, SageLayout.SourcesFolder, BodyName));
-            var copy = new FileInfo(Path.Combine(sources.FullName, $"{WorkbookFileName}.{Guid.NewGuid():N}.tmp"));
-
-            try
-            {
-                var hash = await CopyAsync(request.File, copy, cancellationToken);
-                var (edition, verified) = this.Identify(request, hash);
-
-                this.reader.Check(copy);
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var folder = this.layout.Sources(edition);
-                folder.Create();
-                File.Move(copy.FullName, Path.Combine(folder.FullName, WorkbookFileName), overwrite: true);
-
-                if (!verified)
-                {
-                    UnverifiedMessage(this.logger, request.File.Name, edition.ToString(), null);
-                }
-
-                return new InstalledEdition
-                {
-                    Edition = edition.ToString(),
-                    LicenceAcceptedOn = DateOnly.FromDateTime(this.clock.GetLocalNow().DateTime),
-                    Source = new EditionFile { FileName = request.File.Name, Sha256 = hash, Verified = verified },
-                };
-            }
-            finally
-            {
-                // Gone already after a successful import; deleting a missing file does nothing.
-                File.Delete(copy.FullName);
-            }
+            return request.File.Exists
+                ? await this.KeepAsync(request.File.Name, request.Edition, copy => CopyAsync(request.File, copy, cancellationToken), cancellationToken)
+                : throw new SourceRefusedException($"there is no file '{request.File.FullName}'");
         }
 
         /// <summary>
@@ -194,7 +224,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             ImportRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            RequireLicence(request);
+            RequireLicence(request.LicenceAccepted);
 
             if (request.Edition is not { } edition)
             {
@@ -213,15 +243,26 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             return await this.wordFiles.ImportAsync(request.File, edition, standards, progress, cancellationToken);
         }
 
-        /// <summary>Refuses an import without the licence.</summary>
-        /// <param name="request">The import.</param>
-        /// <exception cref="SourceRefusedException">The licence is not accepted.</exception>
-        private static void RequireLicence(ImportRequest request)
+        /// <summary>Refuses an edition of another body.</summary>
+        /// <param name="edition">The edition, if one is named.</param>
+        /// <exception cref="SourceRefusedException">It is not of ECSS.</exception>
+        private static void RequireBody(EditionId? edition)
         {
-            if (!request.LicenceAccepted)
+            if (edition is not null && !string.Equals(edition.Body, BodyName, StringComparison.Ordinal))
+            {
+                throw new SourceRefusedException($"'{edition}' is not an ECSS edition, such as ecss-2026-02-03");
+            }
+        }
+
+        /// <summary>Refuses to go on without the licence.</summary>
+        /// <param name="isAccepted">Whether the user accepted it.</param>
+        /// <exception cref="SourceRefusedException">The licence is not accepted.</exception>
+        private static void RequireLicence(bool isAccepted)
+        {
+            if (!isAccepted)
             {
                 throw new SourceRefusedException(
-                    "the ECSS licence agreement must be accepted before anything of ECSS is imported; read it at "
+                    "the ECSS licence agreement must be accepted before anything of ECSS is downloaded or imported; read it at "
                     + "https://ecss.nl/license-agreement-disclaimer/");
             }
         }
@@ -243,27 +284,115 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             return Convert.ToHexStringLower(await SHA256.HashDataAsync(output, cancellationToken));
         }
 
+        /// <summary>
+        /// Finds the links that are not offered, but can be a newer edition. The date of an export can be the first of its month,
+        /// so one of the month of the newest known export can be newer than that.
+        /// </summary>
+        /// <param name="links">The links of the page.</param>
+        /// <param name="offers">What is offered.</param>
+        /// <param name="latest">The date of the newest known export.</param>
+        /// <returns>Their addresses.</returns>
+        private static List<string> Unclear(IReadOnlyList<EarmLink> links, IReadOnlyList<EditionOffer> offers, DateOnly latest)
+        {
+            var month = new DateOnly(latest.Year, latest.Month, 1);
+            var paths = offers.Select(offer => offer.Address.AbsolutePath).ToHashSet(StringComparer.Ordinal);
+            var newer = offers.Where(offer => !offer.Verified).Select(offer => offer.Edition).ToHashSet();
+
+            return
+            [
+                .. links
+                    .Where(link => link.Edition is null || (link.Edition.Date >= month && !newer.Contains(link.Edition)))
+                    .Where(link => !paths.Contains(link.Address.AbsolutePath))
+                    .Select(link => link.Address.AbsoluteUri),
+            ];
+        }
+
+        /// <summary>Finds an edition that is not a known export.</summary>
+        /// <param name="edition">The edition, or <c>null</c> when none is named and none is known.</param>
+        /// <param name="cancellationToken">Cancels the request.</param>
+        /// <returns>The edition, and where its file is.</returns>
+        /// <exception cref="SourceRefusedException">ECSS does not offer it, or cannot be asked.</exception>
+        private async Task<(EditionId Edition, Uri Address)> OfferedAsync(EditionId? edition, CancellationToken cancellationToken)
+        {
+            var (offers, warnings) = await this.DiscoverAsync(cancellationToken);
+            var offered = string.Join(", ", offers.Select(offer => offer.Edition));
+
+            return offers.FirstOrDefault(offer => offer.Edition == edition) is { } offer
+                ? (offer.Edition, offer.Address)
+                : throw new SourceRefusedException(string.Join(
+                    ' ',
+                    [edition is null ? $"no edition is named; offered: {offered}." : $"ECSS does not offer {edition}; offered: {offered}.", .. warnings]));
+        }
+
+        /// <summary>
+        /// Puts a file in the sources folder of its edition. The copy is hashed and checked rather than the original, so what is
+        /// checked is what is kept.
+        /// </summary>
+        /// <param name="fileName">The name the file has where it comes from.</param>
+        /// <param name="named">The edition it is said to be, or <c>null</c> when none is named.</param>
+        /// <param name="copyAsync">Makes the copy, and gives its SHA-256.</param>
+        /// <param name="cancellationToken">Cancels this, leaving an earlier copy as it was.</param>
+        /// <returns>What to record in the manifest.</returns>
+        /// <exception cref="SourceRefusedException">The file is unreadable, or not what it is said to be.</exception>
+        private async Task<InstalledEdition> KeepAsync(
+            string fileName, EditionId? named, Func<FileInfo, Task<string>> copyAsync, CancellationToken cancellationToken)
+        {
+            var sources = Directory.CreateDirectory(Path.Combine(this.layout.Root.FullName, SageLayout.SourcesFolder, BodyName));
+            var copy = new FileInfo(Path.Combine(sources.FullName, $"{WorkbookFileName}.{Guid.NewGuid():N}.tmp"));
+
+            try
+            {
+                var hash = await copyAsync(copy);
+                var (edition, verified) = this.Identify(fileName, named, hash);
+
+                this.reader.Check(copy);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var folder = this.layout.Sources(edition);
+                folder.Create();
+                File.Move(copy.FullName, Path.Combine(folder.FullName, WorkbookFileName), overwrite: true);
+
+                if (!verified)
+                {
+                    UnverifiedMessage(this.logger, fileName, edition.ToString(), null);
+                }
+
+                return new InstalledEdition
+                {
+                    Edition = edition.ToString(),
+                    LicenceAcceptedOn = DateOnly.FromDateTime(this.clock.GetLocalNow().DateTime),
+                    Source = new EditionFile { FileName = fileName, Sha256 = hash, Verified = verified },
+                };
+            }
+            finally
+            {
+                // Gone already when it was kept; deleting a missing file does nothing.
+                File.Delete(copy.FullName);
+            }
+        }
+
         /// <summary>Settles which edition a file is.</summary>
-        /// <param name="request">The import.</param>
+        /// <param name="fileName">The name of the file.</param>
+        /// <param name="named">The edition it is said to be, or <c>null</c> when none is named.</param>
         /// <param name="hash">The hash of the file.</param>
         /// <returns>The edition, and whether the file is the published one.</returns>
         /// <exception cref="SourceRefusedException">
         /// The file is unknown and no edition was named, or the file and the edition named do not match.
         /// </exception>
-        private (EditionId Edition, bool Verified) Identify(ImportRequest request, string hash)
+        private (EditionId Edition, bool Verified) Identify(string fileName, EditionId? named, string hash)
         {
             if (this.catalog.FindByHash(hash) is { } known)
             {
-                return request.Edition is null || request.Edition == known.Edition
+                return named is null || named == known.Edition
                     ? (known.Edition, true)
                     : throw new SourceRefusedException(
-                        $"'{request.File.Name}' is edition {known.Edition}, not {request.Edition}");
+                        $"'{fileName}' is edition {known.Edition}, not {named}");
             }
 
-            if (request.Edition is not { } edition)
+            if (named is not { } edition)
             {
                 throw new SourceRefusedException(
-                    $"'{request.File.Name}' is not an export Standards Sage knows; name its edition by the date of the "
+                    $"'{fileName}' is not an export Standards Sage knows; name its edition by the date of the "
                     + "export, such as ecss-2026-02-03");
             }
 
@@ -271,7 +400,7 @@ namespace StandardsSage.Knowledge.Sources.Ecss
             return this.catalog.FindByEdition(edition) is null
                 ? (edition, false)
                 : throw new SourceRefusedException(
-                    $"'{request.File.Name}' differs from the export ECSS published as {edition}; if it is another export, "
+                    $"'{fileName}' differs from the export ECSS published as {edition}; if it is another export, "
                     + "name the edition by its own date");
         }
     }

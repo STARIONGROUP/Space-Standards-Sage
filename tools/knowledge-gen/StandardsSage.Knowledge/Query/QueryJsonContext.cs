@@ -9,6 +9,7 @@ namespace StandardsSage.Knowledge.Query
     using System.Text.Json;
     using System.Text.Json.Serialization;
 
+    using StandardsSage.Knowledge.Editions;
     using StandardsSage.Knowledge.Records;
 
     /// <summary>
@@ -20,6 +21,7 @@ namespace StandardsSage.Knowledge.Query
         UseStringEnumConverter = true,
         RespectNullableAnnotations = true)]
     [JsonSerializable(typeof(StatusAnswer))]
+    [JsonSerializable(typeof(EditionsAnswer))]
     [JsonSerializable(typeof(QueryResult<IReadOnlyList<StandardRecord>>), TypeInfoPropertyName = "StandardsResult")]
     [JsonSerializable(typeof(QueryResult<StandardAnswer>))]
     [JsonSerializable(typeof(QueryResult<RequirementAnswer>))]

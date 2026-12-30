@@ -5,6 +5,7 @@ namespace StandardsSage.Tools.Commands
 {
     using System;
     using System.CommandLine;
+    using System.IO;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -15,13 +16,20 @@ namespace StandardsSage.Tools.Commands
     using StandardsSage.Knowledge.Editions;
 
     /// <summary>
-    /// <c>standards-sage install</c>: import an edition, generate its knowledge and make it the default.
+    /// <c>standards-sage install</c>: download or import an edition, generate its knowledge and make it the default.
     /// </summary>
     public sealed class InstallCommand : SageCommand
     {
-        /// <summary>The edition the file holds.</summary>
+        /// <summary>The file, for who has one.</summary>
+        private readonly Option<FileInfo?> file = new("--file", "-f")
+        {
+            Description = "A file you downloaded, such as the EARM workbook of ECSS. When omitted, the edition is downloaded.",
+        };
+
+        /// <summary>The edition to download, or the one the file holds.</summary>
         private readonly Option<EditionId?> edition = EditionOptions.Edition(
-            "The edition the file holds, such as ecss-2026-02-03. Only needed for a file that is not recognised.");
+            "The edition to download, such as ecss-2026-02-03; when omitted, the newest one Standards Sage knows. With --file: the "
+            + "edition the file holds, only needed when the file is not recognised.");
 
         /// <summary>Whether the default stays what it is.</summary>
         private readonly Option<bool> keepDefault = new("--keep-default")
@@ -31,9 +39,9 @@ namespace StandardsSage.Tools.Commands
 
         /// <summary>Initializes a new instance of the <see cref="InstallCommand"/> class.</summary>
         public InstallCommand()
-            : base("install", "Install an edition from a file: import it, generate its knowledge and make it the default")
+            : base("install", "Install an edition: download it, or import a file, generate its knowledge and make it the default")
         {
-            this.Options.Add(EditionOptions.File);
+            this.Options.Add(this.file);
             this.Options.Add(this.edition);
             this.Options.Add(EditionOptions.AcceptLicence);
             this.Options.Add(this.keepDefault);
@@ -48,11 +56,10 @@ namespace StandardsSage.Tools.Commands
             IServiceProvider services, ParseResult parseResult, CancellationToken cancellationToken)
         {
             var operations = services.GetRequiredService<IEditionOperations>();
-            var setup = await ProgressDisplay.RunAsync(progress => operations.InstallAsync(
-                EditionOptions.Request(parseResult, this.edition),
-                !parseResult.GetValue(this.keepDefault),
-                progress,
-                cancellationToken));
+            var makeDefault = !parseResult.GetValue(this.keepDefault);
+            var setup = await ProgressDisplay.RunAsync(progress => parseResult.GetValue(this.file) is null
+                ? operations.InstallAsync(EditionOptions.Download(parseResult, this.edition), makeDefault, progress, cancellationToken)
+                : operations.InstallAsync(EditionOptions.Request(parseResult, this.file!, this.edition), makeDefault, progress, cancellationToken));
             var name = Markup.Escape(setup.Edition.Edition);
 
             if (setup.Build.Refusal is not null)
@@ -66,11 +73,7 @@ namespace StandardsSage.Tools.Commands
             }
 
             AnsiConsole.MarkupLine($"Installed [bold]{name}[/]{(setup.IsDefault ? ", which is now the default" : string.Empty)}.");
-
-            if (!setup.Edition.Source.Verified)
-            {
-                AnsiConsole.MarkupLine("[yellow]The file is not one Standards Sage knows as published, so it could not be verified.[/]");
-            }
+            EditionOptions.WriteVerification(setup.Edition);
 
             return 0;
         }

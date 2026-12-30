@@ -8,10 +8,13 @@ namespace StandardsSage.Mcp.Tools
     using System.Text.Json;
     using System.Text.Json.Serialization;
 
+    using StandardsSage.Knowledge.Editions;
+
     /// <summary>
     /// The source-generated contract of the answers that only the server gives.
     /// </summary>
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+    [JsonSerializable(typeof(EditionsAnswer))]
     [JsonSerializable(typeof(InstallAnswer))]
     [JsonSerializable(typeof(UseAnswer))]
     [JsonSerializable(typeof(RemoveAnswer))]

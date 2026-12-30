@@ -61,6 +61,14 @@ namespace StandardsSage.Knowledge.Tests
                 .Setup(each => each.ImportAsync(It.IsAny<ImportRequest>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((ImportRequest request, CancellationToken _) => this.Import(request));
             source
+                .Setup(each => each.FetchAsync(It.IsAny<FetchRequest>(), It.IsAny<IProgress<KnowledgeProgress>?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((FetchRequest request, IProgress<KnowledgeProgress>? progress, CancellationToken _) =>
+                {
+                    progress?.Report(new KnowledgeProgress(KnowledgeProgress.Fetch, "ecss", 1, 1, "there"));
+
+                    return this.Import(Request(request.Edition ?? New, "fetched.xlsx"));
+                });
+            source
                 .Setup(each => each.ImportDocumentsAsync(
                     It.IsAny<ImportRequest>(), It.IsAny<IProgress<KnowledgeProgress>?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((ImportRequest request, IProgress<KnowledgeProgress>? _, CancellationToken _) => new DocumentsImport([Document(request.File.Name)], []));
@@ -89,6 +97,51 @@ namespace StandardsSage.Knowledge.Tests
                 Assert.That((setup.IsInstalled, setup.IsDefault), Is.EqualTo((true, true)));
                 Assert.That(this.manifests.Read().GetIds(), Is.EqualTo(new[] { New, Old }));
                 Assert.That(this.manifests.Read().DefaultOf("ecss"), Is.EqualTo(New));
+            });
+        }
+
+        [Test]
+        public async Task A_downloaded_edition_is_installed_like_a_file()
+        {
+            var progress = new Mock<IProgress<KnowledgeProgress>>();
+            await this.operations.InstallAsync(Request(Old));
+
+            var kept = await this.operations.InstallAsync(new FetchRequest { LicenceAccepted = true }, makeDefault: false, progress.Object);
+            var setup = await this.operations.InstallAsync(new FetchRequest { Edition = New, LicenceAccepted = true });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((kept.Edition.Source.FileName, kept.IsInstalled, kept.IsDefault), Is.EqualTo(("fetched.xlsx", true, false)));
+                Assert.That((setup.IsInstalled, setup.IsDefault), Is.EqualTo((true, true)));
+                Assert.That(progress.Invocations.Select(call => ((KnowledgeProgress)call.Arguments[0]!).Operation), Is.EqualTo(new[] { "fetch", "generate" }));
+                Assert.That(this.Built(), Is.EqualTo(new[] { Old, New, New }));
+            });
+        }
+
+        [Test]
+        public async Task A_download_alone_is_recorded_and_not_generated()
+        {
+            var progress = new Mock<IProgress<KnowledgeProgress>>();
+
+            var fetched = await this.operations.FetchAsync(new FetchRequest { Edition = Old, LicenceAccepted = true }, progress.Object);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.manifests.Read().Editions.Single(), Is.EqualTo(fetched));
+                Assert.That(progress.Invocations, Has.Count.EqualTo(1));
+                Assert.That(this.Built(), Is.Empty);
+            });
+        }
+
+        [Test]
+        public void A_download_of_a_body_without_a_source_is_refused()
+        {
+            var request = new FetchRequest { Edition = Foreign, LicenceAccepted = true };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => this.operations.FetchAsync(request), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("the bodies are ecss"));
+                Assert.That(() => this.operations.InstallAsync(request), Throws.InstanceOf<SourceRefusedException>().With.Message.Contains("the bodies are ecss"));
             });
         }
 

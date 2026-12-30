@@ -34,7 +34,7 @@ namespace StandardsSage.Tools.Tests
             {
                 Assert.That(
                     this.root.Subcommands.Select(command => command.Name),
-                    Is.EquivalentTo(new[] { "install", "import", "import-word", "generate", "list", "use", "remove", "query", "serve" }));
+                    Is.EquivalentTo(new[] { "install", "fetch", "import", "import-word", "generate", "list", "discover", "check", "use", "remove", "query", "serve" }));
                 Assert.That(
                     query.Subcommands.Select(command => command.Name),
                     Is.EquivalentTo(new[] { "standards", "standard", "requirement", "definition", "search", "find", "checklist", "verify", "compare", "resolve" }));
@@ -46,6 +46,10 @@ namespace StandardsSage.Tools.Tests
         }
 
         [TestCase("install --file a.xlsx --accept-licence --edition ecss-2026-02-03 --keep-default")]
+        [TestCase("install --accept-licence")]
+        [TestCase("fetch --accept-licence --edition ecss-2026-02-03")]
+        [TestCase("discover --json")]
+        [TestCase("check --json")]
         [TestCase("import --file a.xlsx --accept-licence --edition ecss-2026-02-03")]
         [TestCase("import-word --file a.zip --accept-licence --edition ecss-2026-02-03")]
         [TestCase("generate")]
@@ -101,7 +105,7 @@ namespace StandardsSage.Tools.Tests
             });
         }
 
-        [TestCase("install --accept-licence", "--file")]
+        [TestCase("import --accept-licence", "--file")]
         [TestCase("import-word --accept-licence", "--file")]
         [TestCase("use", "--edition")]
         [TestCase("remove", "--edition")]
