@@ -1,12 +1,12 @@
 ---
 name: edition-management
-description: "See which editions of the engineering standards (ECSS) Standards Sage has installed on this machine, install one from a file the user downloaded, switch between them, remove one, or see which standards differ between two. Use when the user asks which standards or editions are installed, wants to install, update, switch, compare or remove an edition, or when another tool reports that no edition is installed."
+description: "See which editions of the engineering standards (ECSS) Standards Sage has installed on this machine, find out whether ECSS offers a newer one, download and install one, switch between them, remove one, or see which standards differ between two. Use when the user asks which standards or editions are installed, wants to install, download, update, switch, compare or remove an edition, or when another tool reports that no edition is installed."
 ---
 
 # Edition management
 
-Standards Sage ships no standards text. The user downloads the standards, accepts their licence, and
-installs them on this machine. Every AI client whose server uses the same home folder then answers from the
+Standards Sage ships no standards text. The user accepts the licence of the standards, and installs them on
+this machine, from the website of ECSS or from a file. Every AI client whose server uses the same home folder then answers from the
 same editions. An **edition** is one
 published export of all standards of a body, named by its date, such as `ecss-2026-02-03`. The tools of
 the **standardssage** MCP server are named here without the prefix a client adds.
@@ -17,15 +17,27 @@ Call `standardssage_status`. For each edition it gives whether it `isDefault`, t
 whether that is `verified` (known as published), which artifacts are generated, and in `totals` how many
 rows were read and how many records they gave.
 
+## What is offered
+
+When the user asks for updates, or which editions there are, call `standardssage_editions`. It asks the website of
+ECSS, so not for any other question.
+
+- `newer` is the newest edition offered, when it is newer than every installed one. Name it, and offer to install it.
+- `offered` lists the editions. One that is not `verified` came out after this version of Standards Sage, which
+  cannot tell whether its file is the published one. Say so before the user installs it.
+- With `warnings` the website could not be read or understood. Say that there can be newer editions, and give the
+  user https://ecss.nl/earm/ to look at.
+
 ## Installing an edition
 
-1. **The file.** For ECSS it is the EARM workbook (`.xlsx`), which the user downloads from
-   https://ecss.nl/earm/. Ask for its full path. Do not download it yourself.
+1. **The edition.** Without a file, the edition is downloaded from ecss.nl: the newest one that can be verified, or
+   the one the user names. Without access to the internet, or when a download fails, the user downloads the EARM
+   workbook (`.xlsx`) from https://ecss.nl/earm/ with a browser: ask for its full path.
 2. **The licence.** Ask the user whether they accept the ECSS licence agreement, at
    https://ecss.nl/license-agreement-disclaimer/. Ask at every install, also when they accepted it before,
    and wait for the answer. A request to install is not an acceptance.
-3. **The install.** Call `standardssage_install` with `file` and `acceptLicence`. Set `makeDefault` to
-   false when the user wants to keep answering from another edition.
+3. **The install.** Call `standardssage_install` with `acceptLicence`, and with `edition` for another than the newest
+   one or `file` for a file. Set `makeDefault` to false when the user wants to keep answering from another edition.
 4. **The result.** Say which edition it is, whether it is the default, and whether the file was verified.
 
 When the file is not recognised, the error says so: ask the user which edition it is, and give that as

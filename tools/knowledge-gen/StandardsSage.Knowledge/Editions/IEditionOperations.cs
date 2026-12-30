@@ -41,6 +41,35 @@ namespace StandardsSage.Knowledge.Editions
             IProgress<KnowledgeProgress>? progress = null,
             CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Downloads an edition, generates its knowledge, and makes it the default, as
+        /// <see cref="InstallAsync(ImportRequest, bool, IProgress{KnowledgeProgress}?, CancellationToken)"/> does with a file.
+        /// </summary>
+        /// <param name="request">The edition and the licence acceptance.</param>
+        /// <param name="makeDefault">
+        /// Whether it becomes the default of its body. The first edition of a body always does.
+        /// </param>
+        /// <param name="progress">Told of the download and of each artifact.</param>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>What was done.</returns>
+        /// <exception cref="SourceRefusedException">The edition cannot be downloaded.</exception>
+        /// <exception cref="EditionOperationException">Another operation is under way.</exception>
+        Task<EditionSetup> InstallAsync(
+            FetchRequest request,
+            bool makeDefault = true,
+            IProgress<KnowledgeProgress>? progress = null,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>Downloads an edition and records it, without generating its knowledge.</summary>
+        /// <param name="request">The edition and the licence acceptance.</param>
+        /// <param name="progress">Told of the download.</param>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>What was recorded.</returns>
+        /// <exception cref="SourceRefusedException">The edition cannot be downloaded.</exception>
+        /// <exception cref="EditionOperationException">Another operation is under way.</exception>
+        Task<InstalledEdition> FetchAsync(
+            FetchRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default);
+
         /// <summary>Imports an edition and records it, without generating its knowledge.</summary>
         /// <param name="request">The file and the licence acceptance.</param>
         /// <param name="cancellationToken">Cancels the operation.</param>

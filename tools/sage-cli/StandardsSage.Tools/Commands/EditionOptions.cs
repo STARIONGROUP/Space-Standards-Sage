@@ -7,6 +7,8 @@ namespace StandardsSage.Tools.Commands
     using System.CommandLine;
     using System.IO;
 
+    using Spectre.Console;
+
     using StandardsSage.Knowledge.Editions;
     using StandardsSage.Knowledge.Sources;
 
@@ -25,7 +27,7 @@ namespace StandardsSage.Tools.Commands
         /// <summary>Whether the user accepts the licence.</summary>
         public static readonly Option<bool> AcceptLicence = new("--accept-licence")
         {
-            Description = "Say that you accept the licence of the standards. It is asked at every import.",
+            Description = "Say that you accept the licence of the standards. It is asked at every download and import.",
         };
 
         /// <summary>Makes the option that names an edition.</summary>
@@ -48,6 +50,30 @@ namespace StandardsSage.Tools.Commands
                 return null;
             },
         };
+
+        /// <summary>Makes a download of what was typed.</summary>
+        /// <param name="parseResult">The command line.</param>
+        /// <param name="edition">The option that names the edition.</param>
+        /// <returns>The download.</returns>
+        public static FetchRequest Download(ParseResult parseResult, Option<EditionId?> edition)
+        {
+            ArgumentNullException.ThrowIfNull(parseResult);
+            ArgumentNullException.ThrowIfNull(edition);
+
+            return new FetchRequest { Edition = parseResult.GetValue(edition), LicenceAccepted = parseResult.GetValue(AcceptLicence) };
+        }
+
+        /// <summary>Says that the file of an edition could not be verified, if that is so.</summary>
+        /// <param name="edition">The edition.</param>
+        public static void WriteVerification(InstalledEdition edition)
+        {
+            ArgumentNullException.ThrowIfNull(edition);
+
+            if (!edition.Source.Verified)
+            {
+                AnsiConsole.MarkupLine("[yellow]The file is not one Standards Sage knows as published, so it could not be verified.[/]");
+            }
+        }
 
         /// <summary>Makes an import of what was typed.</summary>
         /// <param name="parseResult">The command line.</param>

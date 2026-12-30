@@ -22,8 +22,8 @@ namespace StandardsSage.Mcp.Tools
     {
         /// <summary>How an edition gets on this machine.</summary>
         public const string InstallHint =
-            "To install an edition of ECSS, the user downloads the EARM workbook from https://ecss.nl/earm/ and accepts its "
-            + "licence; then call standardssage_install with the path of that file.";
+            "To install an edition of ECSS, ask the user to accept its licence, then call standardssage_install: without a file it "
+            + "downloads the EARM workbook of https://ecss.nl/earm/, and with one it takes the copy the user has.";
 
         /// <summary>Gives the result of a question, as the same JSON <c>standards-sage query --json</c> prints.</summary>
         /// <typeparam name="T">The type of the value.</typeparam>

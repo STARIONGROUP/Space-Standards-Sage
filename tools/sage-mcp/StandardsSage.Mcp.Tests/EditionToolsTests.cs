@@ -46,10 +46,10 @@ namespace StandardsSage.Mcp.Tests
                     new SageBuild(edition, [], new ArtifactRefusal("requirements", "a row would be lost")),
                     isInstalled,
                     IsDefault: false));
-            var tools = new EditionTools(Mock.Of<ISageQuery>(), operations.Object);
+            var tools = new EditionTools(Mock.Of<ISageQuery>(), operations.Object, Mock.Of<IEditionCheck>());
 
             Assert.That(
-                () => tools.Install(Path.Combine(Path.GetTempPath(), "export.xlsx"), acceptLicence: true),
+                () => tools.Install(acceptLicence: true, Path.Combine(Path.GetTempPath(), "export.xlsx")),
                 Throws.InstanceOf<McpException>().With.Message.Contains("a row would be lost").And.Message.Contains(expected));
         }
     }

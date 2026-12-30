@@ -28,5 +28,10 @@ namespace StandardsSage.Knowledge
         /// about a second.
         /// </summary>
         public TimeSpan ConversionLimit { get; set; } = TimeSpan.FromMinutes(1);
+
+        /// <summary>
+        /// Gets or sets how long a download can stand still before it is given up.
+        /// </summary>
+        public TimeSpan DownloadStall { get; set; } = TimeSpan.FromMinutes(1);
     }
 }

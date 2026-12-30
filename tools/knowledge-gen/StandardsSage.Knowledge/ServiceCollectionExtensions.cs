@@ -43,6 +43,16 @@ namespace StandardsSage.Knowledge
 
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton(EcssCatalog.Known);
+            services
+                .AddHttpClient(EcssSite.ClientName, client =>
+                {
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("standards-sage");
+
+                    // Only the page is read into memory, and it is about 60 KB.
+                    client.MaxResponseContentBufferSize = 10 * 1024 * 1024;
+                })
+                .AddStandardResilienceHandler();
+            services.AddSingleton<EcssSite>();
             services.AddSingleton<IEarmReader, EarmReader>();
             services.AddSingleton<IWordReader, WordReader>();
             services.AddSingleton<ILegacyWordConverter, LegacyWordConverter>();
@@ -62,6 +72,7 @@ namespace StandardsSage.Knowledge
 
             services.AddSingleton<IEditionOperationLock, EditionOperationLock>();
             services.AddSingleton<IEditionOperations, EditionOperations>();
+            services.AddSingleton<IEditionCheck, EditionCheck>();
 
             services.AddSingleton<IDocumentCache, DocumentCache>();
             services.AddSingleton<ISageQuery, SageQuery>();

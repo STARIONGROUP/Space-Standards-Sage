@@ -107,36 +107,55 @@ namespace StandardsSage.Knowledge.Editions
 
             using var held = await this.operationLock.AcquireAsync(cancellationToken);
 
-            var installed = await this.SourceOf(request).ImportAsync(request, cancellationToken);
-            var edition = EditionId.Parse(installed.Edition);
-            var isNew = !this.IsInstalled(edition);
+            return await this.SetUpAsync(
+                await this.SourceOf(request.Edition).ImportAsync(request, cancellationToken), makeDefault, progress, cancellationToken);
+        }
 
-            if (!isNew)
-            {
-                // Its file is replaced already, so the record follows whatever the generation does.
-                this.Record(installed);
-            }
+        /// <summary>
+        /// Downloads an edition, generates its knowledge, and makes it the default, as
+        /// <see cref="InstallAsync(ImportRequest, bool, IProgress{KnowledgeProgress}?, CancellationToken)"/> does with a file.
+        /// </summary>
+        /// <param name="request">The edition and the licence acceptance.</param>
+        /// <param name="makeDefault">
+        /// Whether it becomes the default of its body. The first edition of a body always does.
+        /// </param>
+        /// <param name="progress">Told of the download and of each artifact.</param>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>What was done.</returns>
+        /// <exception cref="SourceRefusedException">The edition cannot be downloaded.</exception>
+        /// <exception cref="EditionOperationException">Another operation is under way.</exception>
+        public async Task<EditionSetup> InstallAsync(
+            FetchRequest request,
+            bool makeDefault = true,
+            IProgress<KnowledgeProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
 
-            progress?.Report(new KnowledgeProgress(
-                KnowledgeProgress.Generate, installed.Edition, 0, this.builder.Artifacts.Count, "generating"));
+            using var held = await this.operationLock.AcquireAsync(cancellationToken);
 
-            var build = await this.builder.BuildAsync(edition, progress: progress, cancellationToken: cancellationToken);
+            return await this.SetUpAsync(
+                await this.SourceOf(request.Edition).FetchAsync(request, progress, cancellationToken), makeDefault, progress, cancellationToken);
+        }
 
-            if (build.Refusal is null)
-            {
-                if (isNew)
-                {
-                    this.Record(installed);
-                }
+        /// <summary>Downloads an edition and records it, without generating its knowledge.</summary>
+        /// <param name="request">The edition and the licence acceptance.</param>
+        /// <param name="progress">Told of the download.</param>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>What was recorded.</returns>
+        /// <exception cref="SourceRefusedException">The edition cannot be downloaded.</exception>
+        /// <exception cref="EditionOperationException">Another operation is under way.</exception>
+        public async Task<InstalledEdition> FetchAsync(
+            FetchRequest request, IProgress<KnowledgeProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
 
-                if (makeDefault)
-                {
-                    this.manifests.Write(this.manifests.Read().WithDefault(edition));
-                }
-            }
+            using var held = await this.operationLock.AcquireAsync(cancellationToken);
 
-            return new EditionSetup(
-                installed, build, this.IsInstalled(edition), this.manifests.Read().DefaultOf(edition.Body) == edition);
+            var installed = await this.SourceOf(request.Edition).FetchAsync(request, progress, cancellationToken);
+            this.Record(installed);
+
+            return installed;
         }
 
         /// <summary>Imports an edition and records it, without generating its knowledge.</summary>
@@ -151,7 +170,7 @@ namespace StandardsSage.Knowledge.Editions
 
             using var held = await this.operationLock.AcquireAsync(cancellationToken);
 
-            var installed = await this.SourceOf(request).ImportAsync(request, cancellationToken);
+            var installed = await this.SourceOf(request.Edition).ImportAsync(request, cancellationToken);
             this.Record(installed);
 
             return installed;
@@ -178,7 +197,7 @@ namespace StandardsSage.Knowledge.Editions
 
             using var held = await this.operationLock.AcquireAsync(cancellationToken);
 
-            var source = this.SourceOf(request);
+            var source = this.SourceOf(request.Edition);
             var edition = request.Edition ?? this.manifests.Read().DefaultOf(source.Body)
                 ?? throw new EditionOperationException("no edition is installed, so there is nothing to add documents to; install one first");
             this.RequireInstalled(edition);
@@ -348,6 +367,46 @@ namespace StandardsSage.Knowledge.Editions
             }
         }
 
+        /// <summary>Generates the knowledge of an edition whose file is in place, records it, and makes it the default.</summary>
+        /// <param name="installed">The edition.</param>
+        /// <param name="makeDefault">Whether it becomes the default.</param>
+        /// <param name="progress">Told of each artifact.</param>
+        /// <param name="cancellationToken">Cancels the generation.</param>
+        /// <returns>What was done.</returns>
+        private async Task<EditionSetup> SetUpAsync(
+            InstalledEdition installed, bool makeDefault, IProgress<KnowledgeProgress>? progress, CancellationToken cancellationToken)
+        {
+            var edition = EditionId.Parse(installed.Edition);
+            var isNew = !this.IsInstalled(edition);
+
+            if (!isNew)
+            {
+                // Its file is replaced already, so the record follows whatever the generation does.
+                this.Record(installed);
+            }
+
+            progress?.Report(new KnowledgeProgress(
+                KnowledgeProgress.Generate, installed.Edition, 0, this.builder.Artifacts.Count, "generating"));
+
+            var build = await this.builder.BuildAsync(edition, progress: progress, cancellationToken: cancellationToken);
+
+            if (build.Refusal is null)
+            {
+                if (isNew)
+                {
+                    this.Record(installed);
+                }
+
+                if (makeDefault)
+                {
+                    this.manifests.Write(this.manifests.Read().WithDefault(edition));
+                }
+            }
+
+            return new EditionSetup(
+                installed, build, this.IsInstalled(edition), this.manifests.Read().DefaultOf(edition.Body) == edition);
+        }
+
         /// <summary>Whether an edition is recorded as installed.</summary>
         /// <param name="edition">The edition.</param>
         /// <returns><c>true</c> when it is.</returns>
@@ -380,13 +439,13 @@ namespace StandardsSage.Knowledge.Editions
             RecordedMessage(this.logger, edition.Edition, edition.Source.FileName, null);
         }
 
-        /// <summary>Finds what imports a file.</summary>
-        /// <param name="request">The import.</param>
-        /// <returns>The source of the body of the edition, or the first one when no edition is named.</returns>
+        /// <summary>Finds where the editions of a body come from.</summary>
+        /// <param name="edition">An edition, if one is named.</param>
+        /// <returns>The source of its body, or the first one when no edition is named.</returns>
         /// <exception cref="SourceRefusedException">There is none for that body.</exception>
-        private IStandardsSource SourceOf(ImportRequest request) =>
-            this.sources.FirstOrDefault(source => request.Edition is null || source.Body == request.Edition.Body)
+        private IStandardsSource SourceOf(EditionId? edition) =>
+            this.sources.FirstOrDefault(source => edition is null || source.Body == edition.Body)
             ?? throw new SourceRefusedException(
-                $"there is no source for {request.Edition}; the bodies are {string.Join(", ", this.sources.Select(source => source.Body))}");
+                $"there is no source for {edition}; the bodies are {string.Join(", ", this.sources.Select(source => source.Body))}");
     }
 }

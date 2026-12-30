@@ -29,6 +29,7 @@ namespace StandardsSage.Mcp.Tests
         private static readonly string[] Names =
         [
             "standardssage_status",
+            "standardssage_editions",
             "standardssage_install",
             "standardssage_use",
             "standardssage_remove",
@@ -112,6 +113,8 @@ namespace StandardsSage.Mcp.Tests
                         annotations.ReadOnlyHint,
                         Is.EqualTo(tool.Name is not ("standardssage_install" or "standardssage_use" or "standardssage_remove")),
                         tool.Name);
+                    Assert.That(
+                        annotations.OpenWorldHint, Is.EqualTo(tool.Name is "standardssage_editions" or "standardssage_install"), $"{tool.Name} and the network");
                     Assert.That(annotations.DestructiveHint, Is.EqualTo(tool.Name == "standardssage_remove"), tool.Name);
                 }
             });
@@ -123,7 +126,8 @@ namespace StandardsSage.Mcp.Tests
             var required = new Dictionary<string, string[]>
             {
                 ["standardssage_status"] = [],
-                ["standardssage_install"] = ["file", "acceptLicence"],
+                ["standardssage_editions"] = [],
+                ["standardssage_install"] = ["acceptLicence"],
                 ["standardssage_use"] = ["edition"],
                 ["standardssage_remove"] = ["edition"],
                 ["standardssage_standard"] = [],

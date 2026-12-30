@@ -165,9 +165,9 @@ public interface IStandardsSource
     string Body { get; }                                        // "ecss"
     string Copyright { get; }                                   // the notice that goes with every text
     bool Owns(string standardIdentifier);                       // "ECSS-E-ST-10-02" is one of mine
-    Task<IReadOnlyList<EditionOffer>> DiscoverAsync(...);       // what is offered upstream
-    Task<FetchResult> FetchAsync(string edition, ...);          // into sources/<body>/<edition>/
-    Task<FetchResult> ImportAsync(string edition, FileInfo file, ...);   // a copy the user supplies
+    Task<EditionOffers> DiscoverAsync(...);                     // what is offered upstream, and why that can be incomplete
+    Task<InstalledEdition> FetchAsync(FetchRequest request, ...);    // into sources/<body>/<edition>/
+    Task<InstalledEdition> ImportAsync(ImportRequest request, ...);  // a copy the user supplies
 }
 ```
 
@@ -190,7 +190,13 @@ The workbook itself was inspected on 21 December 2026; the full findings are in 
 - **It is not clean.** A requirement number is not always unique within a standard, some rows have no number or no text, one standard's rows appear twice, and the text holds invisible characters. Section 5.2 says how each is handled, and section 5.3 how the generator accounts for every row.
 - **Older exports.** Those of November 2025, December 2024 and February 2023 have the same columns and can be read. Any other export is installed only when the reader's check of sheets and headers passes; otherwise the import is refused with a message that says why.
 
-Discovery has no API to ask, unlike GitHub. `EcssCatalog` therefore carries the known editions (URL, file name, SHA-256) in code, and `DiscoverAsync` also reads the EARM page for links newer than the catalog. A newer link is offered as unverified, since there is no pinned hash for it. `standards-sage import` always works without the network, for a locked-down machine or a copy the user already has.
+Discovery has no API to ask, unlike GitHub. `EcssCatalog` therefore carries the known editions (URL and SHA-256) in code, and `DiscoverAsync` also reads the EARM page for links newer than the catalog. A newer link is offered as unverified, since there is no pinned hash for it. `standards-sage import` always works without the network, for a locked-down machine or a copy the user already has.
+
+- **The date comes from the file name**, since the page gives no other. Names such as `Dec2024` have no day: that edition is of the first of the month. A link whose name has no date is not offered.
+- **A page that cannot be read is no failure.** The known editions are still offered, with a warning that there can be newer ones. The same holds when the page lists no export that is recognised.
+- **What is downloaded:** without a name, the newest known edition, so what comes in can be verified; a newer one has to be named. A known edition with another hash is refused. An unknown one is installed when the reader accepts it, and is recorded as not verified.
+- **Only links to `ecss.nl` over HTTPS** are followed from the page, and a redirect to another site is refused.
+- **What is not offered but can be newer is told.** A warning gives the address of a link that looks like an export, but has another site, another kind of name, no date, or a date in the month of the newest known edition. It is never downloaded.
 
 **ECSS, second source: the Word versions**, for the titles, tables, figures and definitions the EARM leaves out. They are read with the same OpenXml library into files of their own, and tied to the requirement records by the source identifier when the file prints it, and otherwise by the text and the order, which are the same in both. The requirement number is of no use for that: Word counts it while it shows the document. The same holds for the number of a clause, so Sage counts the headings as Word does and checks each number with the requirements below the heading. A title whose number stays uncertain is left out. About half of the current standards are published only in the older `.doc` format; `standards-sage import-word` converts those on the way in. It takes one file or the package of ECSS, and `word-report.json` says which requirements were not found, which clauses have no title, and which requirements lack a symbol that the Word file has.
 

@@ -27,7 +27,10 @@ namespace StandardsSage.Tools.Tests
         private const string Edition = "ecss-2031-01-02";
         private const string Older = "ecss-2030-01-02";
 
+        private const string Export = "EARM_ECSS_export(DOORS-v1.1_2Jan2031).xlsx";
+
         private DirectoryInfo workspace = null!;
+        private FakeSite site = null!;
         private DirectoryInfo home = null!;
         private string workbook = null!;
 
@@ -36,6 +39,7 @@ namespace StandardsSage.Tools.Tests
         {
             this.workspace = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"standards-sage-cli-{Guid.NewGuid():N}"));
             this.home = this.workspace.CreateSubdirectory("home");
+            this.site = new FakeSite();
             this.workbook = new SyntheticEarm()
                 .DataSheet(
                     "Current DOORS1.0",
@@ -47,7 +51,86 @@ namespace StandardsSage.Tools.Tests
         }
 
         [TearDown]
-        public void TearDown() => this.workspace.Delete(recursive: true);
+        public void TearDown()
+        {
+            this.site.Dispose();
+            this.workspace.Delete(recursive: true);
+        }
+
+        [Test]
+        public async Task An_edition_is_installed_without_a_file()
+        {
+            this.site.List(Export).Publish(Export, new FileInfo(this.workbook));
+
+            var install = await this.Run("install", "--edition", Edition, "--accept-licence");
+            var status = await this.Json("list");
+            var edition = status.Document.GetProperty("editions")[0];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(install.ExitCode, Is.Zero, install.Output);
+                Assert.That(install.Output, Does.Contain($"Installed {Edition}, which is now the default").And.Contain("could not be verified"));
+                Assert.That(install.Output, Does.Not.Contain("HTTP"), "the requests are no news for a user");
+                Assert.That(edition.GetProperty("source").GetProperty("fileName").GetString(), Is.EqualTo(Export));
+            });
+        }
+
+        [Test]
+        public async Task A_download_can_be_done_on_its_own()
+        {
+            this.site.List(Export).Publish(Export, new FileInfo(this.workbook));
+
+            var refused = await this.Run("fetch", "--edition", Edition);
+            var asked = this.site.Requests.Count;
+            var fetch = await this.Run("fetch", "--edition", Edition, "--accept-licence");
+            var generate = await this.Run("generate", "--edition", Edition);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((refused.ExitCode, asked), Is.EqualTo((1, 0)));
+                Assert.That(refused.Output, Does.Contain("licence").And.Contain("--accept-licence"));
+                Assert.That((fetch.ExitCode, generate.ExitCode), Is.EqualTo((0, 0)), fetch.Output);
+                Assert.That(fetch.Output, Does.Contain($"Downloaded {Edition}.").And.Contain("could not be verified").And.Contain($"generate --edition {Edition}"));
+            });
+        }
+
+        [Test]
+        public async Task What_is_offered_is_listed_and_compared_with_what_is_installed()
+        {
+            this.site.List(Export);
+
+            var none = await this.Run("check");
+            await this.Install(Older);
+            var newer = await this.Run("check");
+            await this.Install(Edition);
+            var latest = await this.Run("check");
+            var list = await this.Run("discover");
+            var row = list.Output.Split('\n').Single(line => line.Contains(Edition, StringComparison.Ordinal));
+            var (json, same) = (await this.Json("discover"), await this.Json("check"));
+            var body = json.Document.GetProperty("bodies")[0];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(new[] { none, newer, latest, list }.Select(run => run.ExitCode), Has.All.Zero);
+                Assert.That(none.Output, Does.Contain($"No edition of ECSS is installed. The newest one offered is {Edition}."));
+                Assert.That(newer.Output, Does.Contain($"ECSS offers {Edition}, which is newer than {Older}.").And.Contain($"install --edition {Edition} --accept-licence"));
+                Assert.That(latest.Output, Does.Contain($"No newer edition of ECSS was found than {Edition}, which is installed.").And.Not.Contain("--accept-licence"));
+                Assert.That(row, Does.Contain("yes").And.Contain("cannot be verified").And.Contain(Export));
+                Assert.That(list.Output, Does.Contain("ecss-2026-02-03").And.Contain("known"));
+                Assert.That(body.GetProperty("offered")[0].GetProperty("edition").GetString(), Is.EqualTo(Edition));
+                Assert.That(same.Document.GetRawText(), Is.EqualTo(json.Document.GetRawText()));
+            });
+        }
+
+        [TestCase("check")]
+        [TestCase("discover")]
+        public async Task Without_the_website_the_known_editions_are_given_with_a_warning(string command)
+        {
+            var run = await this.Run(command);
+
+            Assert.That((run.ExitCode, run.Output), Is.EqualTo((0, run.Output)));
+            Assert.That(run.Output, Does.Contain("ecss-2026-02-03").And.Contain("https://ecss.nl/earm/ could not be read: the site answered 404"));
+        }
 
         [Test]
         public async Task An_install_followed_by_a_query_gives_a_requirement_with_its_citation()
@@ -516,7 +599,7 @@ namespace StandardsSage.Tools.Tests
         private async Task<(int ExitCode, string Output)> Run(params string[] arguments)
         {
             using var console = new RecordedConsole();
-            var exitCode = await Program.Main([.. arguments, "--repository-root", this.home.FullName]);
+            var exitCode = await Program.RunAsync([.. arguments, "--repository-root", this.home.FullName], this.site.Register);
 
             return (exitCode, console.Output);
         }

@@ -51,7 +51,7 @@ namespace StandardsSage.Tools.Commands
                 var root = services.GetRequiredService<ISageLayout>().Root.FullName;
 
                 AnsiConsole.MarkupLine($"[yellow]No edition is installed in {Markup.Escape(root)}.[/]");
-                AnsiConsole.MarkupLine("[grey]Run 'standards-sage install --file <file> --accept-licence' to install one.[/]");
+                AnsiConsole.MarkupLine("[grey]Run 'standards-sage install --accept-licence' to download and install one, with '--file <file>' for a file you have.[/]");
 
                 return 0;
             }
